@@ -1,0 +1,187 @@
+package com.lab;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.TextView;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.Base64;
+import java.util.List;
+
+public class LabRunner {
+    private static String decodeB64(String b64) {
+        if (b64 == null || b64.isEmpty()) return "";
+        return new String(Base64.getDecoder().decode(b64), StandardCharsets.UTF_8);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length < 3) {
+            System.err.println("Usage: LabRunner <stateFile> <mainClass> <action>");
+            System.exit(2);
+        }
+
+        String stateFile = args[0];
+        String mainClassName = args[1];
+        String action = args[2]; // "RUN" | "CLICK:<idName>" | "TOGGLE:<idName>"
+
+        LabHost.reset();
+        List<String> lines = Files.readAllLines(Paths.get(stateFile), StandardCharsets.UTF_8);
+        for (String line : lines) {
+            if (line.trim().isEmpty()) continue;
+            String[] parts = line.split("\\|", -1);
+            if (parts.length < 9) continue;
+            String type = parts[0];
+            int idInt = Integer.parseInt(parts[1]);
+            String idName = parts[2];
+            String text = decodeB64(parts[3]);
+            String hint = decodeB64(parts[4]);
+            boolean checked = Boolean.parseBoolean(parts[5]);
+            String onClick = parts[6];
+            int visibility = Integer.parseInt(parts[7]);
+            boolean enabled = Boolean.parseBoolean(parts[8]);
+
+            View v = LabHost.createViewByType(type);
+            if (v instanceof TextView) {
+                ((TextView) v).setText(text);
+                ((TextView) v).setHint(hint);
+            }
+            if (v instanceof CompoundButton) {
+                ((CompoundButton) v).setCheckedSilent(checked);
+            }
+            if (v instanceof Button && !(v instanceof CompoundButton)) {
+                ((Button) v).setOnClickMethod(onClick);
+            }
+            v.setVisibility(visibility);
+            v.setEnabled(enabled);
+            LabHost.registerView(idInt, idName, v);
+        }
+
+        PrintStream origOut = System.out;
+        ByteArrayOutputStream capturedOut = new ByteArrayOutputStream();
+        PrintStream captureStream = new PrintStream(capturedOut, true, StandardCharsets.UTF_8);
+        System.setOut(captureStream);
+
+        String runtimeError = null;
+        try {
+            Class<?> clazz = Class.forName(mainClassName);
+            Object instance = clazz.getDeclaredConstructor().newInstance();
+
+            if (instance instanceof Activity) {
+                Method onCreate = findMethodInHierarchy(clazz, "onCreate", Bundle.class);
+                if (onCreate != null) {
+                    onCreate.setAccessible(true);
+                    onCreate.invoke(instance, (Object) null);
+                }
+
+                // If this is a Quick Snippet wrapper, run runSnippet() directly
+                Method runSnippet = findMethodInHierarchy(clazz, "runSnippet");
+                if (runSnippet != null) {
+                    runSnippet.setAccessible(true);
+                    runSnippet.invoke(instance);
+                } else if (action.startsWith("CLICK:")) {
+                    String targetId = action.substring("CLICK:".length());
+                    invokeButtonClick(clazz, instance, targetId);
+                } else if (action.startsWith("TOGGLE:")) {
+                    String targetId = action.substring("TOGGLE:".length());
+                    View targetView = LabHost.findViewByName(targetId);
+                    if (targetView instanceof CompoundButton) {
+                        ((CompoundButton) targetView).triggerCheckedChanged();
+                    }
+                } else if (action.equals("RUN")) {
+                    // On explicit Run button in full Activity mode, also trigger the first Button if onCreate produced no output
+                    boolean hasOnCreateOutput = !LabHost.getToasts().isEmpty()
+                            || !LabHost.getLogs().isEmpty()
+                            || capturedOut.size() > 0;
+                    if (!hasOnCreateOutput) {
+                        for (View v : LabHost.getAllViews().values()) {
+                            if (v instanceof Button && !(v instanceof CompoundButton)) {
+                                invokeButtonClick(clazz, instance, v.getIdName());
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Plain Java class with main(String[])
+                Method mainMethod = clazz.getMethod("main", String[].class);
+                mainMethod.invoke(null, (Object) new String[0]);
+            }
+        } catch (InvocationTargetException ite) {
+            Throwable cause = ite.getCause() != null ? ite.getCause() : ite;
+            runtimeError = formatThrowable(cause);
+        } catch (Throwable t) {
+            runtimeError = formatThrowable(t);
+        } finally {
+            captureStream.flush();
+            System.setOut(origOut);
+        }
+
+        String stdoutText = capturedOut.toString(StandardCharsets.UTF_8);
+        origOut.println("__LAB_RESULT_JSON__" + LabHost.toResultJson(stdoutText, runtimeError));
+    }
+
+    private static void invokeButtonClick(Class<?> clazz, Object instance, String targetId) throws Exception {
+        View targetView = LabHost.findViewByName(targetId);
+        if (targetView == null) return;
+        if (targetView.getOnClickListener() != null) {
+            targetView.performClick();
+            return;
+        }
+        if (targetView instanceof Button) {
+            String methodName = ((Button) targetView).getOnClickMethod();
+            if (methodName != null && !methodName.isEmpty()) {
+                Method m = findMethodInHierarchy(clazz, methodName, View.class);
+                if (m != null) {
+                    m.setAccessible(true);
+                    m.invoke(instance, targetView);
+                    return;
+                }
+                Method mNoArgs = findMethodInHierarchy(clazz, methodName);
+                if (mNoArgs != null) {
+                    mNoArgs.setAccessible(true);
+                    mNoArgs.invoke(instance);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static Method findMethodInHierarchy(Class<?> clazz, String name, Class<?>... params) {
+        Class<?> cur = clazz;
+        while (cur != null && cur != Object.class) {
+            try {
+                return cur.getDeclaredMethod(name, params);
+            } catch (NoSuchMethodException ignored) {
+                cur = cur.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    private static String formatThrowable(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t.getClass().getSimpleName());
+        if (t.getMessage() != null) {
+            sb.append(": ").append(t.getMessage());
+        }
+        for (StackTraceElement el : t.getStackTrace()) {
+            if (el.getClassName().startsWith("com.lab.") || el.getClassName().startsWith("java.base/")
+                    || el.getClassName().startsWith("jdk.")) {
+                continue;
+            }
+            sb.append("\n  at ").append(el.getClassName()).append(".")
+              .append(el.getMethodName()).append("(")
+              .append(el.getFileName()).append(":").append(el.getLineNumber()).append(")");
+        }
+        return sb.toString();
+    }
+}
