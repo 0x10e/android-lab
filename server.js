@@ -503,6 +503,79 @@ const server = http.createServer(async (req, res) => {
         }
     }
 
+    if (req.method === 'POST' && urlPath === '/api/examples/save') {
+        try {
+            const body = await readJsonBody(req);
+            const title = String(body.title || 'Yeni Örnek').trim().slice(0, 80);
+            const subtitle = String(body.subtitle || 'Özel çalışma örneği').trim().slice(0, 120);
+            const unit = ['Hızlı', 'Ünite 4', 'Ünite 5', 'Özel'].includes(body.unit) ? body.unit : 'Özel';
+            const mode = body.mode === 'snippet' ? 'snippet' : 'activity';
+            const code = String(body.code || '');
+            const widgets = Array.isArray(body.widgets) ? body.widgets : [];
+            const examTip = String(body.examTip || '').trim().slice(0, 260);
+
+            const indexPath = path.join(EXAMPLES_DIR, 'index.json');
+            const items = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+
+            let item = body.id ? items.find(i => i.id === body.id) : null;
+            if (item) {
+                item.title = title;
+                item.subtitle = subtitle;
+                item.unit = unit;
+                item.mode = mode;
+                item.widgets = widgets;
+                item.examTip = examTip;
+                fs.writeFileSync(path.join(EXAMPLES_DIR, item.file), code, 'utf8');
+            } else {
+                const slug = title.toLowerCase()
+                    .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+                    .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+                    .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'ozel';
+                const id = `custom_${slug}_${Date.now().toString(36).slice(-4)}`;
+                const file = `${id}.java`;
+                fs.writeFileSync(path.join(EXAMPLES_DIR, file), code, 'utf8');
+                item = {
+                    id,
+                    unit,
+                    title,
+                    subtitle,
+                    file,
+                    mode,
+                    page: 'Özel',
+                    custom: true,
+                    examTip,
+                    widgets
+                };
+                items.unshift(item);
+            }
+
+            fs.writeFileSync(indexPath, JSON.stringify(items, null, 2) + '\n', 'utf8');
+            return sendJson(res, 200, { ok: true, id: item.id, file: item.file, examples: loadExamples() });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, error: err.message });
+        }
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/examples/delete') {
+        try {
+            const body = await readJsonBody(req);
+            const id = String(body.id || '');
+            const indexPath = path.join(EXAMPLES_DIR, 'index.json');
+            const items = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+            const target = items.find(i => i.id === id);
+            if (!target || !target.custom) {
+                return sendJson(res, 400, { ok: false, error: 'Sadece kullanıcı tarafından eklenen örnekler silinebilir.' });
+            }
+            const remaining = items.filter(i => i.id !== id);
+            fs.writeFileSync(indexPath, JSON.stringify(remaining, null, 2) + '\n', 'utf8');
+            const filePath = path.join(EXAMPLES_DIR, target.file);
+            if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+            return sendJson(res, 200, { ok: true, examples: loadExamples() });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, error: err.message });
+        }
+    }
+
     // Serve static files from public/
     const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
     const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
@@ -513,7 +586,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-store'
+    });
     fs.createReadStream(filePath).pipe(res);
 });
 

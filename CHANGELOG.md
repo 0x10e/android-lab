@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-28
+
+- Added live `activity_main.xml` generator tab and full-width `Önizleme` tab (peek any example without overwriting your code, plus auto-generated `findViewById` + `onClick` Java boilerplate with one-click apply).
+- Added a full visual `Bileşenler` screen designer and Property Inspector (`android:id`, `text`, `hint`, `onClick`, reorder up/down, duplicate, delete, insert `findViewById`, insert `onClick` method) plus clicking `R.id.*` on the phone to edit.
+- Added persistent UI customization popover (`Görünüm`): 4 themes (`Grafit`, `Android`, `Kâğıt`, `Siyah`), 5 accent & Material You phone colors, 3 corner presets (`Keskin`, `Squircle`, `Yumuşak`), editor font-size slider, live auto-run toggle, and tip visibility toggle.
+- Added `Sınav Pratiği` interactive exam drill cards and custom example persistence (`/api/examples/save`, `/api/examples/delete`).
+
 ## 2026-12-27
 
 - Redesigned the web IDE with true CSS squircle geometry (`corner-shape: squircle`), floating studio panes, `IBM Plex Sans` + `JetBrains Mono` typography, live Java syntax highlighting, error line indicators, resizable console, quick-insert snippet toolbar, dark/light virtual phone theme toggle, and animated Material 3 switches/checkboxes.
