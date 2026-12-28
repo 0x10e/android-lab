@@ -50,6 +50,7 @@
   --sq-chip: 10px;
   --sq-phone: 48px;
   --editor-font-size: 13px;
+  --sidebar-width: 296px;
 
   --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
@@ -103,7 +104,9 @@ html[data-theme="paper"] {
   --tok-cmt: #6b7280;
 }
 
-html[data-theme="paper"] .segmented {
+html[data-theme="paper"] .segmented,
+html[data-theme="paper"] .panel-dock,
+html[data-theme="paper"] .custom-tabs {
   background: #e2e8f0;
 }
 
@@ -269,6 +272,10 @@ html, body {
 .ac-item,
 .segmented,
 .seg-btn,
+.panel-dock,
+.dock-btn,
+.custom-tabs,
+.custom-tab,
 .filter-pill,
 .btn-chip,
 .choice-chip,
@@ -338,10 +345,11 @@ html, body {
 
 .brand-copy h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .brand-sub {
@@ -353,12 +361,12 @@ html, body {
 }
 
 .cmd-trigger {
-  flex: 0 1 226px;
-  min-width: 155px;
+  flex: 0 1 164px;
+  min-width: 118px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 11px;
+  gap: 7px;
+  padding: 8px 10px;
   border-radius: var(--sq-ctrl);
   border: 1px solid var(--hairline);
   background: var(--canvas);
@@ -426,6 +434,46 @@ html, body {
 .seg-btn.active {
   background: var(--pane-hover);
   color: var(--text);
+}
+
+/* 3-icon Panel Visibility Dock in Topbar */
+.panel-dock {
+  display: inline-flex;
+  align-items: center;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--sq-ctrl) + 3px);
+  padding: 3px;
+  gap: 2px;
+}
+
+.dock-btn {
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  width: 30px;
+  height: 28px;
+  border-radius: var(--sq-chip);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.dock-btn:hover {
+  background: var(--pane-elev);
+  color: var(--text);
+}
+
+.dock-btn.active {
+  background: var(--pane-hover);
+  color: var(--accent);
+}
+
+body.hide-kbd .kbd-hint,
+body.hide-kbd .cmd-trigger kbd {
+  display: none;
 }
 
 .btn {
@@ -509,13 +557,55 @@ html, body {
   position: absolute;
   top: 78px;
   right: 16px;
-  width: 348px;
+  width: 368px;
   padding: 16px;
   z-index: 40;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+
+.custom-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--sq-ctrl);
+}
+
+.custom-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-radius: var(--sq-chip);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.custom-tab.active {
+  background: var(--pane-hover);
+  color: var(--text);
+}
+
+.custom-tab-body {
+  display: none;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.custom-tab-body.active {
+  display: flex;
+}
+
+.custom-toggles.no-top-border {
+  border-top: none;
+  padding-top: 0;
 }
 
 .custom-head {
@@ -730,21 +820,84 @@ html, body {
   white-space: nowrap;
 }
 
-/* Main 3-column workbench */
+/* Main Dynamic Workbench (supports hiding panels & swapping sides) */
 .workbench {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 300px minmax(420px, 1fr) 364px;
-  gap: 10px;
+  display: flex;
+  gap: 0;
 }
 
-/* Left Sidebar */
 .sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  order: 1;
+}
+
+.col-resize-handle {
+  width: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  flex-shrink: 0;
+  order: 2;
+}
+
+.col-resize-handle span {
+  width: 4px;
+  height: 44px;
+  border-radius: 99px;
+  background: var(--hairline-strong);
+  transition: background 140ms var(--ease-out), height 140ms var(--ease-out);
+}
+
+.col-resize-handle:hover span {
+  height: 68px;
+  background: var(--accent);
+}
+
+.editor-column {
+  flex: 1;
+  min-width: 340px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  order: 3;
+}
+
+.phone-column {
+  width: 364px;
+  flex-shrink: 0;
+  margin-left: 10px;
+  padding: 6px 8px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+  order: 4;
+}
+
+/* Swapped layout: Phone on Left, Sidebar on Right */
+.workbench.swap-sides .phone-column {
+  order: 1;
+  margin-left: 0;
+  margin-right: 10px;
+}
+.workbench.swap-sides .editor-column {
+  order: 2;
+}
+.workbench.swap-sides .col-resize-handle {
+  order: 3;
+}
+.workbench.swap-sides .sidebar {
+  order: 4;
 }
 
 .sidebar-switch {
@@ -1201,13 +1354,7 @@ html[data-theme="paper"] .inspector-box {
   padding-top: 4px;
 }
 
-/* Center Column */
-.editor-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
+/* Center Column helpers */
 
 .editor-shell {
   flex: 1;
@@ -1880,16 +2027,7 @@ html[data-theme="paper"] .inspector-box {
   flex-wrap: wrap;
 }
 
-/* Right Stage: Floating Squircle Virtual Android Phone */
-.phone-column {
-  padding: 6px 8px 6px 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  overflow-y: auto;
-  min-height: 0;
-}
+/* Right Stage helpers */
 
 .phone-header-bar {
   width: 100%;
@@ -2345,12 +2483,9 @@ html[data-theme="paper"] .inspector-box {
   display: none !important;
 }
 
-@media (max-width: 1220px) {
+@media (max-width: 1260px) {
   .cmd-trigger {
     display: none;
-  }
-  .workbench {
-    grid-template-columns: 264px minmax(360px, 1fr) 348px;
   }
 }
 
@@ -2362,7 +2497,16 @@ html[data-theme="paper"] .inspector-box {
     height: auto;
   }
   .workbench {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sidebar,
+  .phone-column {
+    width: 100%;
+    margin: 0;
+  }
+  .col-resize-handle {
+    display: none;
   }
   .editor-shell {
     min-height: 360px;

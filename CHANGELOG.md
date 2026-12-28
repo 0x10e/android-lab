@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Added workspace layout & menu customization: 3-icon topbar Panel Dock (`Ctrl+B` sidebar, `Ctrl+J` console, `Alt+P` virtual phone), drag-resizable sidebar width, 4 layout presets (`Standart`, `Odak`, `Editör`, `Ters` side-swap), and a 3-tab `Düzen & Tema` popover (`Görünüm`, `Düzen`, `Üst Menü`) with individual toggles for every panel and topbar menu item persisted in `localStorage`.
+- Added 10 new Unit 4 & Unit 5 exam examples (25 total): nested `if` license/discount & 3-number comparison, nested `for` multiplication table & star triangles, `for` + `break`/`continue` prime checker, 3-button odd/even/all counters, arrays + `for` grade analysis, `ElektrikliCihaz` class, parameterized discount method with nested `if`, and `Arac -> Otomobil/Kamyon` `super` inheritance.
 - Added Android Java IntelliSense autocomplete (`Ctrl+Space` and `.` triggers for `Toast`, `Log`, `Integer`, `View`, `R.id.*`, and live phone widgets), auto-closing brackets/quotes, smart Enter indentation, active line highlight with line/column status bar, and Java code auto-formatter (`Biçimlendir` / `Ctrl+Shift+F`).
 - Expanded `Sınav Pratiği` to 8 MEB Unit 4 & Unit 5 exam drills with automated multi-case grading (`Cevabımı Kontrol Et`), persistent progress tracker (`0/8`), `Sınav Modu` focus toggle, drag-and-drop widget reordering, click-to-dismiss Toasts, and a `Ctrl+K` Command Palette.
 - Added live `activity_main.xml` generator tab and full-width `Önizleme` tab (peek any example without overwriting your code, plus auto-generated `findViewById` + `onClick` Java boilerplate with one-click apply).
