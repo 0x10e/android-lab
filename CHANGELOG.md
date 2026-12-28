@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 
+- Removed temporary `docs/_frames.txt` artifact before open-source publishing.
 - Added instant TR / EN multi-language support (`public/i18n.js` + status bar toggle & customization switcher), MIT `LICENSE`, animated SVG hero banner (`docs/banner.svg`), animated GIF showcase (`docs/demo.gif`), real UI screenshots (`docs/screenshots/`), and visual open-source `README.md`.
 - Added **Adım İzle** step-by-step Java loop & branch execution tracer (`/api/run` `trace: true` safe instrumentation, playback controls, live variable watch chips, and synchronized editor line highlight), **Çıktı & Hata Testi** (10-question MEB Unit 4 & 5 paper-exam output/bug quiz), expanded Android compatibility SDK (`ListView`, `ArrayAdapter`, `AdapterView`, `ProgressBar`, `SeekBar`, `android.R`), 2 new textbook examples (`u5_11_listview_isim_listesi.java`, `u4_15_progressbar_dongu_ilerleme.java` — 27 total), and synced the VS Code extension to v1.2.0 (`0x10e.mobil-uygulamalar-lab@1.2.0`).
 - Upgraded the VS Code extension to v1.1.0 (`0x10e.mobil-uygulamalar-lab@1.1.0`): added the **Kod Önizleme** tab (peek any of the 25 examples with Java syntax highlighting or preview live auto-generated `findViewById` Java boilerplate with 1-click Copy & Apply directly into VS Code's active editor), inline `$(eye)` preview buttons on sidebar examples, syntax-highlighted `XML` tab, and a `Canlı` live auto-run toggle while typing.
