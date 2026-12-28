@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Added Android Java IntelliSense autocomplete (`Ctrl+Space` and `.` triggers for `Toast`, `Log`, `Integer`, `View`, `R.id.*`, and live phone widgets), auto-closing brackets/quotes, smart Enter indentation, active line highlight with line/column status bar, and Java code auto-formatter (`Biçimlendir` / `Ctrl+Shift+F`).
+- Expanded `Sınav Pratiği` to 8 MEB Unit 4 & Unit 5 exam drills with automated multi-case grading (`Cevabımı Kontrol Et`), persistent progress tracker (`0/8`), `Sınav Modu` focus toggle, drag-and-drop widget reordering, click-to-dismiss Toasts, and a `Ctrl+K` Command Palette.
 - Added live `activity_main.xml` generator tab and full-width `Önizleme` tab (peek any example without overwriting your code, plus auto-generated `findViewById` + `onClick` Java boilerplate with one-click apply).
 - Added a full visual `Bileşenler` screen designer and Property Inspector (`android:id`, `text`, `hint`, `onClick`, reorder up/down, duplicate, delete, insert `findViewById`, insert `onClick` method) plus clicking `R.id.*` on the phone to edit.
 - Added persistent UI customization popover (`Görünüm`): 4 themes (`Grafit`, `Android`, `Kâğıt`, `Siyah`), 5 accent & Material You phone colors, 3 corner presets (`Keskin`, `Squircle`, `Yumuşak`), editor font-size slider, live auto-run toggle, and tip visibility toggle.
