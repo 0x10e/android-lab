@@ -614,6 +614,31 @@ function getPhoneWebviewHtml(nonce) {
         const chk = row.querySelector('input');
         chk.addEventListener('change', () => { w.checked = chk.checked; vscode.postMessage({ type: 'run', action: 'TOGGLE:' + w.id, widgets }); });
         f.appendChild(row);
+      } else if (w.type === 'ListView') {
+        const box = document.createElement('div');
+        box.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;overflow:hidden;';
+        const items = Array.isArray(w.items) ? w.items : [];
+        if (!items.length) {
+          box.innerHTML = '<div style="padding:10px 12px;color:var(--p-muted);font-size:12px;">Liste boş</div>';
+        } else {
+          items.forEach((it, pos) => {
+            const r = document.createElement('button');
+            r.type = 'button';
+            r.style.cssText = 'width:100%;text-align:left;border:none;border-bottom:1px solid var(--p-border);background:transparent;color:var(--p-ink);padding:9px 12px;font-size:12.5px;cursor:pointer;display:flex;justify-content:space-between;';
+            r.innerHTML = '<span>' + esc(it) + '</span><span style="color:var(--p-muted);font-family:var(--mono);font-size:11px;">#' + pos + '</span>';
+            r.addEventListener('click', () => vscode.postMessage({ type: 'run', action: 'ITEMCLICK:' + w.id + ':' + pos, widgets }));
+            box.appendChild(r);
+          });
+        }
+        f.appendChild(box);
+      } else if (w.type === 'ProgressBar' || w.type === 'SeekBar') {
+        const max = w.max > 0 ? w.max : 100;
+        const prog = Math.max(0, Math.min(max, Number(w.progress) || 0));
+        const pct = Math.round((prog / max) * 100);
+        const pb = document.createElement('div');
+        pb.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;padding:9px 12px;';
+        pb.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;"><span>İlerleme</span><span>%' + pct + '</span></div><div style="height:9px;border-radius:99px;background:var(--p-border);overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:var(--p-primary);border-radius:99px;"></div></div>';
+        f.appendChild(pb);
       }
       scr.appendChild(f);
     }
@@ -679,6 +704,9 @@ function getPhoneWebviewHtml(nonce) {
           if (u) {
             if (w.type !== 'Button') w.text = u.text;
             w.checked = u.checked;
+            if (Array.isArray(u.items) && u.items.length) w.items = u.items;
+            if (typeof u.progress === 'number') w.progress = u.progress;
+            if (typeof u.max === 'number' && u.max > 0) w.max = u.max;
             w.visibility = u.visibility;
             w.enabled = u.enabled;
           }

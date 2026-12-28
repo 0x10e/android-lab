@@ -2,7 +2,7 @@
   "name": "mobil-uygulamalar-lab",
   "displayName": "Mobil Uygulamalar 11 — Android Java Studio",
   "description": "Android Studio olmadan VS Code icinde canli Java derleme, Sanal Android Telefon (Toast, EditText, TextView, Switch, Logcat), 25 MEB ornegi ve Android IntelliSense.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"

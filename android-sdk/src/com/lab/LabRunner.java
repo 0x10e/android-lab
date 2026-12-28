@@ -5,6 +5,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -31,7 +34,7 @@ public class LabRunner {
 
         String stateFile = args[0];
         String mainClassName = args[1];
-        String action = args[2]; // "RUN" | "CLICK:<idName>" | "TOGGLE:<idName>"
+        String action = args[2]; // "RUN" | "CLICK:<id>" | "TOGGLE:<id>" | "ITEMCLICK:<id>:<pos>" | "PROGRESS:<id>:<val>"
 
         LabHost.reset();
         List<String> lines = Files.readAllLines(Paths.get(stateFile), StandardCharsets.UTF_8);
@@ -48,6 +51,8 @@ public class LabRunner {
             String onClick = parts[6];
             int visibility = Integer.parseInt(parts[7]);
             boolean enabled = Boolean.parseBoolean(parts[8]);
+            int progress = parts.length > 9 && !parts[9].isEmpty() ? Integer.parseInt(parts[9]) : 0;
+            int max = parts.length > 10 && !parts[10].isEmpty() ? Integer.parseInt(parts[10]) : 100;
 
             View v = LabHost.createViewByType(type);
             if (v instanceof TextView) {
@@ -59,6 +64,10 @@ public class LabRunner {
             }
             if (v instanceof Button && !(v instanceof CompoundButton)) {
                 ((Button) v).setOnClickMethod(onClick);
+            }
+            if (v instanceof ProgressBar) {
+                ((ProgressBar) v).setMax(max);
+                ((ProgressBar) v).setProgress(progress);
             }
             v.setVisibility(visibility);
             v.setEnabled(enabled);
@@ -82,22 +91,42 @@ public class LabRunner {
                     onCreate.invoke(instance, (Object) null);
                 }
 
-                // If this is a Quick Snippet wrapper, run runSnippet() directly
                 Method runSnippet = findMethodInHierarchy(clazz, "runSnippet");
                 if (runSnippet != null) {
                     runSnippet.setAccessible(true);
                     runSnippet.invoke(instance);
                 } else if (action.startsWith("CLICK:")) {
-                    String targetId = action.substring("CLICK:".length());
-                    invokeButtonClick(clazz, instance, targetId);
+                    invokeButtonClick(clazz, instance, action.substring("CLICK:".length()));
                 } else if (action.startsWith("TOGGLE:")) {
-                    String targetId = action.substring("TOGGLE:".length());
-                    View targetView = LabHost.findViewByName(targetId);
+                    View targetView = LabHost.findViewByName(action.substring("TOGGLE:".length()));
                     if (targetView instanceof CompoundButton) {
                         ((CompoundButton) targetView).triggerCheckedChanged();
                     }
+                } else if (action.startsWith("ITEMCLICK:")) {
+                    String rest = action.substring("ITEMCLICK:".length());
+                    int sep = rest.lastIndexOf(':');
+                    if (sep > 0) {
+                        String idName = rest.substring(0, sep);
+                        int pos = Integer.parseInt(rest.substring(sep + 1));
+                        View targetView = LabHost.findViewByName(idName);
+                        if (targetView instanceof ListView) {
+                            ((ListView) targetView).performItemClick(pos);
+                        }
+                    }
+                } else if (action.startsWith("PROGRESS:")) {
+                    String rest = action.substring("PROGRESS:".length());
+                    int sep = rest.lastIndexOf(':');
+                    if (sep > 0) {
+                        String idName = rest.substring(0, sep);
+                        int val = Integer.parseInt(rest.substring(sep + 1));
+                        View targetView = LabHost.findViewByName(idName);
+                        if (targetView instanceof SeekBar) {
+                            ((SeekBar) targetView).setProgressFromUser(val);
+                        } else if (targetView instanceof ProgressBar) {
+                            ((ProgressBar) targetView).setProgress(val);
+                        }
+                    }
                 } else if (action.equals("RUN")) {
-                    // On explicit Run button in full Activity mode, also trigger the first Button if onCreate produced no output
                     boolean hasOnCreateOutput = !LabHost.getToasts().isEmpty()
                             || !LabHost.getLogs().isEmpty()
                             || capturedOut.size() > 0;
@@ -111,7 +140,6 @@ public class LabRunner {
                     }
                 }
             } else {
-                // Plain Java class with main(String[])
                 Method mainMethod = clazz.getMethod("main", String[].class);
                 mainMethod.invoke(null, (Object) new String[0]);
             }
@@ -149,7 +177,6 @@ public class LabRunner {
                 if (mNoArgs != null) {
                     mNoArgs.setAccessible(true);
                     mNoArgs.invoke(instance);
-                    return;
                 }
             }
         }
@@ -170,14 +197,10 @@ public class LabRunner {
     private static String formatThrowable(Throwable t) {
         StringBuilder sb = new StringBuilder();
         sb.append(t.getClass().getSimpleName());
-        if (t.getMessage() != null) {
-            sb.append(": ").append(t.getMessage());
-        }
+        if (t.getMessage() != null) sb.append(": ").append(t.getMessage());
         for (StackTraceElement el : t.getStackTrace()) {
             if (el.getClassName().startsWith("com.lab.") || el.getClassName().startsWith("java.base/")
-                    || el.getClassName().startsWith("jdk.")) {
-                continue;
-            }
+                    || el.getClassName().startsWith("jdk.")) continue;
             sb.append("\n  at ").append(el.getClassName()).append(".")
               .append(el.getMethodName()).append("(")
               .append(el.getFileName()).append(":").append(el.getLineNumber()).append(")");

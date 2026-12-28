@@ -41,7 +41,7 @@ function walkJavaFiles(dir, out = []) {
 function inferWidgetType(idName, code) {
     // Direct declaration: EditText foo = findViewById(R.id.bar)
     const inlineRe = new RegExp(
-        '(EditText|TextView|Button|Switch|CheckBox|RadioButton)[^;\\n]*\\bfindViewById\\s*\\(\\s*R\\.id\\.' + idName + '\\b'
+        '(EditText|TextView|Button|Switch|CheckBox|RadioButton|ListView|ProgressBar|SeekBar)[^;\\n]*\\bfindViewById\\s*\\(\\s*R\\.id\\.' + idName + '\\b'
     );
     const m1 = code.match(inlineRe);
     if (m1) return m1[1];
@@ -51,7 +51,7 @@ function inferWidgetType(idName, code) {
     const m2 = code.match(assignRe);
     if (m2) {
         const varName = m2[1];
-        const fieldRe = new RegExp('\\b(EditText|TextView|Button|Switch|CheckBox|RadioButton)\\b[^;]*\\b' + varName + '\\b');
+        const fieldRe = new RegExp('\\b(EditText|TextView|Button|Switch|CheckBox|RadioButton|ListView|ProgressBar|SeekBar)\\b[^;]*\\b' + varName + '\\b');
         const m3 = code.match(fieldRe);
         if (m3) return m3[1];
     }
@@ -61,6 +61,9 @@ function inferWidgetType(idName, code) {
     if (lower.includes('switch') || lower.startsWith('sw')) return 'Switch';
     if (lower.includes('check') || lower.startsWith('cb')) return 'CheckBox';
     if (lower.includes('radio') || lower.startsWith('rb')) return 'RadioButton';
+    if (lower.includes('list') || lower.startsWith('lv')) return 'ListView';
+    if (lower.includes('seek') || lower.startsWith('sb')) return 'SeekBar';
+    if (lower.includes('progress') || lower.startsWith('pb')) return 'ProgressBar';
     if (lower.includes('button') || lower.startsWith('btn')) return 'Button';
     return 'TextView';
 }
@@ -220,16 +223,19 @@ class AndroidRunner {
         const hasClassDecl = /\bclass\s+[A-Za-z_][A-Za-z0-9_]*/.test(rawCode);
         const isSnippet = !hasClassDecl;
 
+        const ALLOWED = ['EditText', 'TextView', 'Button', 'Switch', 'CheckBox', 'RadioButton', 'ListView', 'ProgressBar', 'SeekBar'];
         const widgets = Array.isArray(widgetsInput) && widgetsInput.length > 0
             ? widgetsInput.map(w => ({
                 id: String(w.id || '').replace(/[^A-Za-z0-9_]/g, '') || 'view_1',
-                type: ['EditText', 'TextView', 'Button', 'Switch', 'CheckBox', 'RadioButton'].includes(w.type) ? w.type : 'TextView',
+                type: ALLOWED.includes(w.type) ? w.type : 'TextView',
                 text: w.text !== undefined ? String(w.text) : '',
                 hint: w.hint !== undefined ? String(w.hint) : '',
                 checked: Boolean(w.checked),
                 onClick: String(w.onClick || '').replace(/[^A-Za-z0-9_]/g, ''),
                 visibility: Number.isFinite(w.visibility) ? w.visibility : 0,
-                enabled: w.enabled !== false
+                enabled: w.enabled !== false,
+                progress: Number.isFinite(Number(w.progress)) ? Number(w.progress) : 0,
+                max: Number.isFinite(Number(w.max)) && Number(w.max) > 0 ? Number(w.max) : 100
             }))
             : inferWidgetsFromCode(rawCode);
 
@@ -348,7 +354,7 @@ class AndroidRunner {
                     w.type, w.idInt, w.id,
                     Buffer.from(w.text, 'utf8').toString('base64'),
                     Buffer.from(w.hint, 'utf8').toString('base64'),
-                    String(w.checked), w.onClick, w.visibility, String(w.enabled)
+                    String(w.checked), w.onClick, w.visibility, String(w.enabled), String(w.progress || 0), String(w.max || 100)
                 ].join('|'));
                 fs.writeFileSync(stateFile, stateLines.join('\n'), 'utf8');
 

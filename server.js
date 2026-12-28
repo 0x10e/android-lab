@@ -79,7 +79,7 @@ function ensureSdkCompiled() {
 
 function inferWidgetType(idName, code) {
     const typePattern = new RegExp(
-        '(EditText|TextView|Button|Switch|CheckBox|RadioButton)[^;\\n]*\\bfindViewById\\s*\\(\\s*R\\.id\\.' + idName + '\\b'
+        '(EditText|TextView|Button|Switch|CheckBox|RadioButton|ListView|ProgressBar|SeekBar)[^;\\n]*\\bfindViewById\\s*\\(\\s*R\\.id\\.' + idName + '\\b'
     );
     const m = code.match(typePattern);
     if (m) return m[1];
@@ -89,8 +89,57 @@ function inferWidgetType(idName, code) {
     if (lower.includes('switch') || lower.startsWith('sw')) return 'Switch';
     if (lower.includes('check') || lower.startsWith('cb')) return 'CheckBox';
     if (lower.includes('radio') || lower.startsWith('rb')) return 'RadioButton';
+    if (lower.includes('list') || lower.startsWith('lv')) return 'ListView';
+    if (lower.includes('seek') || lower.startsWith('sb')) return 'SeekBar';
+    if (lower.includes('progress') || lower.startsWith('pb')) return 'ProgressBar';
     if (lower.includes('button') || lower.startsWith('btn')) return 'Button';
     return 'TextView';
+}
+
+function instrumentJavaForTrace(rawCode, isSnippet) {
+    const lines = rawCode.split('\n');
+    let depth = isSnippet ? 2 : 0;
+    let prevNonEmpty = '';
+    const out = [];
+
+    for (let i = 0; i < lines.length; i++) {
+        const lineNum = i + 1;
+        const line = lines[i];
+        const noComment = line.replace(/\/\/.*$/, '');
+        const trimmed = noComment.trim();
+        const openCount = (noComment.match(/\{/g) || []).length;
+        const closeCount = (noComment.match(/\}/g) || []).length;
+
+        let instrumented = line;
+        const insideMethod = depth >= 2;
+        const prevEndsParen = prevNonEmpty.endsWith(')') && !prevNonEmpty.startsWith('@');
+
+        if (insideMethod && trimmed && !prevEndsParen && !trimmed.startsWith('//') && !trimmed.startsWith('*') && !trimmed.startsWith('@')) {
+            // 1) for (int i = ...; ...; ...) {
+            const forMatch = noComment.match(/^(.*\bfor\s*\(\s*(?:int|long)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=[^)]+\)\s*\{)\s*$/);
+            if (forMatch) {
+                instrumented = `${forMatch[1]} com.lab.LabHost.trace(${lineNum}, "${forMatch[2]}", ${forMatch[2]});`;
+            } else if (/^(\}?\s*else\s+if\s*\([^)]+\)\s*\{|\s*if\s*\([^)]+\)\s*\{|\}?\s*else\s*\{)\s*$/.test(trimmed)) {
+                const condLabel = trimmed.replace(/\{$/, '').replace(/"/g, "'").trim();
+                instrumented = `${noComment} com.lab.LabHost.trace(${lineNum}, "Dal", "${condLabel}");`;
+            } else if (!/^(return|break|continue|throw|case|default|super|this\s*\()/.test(trimmed) && !trimmed.includes('findViewById') && !trimmed.includes('setContentView')) {
+                // 2) Single local variable declaration: int toplam = 0;
+                const declMatch = noComment.match(/^\s*(?:final\s+)?(?:int|long|double|float|boolean|String|char)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=[^,;]+;\s*$/);
+                // 3) Simple variable update: toplam += i; or i++;
+                const assignMatch = !declMatch && noComment.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\+=|-=|\*=|\/=|=(?!=)|\+\+|--)\s*[^;]*;\s*$/);
+                const varName = declMatch ? declMatch[1] : (assignMatch ? assignMatch[1] : null);
+                if (varName && !['return', 'else', 'new', 'case', 'default'].includes(varName)) {
+                    instrumented = `${noComment} com.lab.LabHost.trace(${lineNum}, "${varName}", ${varName});`;
+                }
+            }
+        }
+
+        out.push(instrumented);
+        depth = Math.max(0, depth + openCount - closeCount);
+        if (trimmed) prevNonEmpty = trimmed;
+    }
+
+    return out.join('\n');
 }
 
 function detectStaticWarnings(code) {
@@ -144,20 +193,24 @@ function parseJavacErrors(stderr, lineOffset, mainFileName) {
     return errors;
 }
 
-function prepareSources(rawCode, requestedMode, widgetsInput) {
+function prepareSources(rawCode, requestedMode, widgetsInput, enableTrace = false) {
     const hasClassDecl = /\bclass\s+[A-Za-z_][A-Za-z0-9_]*/.test(rawCode);
     const isSnippet = requestedMode === 'snippet' || !hasClassDecl;
+    const sourceCode = enableTrace ? instrumentJavaForTrace(rawCode, isSnippet) : rawCode;
 
     // Normalize widgets list
+    const ALLOWED_TYPES = ['EditText', 'TextView', 'Button', 'Switch', 'CheckBox', 'RadioButton', 'ListView', 'ProgressBar', 'SeekBar'];
     const widgets = Array.isArray(widgetsInput) ? widgetsInput.map(w => ({
         id: String(w.id || '').replace(/[^A-Za-z0-9_]/g, '') || 'view_1',
-        type: ['EditText', 'TextView', 'Button', 'Switch', 'CheckBox', 'RadioButton'].includes(w.type) ? w.type : 'TextView',
+        type: ALLOWED_TYPES.includes(w.type) ? w.type : 'TextView',
         text: w.text !== undefined ? String(w.text) : '',
         hint: w.hint !== undefined ? String(w.hint) : '',
         checked: Boolean(w.checked),
         onClick: String(w.onClick || '').replace(/[^A-Za-z0-9_]/g, ''),
         visibility: Number.isFinite(w.visibility) ? w.visibility : 0,
-        enabled: w.enabled !== false
+        enabled: w.enabled !== false,
+        progress: Number.isFinite(Number(w.progress)) ? Number(w.progress) : 0,
+        max: Number.isFinite(Number(w.max)) && Number(w.max) > 0 ? Number(w.max) : 100
     })) : [];
 
     // Scan R.id.<name> referenced in user code and ensure every referenced ID exists
@@ -222,10 +275,10 @@ function prepareSources(rawCode, requestedMode, widgetsInput) {
             '    public void runSnippet() {'
         ].join('\n');
         lineOffset = header.split('\n').length;
-        finalJavaSource = header + '\n' + rawCode + '\n    }\n}\n';
+        finalJavaSource = header + '\n' + sourceCode + '\n    }\n}\n';
     } else {
         // Strip package declaration while preserving line count
-        const cleaned = rawCode.replace(/^\s*package\s+[A-Za-z0-9_.]+\s*;/m, '// package removed for local lab');
+        const cleaned = sourceCode.replace(/^\s*package\s+[A-Za-z0-9_.]+\s*;/m, '// package removed for local lab');
         const pubMatch = cleaned.match(/\bpublic\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
         if (pubMatch) {
             mainClassName = pubMatch[1];
@@ -248,11 +301,11 @@ function prepareSources(rawCode, requestedMode, widgetsInput) {
     };
 }
 
-function runCode({ code, mode, widgets, action }) {
+function runCode({ code, mode, widgets, action, trace = false }) {
     return new Promise((resolve) => {
         const startMs = Date.now();
         const staticWarnings = detectStaticWarnings(code);
-        const prep = prepareSources(code, mode, widgets);
+        const prep = prepareSources(code, mode, widgets, trace);
 
         const hash = crypto.createHash('sha256')
             .update(prep.mainFileName + '\0' + prep.finalJavaSource + '\0' + prep.rSource)
@@ -278,7 +331,9 @@ function runCode({ code, mode, widgets, action }) {
                 String(w.checked),
                 w.onClick,
                 w.visibility,
-                String(w.enabled)
+                String(w.enabled),
+                String(w.progress || 0),
+                String(w.max || 100)
             ].join('|'));
             fs.writeFileSync(stateFile, stateLines.join('\n'), 'utf8');
 
@@ -348,6 +403,7 @@ function runCode({ code, mode, widgets, action }) {
                         runtimeError: parsed.runtimeError,
                         toasts: parsed.toasts || [],
                         logs: parsed.logs || [],
+                        traces: parsed.traces || [],
                         warnings: [...staticWarnings, ...(parsed.warnings || [])],
                         stdout: parsed.stdout || '',
                         views: parsed.views || prep.widgets
@@ -389,6 +445,10 @@ function runCode({ code, mode, widgets, action }) {
             windowsHide: true
         }, (compErr, stdout, stderr) => {
             if (compErr) {
+                if (trace) {
+                    // Graceful fallback to uninstrumented compile if trace injection hit an edge case
+                    return runCode({ code, mode, widgets, action, trace: false }).then(resolve);
+                }
                 return resolve({
                     ok: false,
                     stage: 'compile',
@@ -398,6 +458,7 @@ function runCode({ code, mode, widgets, action }) {
                     runtimeError: null,
                     toasts: [],
                     logs: [],
+                    traces: [],
                     warnings: staticWarnings,
                     stdout: '',
                     views: prep.widgets
@@ -482,7 +543,8 @@ const server = http.createServer(async (req, res) => {
                 code: String(body.code || ''),
                 mode: body.mode === 'snippet' ? 'snippet' : 'activity',
                 widgets: body.widgets || [],
-                action: body.action || 'RUN'
+                action: body.action || 'RUN',
+                trace: Boolean(body.trace)
             });
             return sendJson(res, 200, result);
         } catch (err) {
