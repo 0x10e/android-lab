@@ -5,7 +5,7 @@ function getPhoneWebviewHtml(nonce) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-<title>Sanal Android Telefon</title>
+<title>Sanal Android &amp; Kod Önizleme</title>
 <style>
   :root {
     --bg: var(--vscode-editor-background, #121720);
@@ -21,6 +21,12 @@ function getPhoneWebviewHtml(nonce) {
     --mono: var(--vscode-editor-font-family, "Cascadia Code", Consolas, monospace);
     --ui: var(--vscode-font-family, "Segoe UI", system-ui, sans-serif);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --tok-kw: #86b3ff;
+    --tok-type: #4ce3a1;
+    --tok-str: #f6c47f;
+    --tok-num: #f5937e;
+    --tok-ann: #f4cd6b;
+    --tok-cmt: #73849c;
   }
   * { box-sizing: border-box; }
   body {
@@ -44,7 +50,7 @@ function getPhoneWebviewHtml(nonce) {
   }
   .tabs {
     display: inline-flex;
-    background: rgba(0,0,0,0.2);
+    background: rgba(0,0,0,0.22);
     border: 1px solid var(--border);
     border-radius: 13px;
     corner-shape: squircle;
@@ -55,7 +61,7 @@ function getPhoneWebviewHtml(nonce) {
     border: none;
     background: transparent;
     color: var(--muted);
-    padding: 5px 11px;
+    padding: 5px 10px;
     border-radius: 9px;
     corner-shape: squircle;
     font-size: 12px;
@@ -64,21 +70,27 @@ function getPhoneWebviewHtml(nonce) {
     font-family: inherit;
   }
   .tab.active {
-    background: rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.11);
     color: var(--text);
   }
-  .actions { display: flex; gap: 6px; align-items: center; }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .btn {
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
     border-radius: 10px;
     corner-shape: squircle;
-    padding: 6px 11px;
+    padding: 6px 10px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.live-on {
+    background: rgba(43,217,135,0.16);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .btn-primary {
     background: var(--accent);
@@ -100,7 +112,7 @@ function getPhoneWebviewHtml(nonce) {
   }
   .status-ok { color: var(--accent); font-weight: 600; }
   .status-err { color: var(--danger); font-weight: 600; }
-  .view { display: none; flex-direction: column; gap: 10px; align-items: center; }
+  .view { display: none; flex-direction: column; gap: 10px; align-items: center; flex: 1; }
   .view.active { display: flex; }
 
   /* Squircle Android Phone Chassis */
@@ -280,7 +292,7 @@ function getPhoneWebviewHtml(nonce) {
     padding: 10px 12px;
   }
   .panel-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
-  .list { display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto; }
+  .list { display: flex; flex-direction: column; gap: 5px; max-height: 140px; overflow-y: auto; }
   .toast-row { font-size: 12px; padding: 6px 8px; border-radius: 9px; background: rgba(0,0,0,0.2); display: flex; justify-content: space-between; gap: 8px; }
   .err-box { width: 100%; padding: 10px 12px; border-radius: 13px; corner-shape: squircle; background: rgba(244,102,105,0.14); color: #ffa8aa; font-size: 12px; white-space: pre-wrap; font-family: var(--mono); }
   .warn-box { width: 100%; padding: 9px 12px; border-radius: 13px; corner-shape: squircle; background: rgba(243,187,82,0.14); color: #fbe1aa; font-size: 12px; }
@@ -289,17 +301,62 @@ function getPhoneWebviewHtml(nonce) {
   .lvl-D { color: var(--sky); font-weight: 700; }
   .lvl-W { color: var(--amber); font-weight: 700; }
   .lvl-E { color: var(--danger); font-weight: 700; }
-  pre.xml-code { width: 100%; margin: 0; padding: 12px; border-radius: 14px; corner-shape: squircle; background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; line-height: 1.55; overflow: auto; white-space: pre; }
+
+  .preview-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .select-box {
+    flex: 1;
+    min-width: 160px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    corner-shape: squircle;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  pre.code-box {
+    width: 100%;
+    flex: 1;
+    min-height: 440px;
+    margin: 0;
+    padding: 13px 14px;
+    border-radius: 16px;
+    corner-shape: squircle;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.58;
+    overflow: auto;
+    white-space: pre;
+  }
+  .tok-kw { color: var(--tok-kw); font-weight: 500; }
+  .tok-type { color: var(--tok-type); }
+  .tok-str { color: var(--tok-str); }
+  .tok-num { color: var(--tok-num); }
+  .tok-ann { color: var(--tok-ann); }
+  .tok-cmt { color: var(--tok-cmt); font-style: italic; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
   <div class="toolbar">
     <div class="tabs">
       <button class="tab active" data-t="phone" type="button">Telefon</button>
-      <button class="tab" data-t="logcat" type="button">Logcat <span id="logCnt"></span></button>
+      <button class="tab" data-t="preview" type="button">Kod Önizleme</button>
       <button class="tab" data-t="xml" type="button">XML</button>
+      <button class="tab" data-t="logcat" type="button">Logcat <span id="logCnt"></span></button>
     </div>
     <div class="actions">
+      <button class="btn" id="liveBtn" type="button" title="Yazarken otomatik çalıştır ve önizle">Canlı: Kapalı</button>
       <button class="btn" id="themeBtn" type="button">Tema</button>
       <button class="btn" id="addBtn" type="button">+ Bileşen</button>
       <button class="btn btn-primary" id="runBtn" type="button">▶ Çalıştır</button>
@@ -313,10 +370,11 @@ function getPhoneWebviewHtml(nonce) {
 
   <div id="alertsArea" style="width:100%;display:flex;flex-direction:column;gap:6px;"></div>
 
+  <!-- Tab 1: Virtual Android Phone -->
   <div id="v-phone" class="view active">
     <div class="phone" id="phone">
       <div class="p-status">
-        <span id="clock">20:37</span>
+        <span id="clock">20:48</span>
         <span class="p-cam"></span>
         <span>5G 100%</span>
       </div>
@@ -335,40 +393,108 @@ function getPhoneWebviewHtml(nonce) {
     </div>
   </div>
 
-  <div id="v-logcat" class="view" style="align-items:stretch;">
-    <div id="logList" style="width:100%;"></div>
+  <!-- Tab 2: Code Preview (Peek 25 Examples OR Auto-Generated findViewById Java Boilerplate) -->
+  <div id="v-preview" class="view" style="align-items:stretch;">
+    <div class="preview-bar">
+      <div class="tabs">
+        <button class="tab active" id="pModePeekBtn" type="button">Örnek Kodu Önizle</button>
+        <button class="tab" id="pModeBoilerBtn" type="button">Otomatik Java İskeleti</button>
+      </div>
+      <div class="actions">
+        <button class="btn" id="copyPreviewBtn" type="button">Kopyala</button>
+        <button class="btn btn-primary" id="applyPreviewBtn" type="button">VS Code Editörüne Uygula</button>
+      </div>
+    </div>
+
+    <div id="peekSelectRow" class="preview-bar">
+      <select id="peekSelect" class="select-box" aria-label="Önizlenecek örnek"></select>
+    </div>
+
+    <pre class="code-box" id="previewCodeBox"></pre>
   </div>
 
+  <!-- Tab 3: Live Android XML Layout -->
   <div id="v-xml" class="view" style="align-items:stretch;">
-    <div style="display:flex;justify-content:flex-end;">
-      <button class="btn" id="copyXmlBtn" type="button">XML Kopyala</button>
+    <div class="preview-bar">
+      <span style="color:var(--muted);font-size:12px;">Bileşenlere göre anlık oluşturulan activity_main.xml</span>
+      <button class="btn btn-primary" id="copyXmlBtn" type="button">XML Kopyala</button>
     </div>
-    <pre class="xml-code" id="xmlCode"></pre>
+    <pre class="code-box" id="xmlCode"></pre>
+  </div>
+
+  <!-- Tab 4: Logcat -->
+  <div id="v-logcat" class="view" style="align-items:stretch;">
+    <div id="logList" style="width:100%;"></div>
   </div>
 
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   let widgets = [];
+  let examples = [];
   let toastHistory = [];
   let phoneDark = false;
+  let liveMode = false;
+  let previewSubMode = 'peek'; // 'peek' | 'boiler'
+  let currentRawPreview = '';
+  let currentRawXml = '';
+
+  const JAVA_KW = new Set(['abstract','boolean','break','byte','case','catch','char','class','continue','default','do','double','else','extends','false','final','finally','float','for','if','implements','import','instanceof','int','interface','long','new','null','package','private','protected','public','return','short','static','super','switch','this','throw','throws','true','try','void','while']);
+  const JAVA_TYPES = new Set(['AppCompatActivity','Activity','Bundle','View','Context','Toast','EditText','TextView','Button','Switch','CheckBox','RadioButton','CompoundButton','Log','Color','String','StringBuilder','Integer','Double','Boolean','System','Math','R','MainActivity','OnClickListener','OnCheckedChangeListener']);
 
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-  function setTab(name) {
-    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.t === name));
-    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + name));
+  function highlightJava(code) {
+    const re = /(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|@[A-Za-z_][A-Za-z0-9_]*|\\b\\d+(?:\\.\\d+)?[fFdDlL]?\\b|\\b[A-Za-z_][A-Za-z0-9_]*\\b)/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(code)) !== null) {
+      if (m.index > last) out += esc(code.slice(last, m.index));
+      const t = m[0];
+      if (t.startsWith('//') || t.startsWith('/*')) out += '<span class="tok-cmt">' + esc(t) + '</span>';
+      else if (t.startsWith('"') || t.startsWith("'")) out += '<span class="tok-str">' + esc(t) + '</span>';
+      else if (t.startsWith('@')) out += '<span class="tok-ann">' + esc(t) + '</span>';
+      else if (/^\\d/.test(t)) out += '<span class="tok-num">' + esc(t) + '</span>';
+      else if (JAVA_KW.has(t)) out += '<span class="tok-kw">' + esc(t) + '</span>';
+      else if (JAVA_TYPES.has(t) || /^[A-Z][A-Za-z0-9_]*$/.test(t)) out += '<span class="tok-type">' + esc(t) + '</span>';
+      else out += esc(t);
+      last = re.lastIndex;
+    }
+    if (last < code.length) out += esc(code.slice(last));
+    return out;
   }
-  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
 
-  document.getElementById('runBtn').addEventListener('click', () => vscode.postMessage({ type: 'run', action: 'RUN', widgets }));
-  document.getElementById('addBtn').addEventListener('click', () => vscode.postMessage({ type: 'addWidget' }));
-  document.getElementById('themeBtn').addEventListener('click', () => {
-    phoneDark = !phoneDark;
-    document.getElementById('phone').classList.toggle('dark', phoneDark);
-  });
-  document.getElementById('copyXmlBtn').addEventListener('click', () => {
-    navigator.clipboard.writeText(document.getElementById('xmlCode').textContent || '');
-  });
+  function highlightXml(xml) {
+    const re = /(<!--[\\s\\S]*?-->|<\\/?[A-Za-z0-9_.:-]+|\\/>|>|[A-Za-z0-9_:-]+(?==)|"[^"]*")/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(xml)) !== null) {
+      if (m.index > last) out += esc(xml.slice(last, m.index));
+      const t = m[0];
+      if (t.startsWith('<!--')) out += '<span class="tok-cmt">' + esc(t) + '</span>';
+      else if (t.startsWith('<') || t === '>' || t === '/>') out += '<span class="tok-kw">' + esc(t) + '</span>';
+      else if (t.startsWith('"')) out += '<span class="tok-str">' + esc(t) + '</span>';
+      else out += '<span class="tok-type">' + esc(t) + '</span>';
+      last = re.lastIndex;
+    }
+    if (last < xml.length) out += esc(xml.slice(last));
+    return out;
+  }
+
+  function setTab(name) {
+    document.querySelectorAll('.toolbar .tab').forEach(b => b.classList.toggle('active', b.dataset.t === name));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + name));
+    if (name === 'preview') renderPreviewCode();
+  }
+  document.querySelectorAll('.toolbar .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+
+  document.getElementById('pModePeekBtn').addEventListener('click', () => { previewSubMode = 'peek'; updatePreviewTabs(); });
+  document.getElementById('pModeBoilerBtn').addEventListener('click', () => { previewSubMode = 'boiler'; updatePreviewTabs(); });
+  document.getElementById('peekSelect').addEventListener('change', renderPreviewCode);
+
+  function updatePreviewTabs() {
+    document.getElementById('pModePeekBtn').classList.toggle('active', previewSubMode === 'peek');
+    document.getElementById('pModeBoilerBtn').classList.toggle('active', previewSubMode === 'boiler');
+    document.getElementById('peekSelectRow').classList.toggle('hidden', previewSubMode !== 'peek');
+    renderPreviewCode();
+  }
 
   function buildXml(ws) {
     const lines = ['<?xml version="1.0" encoding="utf-8"?>', '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"', '    android:layout_width="match_parent"', '    android:layout_height="match_parent"', '    android:orientation="vertical"', '    android:padding="16dp">', ''];
@@ -379,6 +505,7 @@ function getPhoneWebviewHtml(nonce) {
       lines.push('        android:layout_height="wrap_content"');
       if (w.type === 'EditText' && w.hint) lines.push('        android:hint="' + w.hint + '"');
       if (w.text) lines.push('        android:text="' + w.text + '"');
+      if ((w.type === 'Switch' || w.type === 'CheckBox') && w.checked) lines.push('        android:checked="true"');
       if (w.type === 'Button' && w.onClick) lines.push('        android:onClick="' + w.onClick + '"');
       lines.push('        android:layout_marginBottom="12dp" />', '');
     }
@@ -386,10 +513,73 @@ function getPhoneWebviewHtml(nonce) {
     return lines.join('\\n');
   }
 
+  function buildJavaBoilerplate(ws) {
+    const imps = new Set(['android.os.Bundle','android.view.View','android.widget.Toast','androidx.appcompat.app.AppCompatActivity']);
+    for (const w of ws) imps.add('android.widget.' + w.type);
+    const lines = [...imps].sort().map(i => 'import ' + i + ';');
+    lines.push('', 'public class MainActivity extends AppCompatActivity {');
+    for (const w of ws) lines.push('    ' + w.type + ' ' + w.id + ';');
+    lines.push('', '    @Override', '    protected void onCreate(Bundle savedInstanceState) {', '        super.onCreate(savedInstanceState);', '        setContentView(R.layout.activity_main);');
+    for (const w of ws) lines.push('        ' + w.id + ' = findViewById(R.id.' + w.id + ');');
+    lines.push('    }');
+    const seen = new Set();
+    for (const w of ws) {
+      if (w.type === 'Button' && w.onClick && !seen.has(w.onClick)) {
+        seen.add(w.onClick);
+        lines.push('', '    public void ' + w.onClick + '(View view) {', '        Toast.makeText(this, "' + (w.text || w.onClick) + ' tıklandı", Toast.LENGTH_SHORT).show();', '    }');
+      }
+    }
+    lines.push('}');
+    return lines.join('\\n');
+  }
+
+  function renderPreviewCode() {
+    if (previewSubMode === 'peek') {
+      const selId = document.getElementById('peekSelect').value;
+      const ex = examples.find(e => e.id === selId) || examples[0];
+      currentRawPreview = ex ? (ex.code || '') : '// Örnek bulunamadı';
+    } else {
+      currentRawPreview = buildJavaBoilerplate(widgets);
+    }
+    document.getElementById('previewCodeBox').innerHTML = highlightJava(currentRawPreview);
+  }
+
+  document.getElementById('copyPreviewBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(currentRawPreview);
+    document.getElementById('statusText').className = 'status-ok';
+    document.getElementById('statusText').textContent = 'Kod kopyalandı';
+  });
+
+  document.getElementById('applyPreviewBtn').addEventListener('click', () => {
+    vscode.postMessage({ type: 'applyCode', code: currentRawPreview });
+  });
+
+  document.getElementById('runBtn').addEventListener('click', () => vscode.postMessage({ type: 'run', action: 'RUN', widgets }));
+  document.getElementById('addBtn').addEventListener('click', () => vscode.postMessage({ type: 'addWidget' }));
+  document.getElementById('liveBtn').addEventListener('click', () => {
+    liveMode = !liveMode;
+    const b = document.getElementById('liveBtn');
+    b.classList.toggle('live-on', liveMode);
+    b.textContent = liveMode ? 'Canlı: Açık' : 'Canlı: Kapalı';
+    vscode.postMessage({ type: 'setLiveMode', enabled: liveMode });
+  });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    phoneDark = !phoneDark;
+    document.getElementById('phone').classList.toggle('dark', phoneDark);
+  });
+  document.getElementById('copyXmlBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(currentRawXml);
+    document.getElementById('statusText').className = 'status-ok';
+    document.getElementById('statusText').textContent = 'XML kopyalandı';
+  });
+
   function renderPhone() {
     const scr = document.getElementById('screen');
     scr.innerHTML = '';
-    document.getElementById('xmlCode').textContent = buildXml(widgets);
+    currentRawXml = buildXml(widgets);
+    document.getElementById('xmlCode').innerHTML = highlightXml(currentRawXml);
+    if (previewSubMode === 'boiler') renderPreviewCode();
+
     if (!widgets.length) {
       scr.innerHTML = '<div class="a-tv">Ekranda bileşen yok. Kodunda findViewById(R.id....) kullan veya "+ Bileşen" ile ekle.</div>';
       return;
@@ -449,7 +639,19 @@ function getPhoneWebviewHtml(nonce) {
 
   window.addEventListener('message', (ev) => {
     const msg = ev.data;
-    if (msg.type === 'state') {
+    if (msg.type === 'examples') {
+      examples = msg.examples || [];
+      const sel = document.getElementById('peekSelect');
+      sel.innerHTML = examples.map(ex => '<option value="' + esc(ex.id) + '">' + esc(ex.unit) + ' · ' + esc(ex.title) + '</option>').join('');
+      renderPreviewCode();
+    } else if (msg.type === 'openPreview') {
+      if (msg.exampleId) {
+        document.getElementById('peekSelect').value = msg.exampleId;
+        previewSubMode = 'peek';
+      }
+      updatePreviewTabs();
+      setTab('preview');
+    } else if (msg.type === 'state') {
       if (typeof msg.phoneDark === 'boolean') {
         phoneDark = msg.phoneDark;
         document.getElementById('phone').classList.toggle('dark', phoneDark);
@@ -519,7 +721,7 @@ function getPhoneWebviewHtml(nonce) {
         ? logs.map(l => '<div class="log-row"><span class="lvl-' + esc(l.level) + '">' + esc(l.level) + '</span><span>' + esc(l.tag) + '</span><span>' + esc(l.message) + '</span></div>').join('')
         : '<div style="color:var(--muted);padding:8px;">Logcat boş.</div>';
       if (r.stdout && r.stdout.trim()) {
-        document.getElementById('logList').innerHTML += '<pre class="xml-code" style="margin-top:8px;">' + esc(r.stdout) + '</pre>';
+        document.getElementById('logList').innerHTML += '<pre class="code-box" style="min-height:auto;margin-top:8px;">' + esc(r.stdout) + '</pre>';
       }
     }
   });

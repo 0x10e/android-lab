@@ -13,6 +13,7 @@ class ExampleItem extends vscode.TreeItem {
         if (meta.example) {
             this.description = meta.example.page || meta.example.unit;
             this.tooltip = `${meta.example.title}\n${meta.example.subtitle}\n${meta.example.examTip || ''}`;
+            this.contextValue = 'example';
             this.iconPath = new vscode.ThemeIcon('file-code');
             this.command = {
                 command: 'mobilLab.openExample',
@@ -47,10 +48,11 @@ class ExamplesTreeProvider {
         }
         try {
             const list = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
-            this.examples = list.map(ex => ({
-                ...ex,
-                fullPath: path.join(dir, ex.file)
-            }));
+            this.examples = list.map(ex => {
+                const fullPath = path.join(dir, ex.file);
+                const code = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : '';
+                return { ...ex, fullPath, code };
+            });
         } catch (_) {
             this.examples = [];
         }
@@ -134,6 +136,8 @@ function activate(context) {
     const widgetsByDoc = new Map();
     let activeJavaDoc = null;
     let phonePanel = null;
+    let liveModeEnabled = false;
+    let liveDebounceTimer = null;
 
     const examplesProvider = new ExamplesTreeProvider(getExamplesDir);
     const getCurrentWidgets = () => {
@@ -167,6 +171,17 @@ function activate(context) {
             return anyJava;
         }
         return null;
+    }
+
+    function pushExamplesToPhone() {
+        if (!phonePanel) return;
+        const list = examplesProvider.getExamples().map(ex => ({
+            id: ex.id,
+            unit: ex.unit,
+            title: ex.title,
+            code: ex.code || ''
+        }));
+        phonePanel.webview.postMessage({ type: 'examples', examples: list });
     }
 
     function pushStateToPhone() {
@@ -215,6 +230,7 @@ function activate(context) {
         phonePanel.onDidDispose(() => { phonePanel = null; });
         phonePanel.webview.onDidReceiveMessage(async (msg) => {
             if (msg.type === 'ready') {
+                pushExamplesToPhone();
                 pushStateToPhone();
             } else if (msg.type === 'syncWidgets') {
                 const doc = getTargetJavaDoc();
@@ -229,6 +245,23 @@ function activate(context) {
                     widgetsProvider.refresh();
                 }
                 await runActiveJava(msg.action || 'RUN');
+            } else if (msg.type === 'setLiveMode') {
+                liveModeEnabled = Boolean(msg.enabled);
+                if (liveModeEnabled) await runActiveJava('RUN');
+            } else if (msg.type === 'applyCode' && typeof msg.code === 'string') {
+                const doc = getTargetJavaDoc();
+                if (doc) {
+                    const edit = new vscode.WorkspaceEdit();
+                    const fullRange = new vscode.Range(0, 0, doc.lineCount, 0);
+                    edit.replace(doc.uri, fullRange, msg.code);
+                    await vscode.workspace.applyEdit(edit);
+                    await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+                    vscode.window.showInformationMessage('Önizleme kodu VS Code editörüne uygulandı.');
+                } else {
+                    const newDoc = await vscode.workspace.openTextDocument({ language: 'java', content: msg.code });
+                    activeJavaDoc = newDoc;
+                    await vscode.window.showTextDocument(newDoc, vscode.ViewColumn.One);
+                }
             } else if (msg.type === 'addWidget') {
                 await vscode.commands.executeCommand('mobilLab.addWidget');
             }
@@ -303,8 +336,24 @@ function activate(context) {
         vscode.commands.registerCommand('mobilLab.openPhone', () => {
             ensurePhonePanel(true);
         }),
+        vscode.commands.registerCommand('mobilLab.openCodePreview', () => {
+            ensurePhonePanel(true);
+            pushExamplesToPhone();
+            if (phonePanel) phonePanel.webview.postMessage({ type: 'openPreview' });
+        }),
+        vscode.commands.registerCommand('mobilLab.previewExample', (item) => {
+            const ex = item && item.meta ? item.meta.example : item;
+            ensurePhonePanel(true);
+            pushExamplesToPhone();
+            if (phonePanel) {
+                phonePanel.webview.postMessage({ type: 'openPreview', exampleId: ex ? ex.id : undefined });
+            }
+        }),
         vscode.commands.registerCommand('mobilLab.runActiveFile', () => runActiveJava('RUN')),
-        vscode.commands.registerCommand('mobilLab.refreshExamples', () => examplesProvider.refresh()),
+        vscode.commands.registerCommand('mobilLab.refreshExamples', () => {
+            examplesProvider.refresh();
+            pushExamplesToPhone();
+        }),
         vscode.commands.registerCommand('mobilLab.openExample', async (example) => {
             if (!example || !fs.existsSync(example.fullPath)) return;
             const doc = await vscode.workspace.openTextDocument(example.fullPath);
@@ -420,6 +469,14 @@ function activate(context) {
                 activeJavaDoc = doc;
                 runActiveJava('RUN');
             }
+        }),
+        vscode.workspace.onDidChangeTextDocument((ev) => {
+            if (!liveModeEnabled || ev.document.languageId !== 'java' || !phonePanel) return;
+            activeJavaDoc = ev.document;
+            clearTimeout(liveDebounceTimer);
+            liveDebounceTimer = setTimeout(() => {
+                runActiveJava('RUN');
+            }, 700);
         })
     );
 }

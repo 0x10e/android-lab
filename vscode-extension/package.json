@@ -2,7 +2,7 @@
   "name": "mobil-uygulamalar-lab",
   "displayName": "Mobil Uygulamalar 11 — Android Java Studio",
   "description": "Android Studio olmadan VS Code icinde canli Java derleme, Sanal Android Telefon (Toast, EditText, TextView, Switch, Logcat), 25 MEB ornegi ve Android IntelliSense.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"
@@ -100,6 +100,18 @@
         "category": "Mobil Lab"
       },
       {
+        "command": "mobilLab.previewExample",
+        "title": "Kodu Önizle (Dosyayı Bozmadan)",
+        "category": "Mobil Lab",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "mobilLab.openCodePreview",
+        "title": "Kod Önizleme Sekmesini Aç",
+        "category": "Mobil Lab",
+        "icon": "$(open-preview)"
+      },
+      {
         "command": "mobilLab.refreshExamples",
         "title": "Örnekleri Yenile",
         "category": "Mobil Lab",
@@ -117,6 +129,11 @@
           "command": "mobilLab.openPhone",
           "when": "editorLangId == java",
           "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.openCodePreview",
+          "when": "editorLangId == java",
+          "group": "navigation@3"
         }
       ],
       "view/title": [
@@ -142,6 +159,11 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "mobilLab.previewExample",
+          "when": "view == mobilLab.examplesView && viewItem == example",
+          "group": "inline@1"
+        },
         {
           "command": "mobilLab.insertFindViewById",
           "when": "view == mobilLab.widgetsView && viewItem == widget",
