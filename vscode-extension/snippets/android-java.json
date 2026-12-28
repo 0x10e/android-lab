@@ -1,0 +1,149 @@
+{
+  "Android Toast (Short)": {
+    "prefix": "toast",
+    "body": [
+      "Toast.makeText(${1:this}, \"${2:Mesaj}\", Toast.LENGTH_SHORT).show();"
+    ],
+    "description": "Kısa Toast mesajı oluşturur (.show() dahil)"
+  },
+  "Android Toast (Long)": {
+    "prefix": "toastlong",
+    "body": [
+      "Toast.makeText(getApplicationContext(), \"${1:Mesaj}\", Toast.LENGTH_LONG).show();"
+    ],
+    "description": "Uzun Toast mesajı oluşturur"
+  },
+  "findViewById Binding": {
+    "prefix": "find",
+    "body": [
+      "${1|EditText,TextView,Button,Switch,CheckBox|} ${2:nesne} = findViewById(R.id.${3:id});"
+    ],
+    "description": "findViewById ile bileşen bağlar"
+  },
+  "EditText to int": {
+    "prefix": "parseint",
+    "body": [
+      "int ${1:sayi} = Integer.parseInt(${2:editText_S1}.getText().toString());"
+    ],
+    "description": "EditText içindeki metni int'e çevirir"
+  },
+  "Logcat Info": {
+    "prefix": "logi",
+    "body": [
+      "Log.i(\"${1:Etiket}\", \"${2:Mesaj}: \" + ${3:deger});"
+    ],
+    "description": "Logcat ekranına bilgi satırı yazar"
+  },
+  "String equals if-else": {
+    "prefix": "ifequals",
+    "body": [
+      "if (${1:kadi}.equals(\"${2:admin}\")) {",
+      "    Toast.makeText(this, \"${3:Giriş Başarılı}\", Toast.LENGTH_SHORT).show();",
+      "} else {",
+      "    Toast.makeText(this, \"${4:Hatalı Giriş}\", Toast.LENGTH_SHORT).show();",
+      "}"
+    ],
+    "description": "String .equals() karar yapısı"
+  },
+  "Nested if": {
+    "prefix": "iciceif",
+    "body": [
+      "if (${1:kosul1}) {",
+      "    if (${2:kosul2}) {",
+      "        $3",
+      "    } else {",
+      "        $4",
+      "    }",
+      "} else {",
+      "    $5",
+      "}"
+    ],
+    "description": "İç içe if-else karar yapısı"
+  },
+  "Nested for loop": {
+    "prefix": "icicefor",
+    "body": [
+      "for (int i = 1; i <= ${1:5}; i++) {",
+      "    for (int j = 1; j <= ${2:i}; j++) {",
+      "        $3",
+      "    }",
+      "}"
+    ],
+    "description": "İç içe for döngüsü"
+  },
+  "Switch-Case": {
+    "prefix": "switchcase",
+    "body": [
+      "switch (${1:secim}) {",
+      "    case 1:",
+      "        $2",
+      "        break;",
+      "    case 2:",
+      "        $3",
+      "        break;",
+      "    default:",
+      "        $4",
+      "        break;",
+      "}"
+    ],
+    "description": "break ve default içeren switch-case bloğu"
+  },
+  "OnClickListener": {
+    "prefix": "onclick",
+    "body": [
+      "${1:button_Onayla}.setOnClickListener(new View.OnClickListener() {",
+      "    @Override",
+      "    public void onClick(View v) {",
+      "        $2",
+      "    }",
+      "});"
+    ],
+    "description": "Button OnClickListener dinleyicisi"
+  },
+  "Encapsulation Getter/Setter": {
+    "prefix": "kapsul",
+    "body": [
+      "private ${1:int} ${2:not};",
+      "",
+      "public ${1:int} get${2/(.*)/${1:/capitalize}/}() {",
+      "    return ${2:not};",
+      "}",
+      "",
+      "public void set${2/(.*)/${1:/capitalize}/}(${1:int} ${2:not}) {",
+      "    if (${2:not} >= 0 && ${2:not} <= 100) {",
+      "        this.${2:not} = ${2:not};",
+      "    }",
+      "}"
+    ],
+    "description": "private alan + getter ve kontrollü setter"
+  },
+  "MainActivity Template": {
+    "prefix": "androidactivity",
+    "body": [
+      "import android.os.Bundle;",
+      "import android.view.View;",
+      "import android.widget.EditText;",
+      "import android.widget.TextView;",
+      "import android.widget.Toast;",
+      "import androidx.appcompat.app.AppCompatActivity;",
+      "",
+      "public class MainActivity extends AppCompatActivity {",
+      "    EditText editText_1;",
+      "    TextView textView_Sonuc;",
+      "",
+      "    @Override",
+      "    protected void onCreate(Bundle savedInstanceState) {",
+      "        super.onCreate(savedInstanceState);",
+      "        setContentView(R.layout.activity_main);",
+      "        editText_1 = findViewById(R.id.editText_1);",
+      "        textView_Sonuc = findViewById(R.id.textView_Sonuc);",
+      "    }",
+      "",
+      "    public void kontrolEt(View view) {",
+      "        $1",
+      "    }",
+      "}"
+    ],
+    "description": "Hazır Android MainActivity şablonu"
+  }
+}

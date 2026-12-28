@@ -1,0 +1,186 @@
+{
+  "name": "mobil-uygulamalar-lab",
+  "displayName": "Mobil Uygulamalar 11 — Android Java Studio",
+  "description": "Android Studio olmadan VS Code icinde canli Java derleme, Sanal Android Telefon (Toast, EditText, TextView, Switch, Logcat), 25 MEB ornegi ve Android IntelliSense.",
+  "version": "1.0.0",
+  "publisher": "0x10e",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Education",
+    "Visualization"
+  ],
+  "keywords": [
+    "android",
+    "java",
+    "toast",
+    "meb",
+    "mobil uygulamalar",
+    "simulator"
+  ],
+  "activationEvents": [
+    "onLanguage:java",
+    "onView:mobilLab.examplesView",
+    "onView:mobilLab.widgetsView",
+    "onCommand:mobilLab.openPhone",
+    "onCommand:mobilLab.runActiveFile",
+    "onCommand:mobilLab.newActivity"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mobil-lab-container",
+          "title": "Mobil 11 Android",
+          "icon": "media/activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "mobil-lab-container": [
+        {
+          "id": "mobilLab.examplesView",
+          "name": "Ders Örnekleri (25)"
+        },
+        {
+          "id": "mobilLab.widgetsView",
+          "name": "Sanal Ekran Bileşenleri"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "mobilLab.runActiveFile",
+        "title": "Android Çalıştır",
+        "category": "Mobil Lab",
+        "icon": "$(play)"
+      },
+      {
+        "command": "mobilLab.openPhone",
+        "title": "Sanal Android Telefonu Aç",
+        "category": "Mobil Lab",
+        "icon": "$(device-mobile)"
+      },
+      {
+        "command": "mobilLab.newActivity",
+        "title": "Yeni Android Activity Oluştur",
+        "category": "Mobil Lab",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "mobilLab.newSnippet",
+        "title": "Hızlı Android Kod Dosyası Aç",
+        "category": "Mobil Lab",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "mobilLab.addWidget",
+        "title": "Sanal Ekrana Bileşen Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mobilLab.insertFindViewById",
+        "title": "findViewById Kodunu Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(code)"
+      },
+      {
+        "command": "mobilLab.deleteWidget",
+        "title": "Bileşeni Sil",
+        "category": "Mobil Lab",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "mobilLab.openExample",
+        "title": "Örneği Aç",
+        "category": "Mobil Lab"
+      },
+      {
+        "command": "mobilLab.refreshExamples",
+        "title": "Örnekleri Yenile",
+        "category": "Mobil Lab",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "mobilLab.runActiveFile",
+          "when": "editorLangId == java",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.openPhone",
+          "when": "editorLangId == java",
+          "group": "navigation@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "mobilLab.newActivity",
+          "when": "view == mobilLab.examplesView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.refreshExamples",
+          "when": "view == mobilLab.examplesView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.addWidget",
+          "when": "view == mobilLab.widgetsView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.openPhone",
+          "when": "view == mobilLab.widgetsView",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "mobilLab.insertFindViewById",
+          "when": "view == mobilLab.widgetsView && viewItem == widget",
+          "group": "inline@1"
+        },
+        {
+          "command": "mobilLab.deleteWidget",
+          "when": "view == mobilLab.widgetsView && viewItem == widget",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "mobilLab.runActiveFile",
+        "key": "ctrl+alt+r",
+        "when": "editorTextFocus && editorLangId == java"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "java",
+        "path": "./snippets/android-java.json"
+      }
+    ],
+    "configuration": {
+      "title": "Mobil Uygulamalar 11 Lab",
+      "properties": {
+        "mobilLab.runOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Java dosyası kaydedildiğinde (Ctrl+S) Sanal Android Telefonu otomatik yeniden çalıştır."
+        },
+        "mobilLab.phoneDark": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sanal Android Telefon ekranını koyu temada aç."
+        }
+      }
+    }
+  }
+}

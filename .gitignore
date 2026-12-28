@@ -1,3 +1,5 @@
 .cache/
 android-sdk/build/
 graphify-out/
+vscode-extension/bundled/
+vscode-extension/*.vsix
