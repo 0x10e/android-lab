@@ -1,14 +1,19 @@
 package com.lab;
 
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -49,29 +54,101 @@ public class LabHost {
         }
     }
 
+    public static class DialogEvent {
+        public final String title;
+        public final String message;
+        public final String positive;
+        public final String negative;
+        public DialogEvent(String title, String message, String positive, String negative) {
+            this.title = title == null ? "" : title;
+            this.message = message == null ? "" : message;
+            this.positive = positive == null ? "" : positive;
+            this.negative = negative == null ? "" : negative;
+        }
+    }
+
     private static final int MAX_TRACES = 300;
     private static final Map<Integer, View> viewsById = new LinkedHashMap<>();
     private static final Map<String, View> viewsByName = new LinkedHashMap<>();
+    private static final Map<Integer, String> stringResources = new LinkedHashMap<>();
+    private static final Map<String, Map<String, Object>> prefStores = new LinkedHashMap<>();
     private static final List<Toast> createdToasts = new ArrayList<>();
     private static final List<ToastEvent> toasts = new ArrayList<>();
     private static final List<LogEvent> logs = new ArrayList<>();
     private static final List<TraceEvent> traces = new ArrayList<>();
+    private static final List<DialogEvent> dialogs = new ArrayList<>();
     private static final List<String> warnings = new ArrayList<>();
     private static int layoutId = 0;
+    private static String activityTitle = "";
+    private static Intent pendingNavigation = null;
+    private static boolean finished = false;
 
     public static void reset() {
         viewsById.clear();
         viewsByName.clear();
+        stringResources.clear();
+        prefStores.clear();
         createdToasts.clear();
         toasts.clear();
         logs.clear();
         traces.clear();
+        dialogs.clear();
         warnings.clear();
         layoutId = 0;
+        activityTitle = "";
+        pendingNavigation = null;
+        finished = false;
     }
 
     public static void setLayoutId(int id) { layoutId = id; }
     public static int getLayoutId() { return layoutId; }
+
+    public static void setActivityTitle(String title) { activityTitle = title == null ? "" : title; }
+    public static String getActivityTitle() { return activityTitle; }
+
+    public static void registerStringResource(int id, String value) {
+        stringResources.put(id, value == null ? "" : value);
+    }
+
+    public static String getStringResource(int id) {
+        String s = stringResources.get(id);
+        return s != null ? s : ("@string/" + id);
+    }
+
+    public static SharedPreferences getSharedPreferences(String name) {
+        String key = (name == null || name.isEmpty()) ? "default" : name;
+        Map<String, Object> store = prefStores.computeIfAbsent(key, k -> new LinkedHashMap<>());
+        return new SharedPreferences.InMemory(store);
+    }
+
+    public static void preloadPref(String prefName, String key, String type, String rawVal) {
+        String pKey = (prefName == null || prefName.isEmpty()) ? "default" : prefName;
+        Map<String, Object> store = prefStores.computeIfAbsent(pKey, k -> new LinkedHashMap<>());
+        if ("int".equals(type)) {
+            try { store.put(key, Integer.parseInt(rawVal)); return; } catch (Exception ignored) {}
+        } else if ("boolean".equals(type)) {
+            store.put(key, Boolean.parseBoolean(rawVal));
+            return;
+        } else if ("double".equals(type) || "float".equals(type)) {
+            try { store.put(key, Double.parseDouble(rawVal)); return; } catch (Exception ignored) {}
+        }
+        store.put(key, rawVal);
+    }
+
+    public static void recordStartActivity(Intent intent) {
+        pendingNavigation = intent;
+        if (intent != null && intent.getTargetClassName() != null && !intent.getTargetClassName().isEmpty()) {
+            trace(0, "Intent", intent.getTargetClassName());
+        }
+    }
+
+    public static void recordFinish() {
+        finished = true;
+    }
+
+    public static void recordDialog(String title, String message, String positive, String negative) {
+        dialogs.add(new DialogEvent(title, message, positive, negative));
+    }
 
     public static void registerView(int id, String idName, View view) {
         view.setId(id);
@@ -102,6 +179,8 @@ public class LabHost {
 
     public static List<ToastEvent> getToasts() { return toasts; }
     public static List<LogEvent> getLogs() { return logs; }
+    public static List<DialogEvent> getDialogs() { return dialogs; }
+    public static Intent getPendingNavigation() { return pendingNavigation; }
 
     public static List<String> getWarnings() {
         List<String> all = new ArrayList<>(warnings);
@@ -120,9 +199,12 @@ public class LabHost {
             case "Switch": return new Switch();
             case "CheckBox": return new CheckBox();
             case "RadioButton": return new RadioButton();
+            case "RadioGroup": return new RadioGroup();
             case "ListView": return new ListView();
+            case "Spinner": return new Spinner();
             case "ProgressBar": return new ProgressBar();
             case "SeekBar": return new SeekBar();
+            case "ImageView": return new ImageView();
             case "TextView":
             default: return new TextView();
         }
@@ -133,10 +215,13 @@ public class LabHost {
         if (v instanceof Switch) return "Switch";
         if (v instanceof CheckBox) return "CheckBox";
         if (v instanceof RadioButton) return "RadioButton";
+        if (v instanceof RadioGroup) return "RadioGroup";
         if (v instanceof Button) return "Button";
         if (v instanceof ListView) return "ListView";
+        if (v instanceof Spinner) return "Spinner";
         if (v instanceof SeekBar) return "SeekBar";
         if (v instanceof ProgressBar) return "ProgressBar";
+        if (v instanceof ImageView) return "ImageView";
         if (v instanceof TextView) return "TextView";
         return "View";
     }
@@ -167,6 +252,50 @@ public class LabHost {
         sb.append("{");
         sb.append("\"stdout\":\"").append(escapeJson(stdoutText)).append("\",");
         sb.append("\"runtimeError\":").append(runtimeError == null ? "null" : "\"" + escapeJson(runtimeError) + "\"").append(",");
+        sb.append("\"title\":\"").append(escapeJson(activityTitle)).append("\",");
+        sb.append("\"finished\":").append(finished).append(",");
+
+        if (pendingNavigation != null) {
+            sb.append("\"navigation\":{");
+            sb.append("\"targetClass\":\"").append(escapeJson(pendingNavigation.getTargetClassName())).append("\",");
+            sb.append("\"action\":\"").append(escapeJson(pendingNavigation.getAction())).append("\",");
+            sb.append("\"extras\":{");
+            int ei = 0;
+            for (Map.Entry<String, Object> ex : pendingNavigation.getExtrasMap().entrySet()) {
+                if (ei++ > 0) sb.append(",");
+                sb.append("\"").append(escapeJson(ex.getKey())).append("\":\"")
+                  .append(escapeJson(ex.getValue() == null ? "" : String.valueOf(ex.getValue()))).append("\"");
+            }
+            sb.append("}},");
+        } else {
+            sb.append("\"navigation\":null,");
+        }
+
+        sb.append("\"dialogs\":[");
+        for (int i = 0; i < dialogs.size(); i++) {
+            if (i > 0) sb.append(",");
+            DialogEvent de = dialogs.get(i);
+            sb.append("{\"title\":\"").append(escapeJson(de.title))
+              .append("\",\"message\":\"").append(escapeJson(de.message))
+              .append("\",\"positive\":\"").append(escapeJson(de.positive))
+              .append("\",\"negative\":\"").append(escapeJson(de.negative)).append("\"}");
+        }
+        sb.append("],");
+
+        sb.append("\"prefs\":{");
+        int pi = 0;
+        for (Map.Entry<String, Map<String, Object>> pf : prefStores.entrySet()) {
+            if (pi++ > 0) sb.append(",");
+            sb.append("\"").append(escapeJson(pf.getKey())).append("\":{");
+            int ki = 0;
+            for (Map.Entry<String, Object> kv : pf.getValue().entrySet()) {
+                if (ki++ > 0) sb.append(",");
+                sb.append("\"").append(escapeJson(kv.getKey())).append("\":\"")
+                  .append(escapeJson(kv.getValue() == null ? "" : String.valueOf(kv.getValue()))).append("\"");
+            }
+            sb.append("}");
+        }
+        sb.append("},");
 
         sb.append("\"toasts\":[");
         for (int i = 0; i < toasts.size(); i++) {
@@ -231,6 +360,12 @@ public class LabHost {
               .append("\"items\":[");
             if (v instanceof ListView) {
                 List<String> items = ((ListView) v).getItems();
+                for (int k = 0; k < items.size(); k++) {
+                    if (k > 0) sb.append(",");
+                    sb.append("\"").append(escapeJson(items.get(k))).append("\"");
+                }
+            } else if (v instanceof Spinner) {
+                List<String> items = ((Spinner) v).getItems();
                 for (int k = 0; k < items.size(); k++) {
                     if (k > 0) sb.append(",");
                     sb.append("\"").append(escapeJson(items.get(k))).append("\"");

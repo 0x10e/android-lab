@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-29
+
+- Upgraded the VS Code extension to **v2.0.0** (`0x10e.mobil-uygulamalar-lab@2.0.0`) as a full Android Studio-free VS Code Android IDE:
+  - Added interactive **New Android Project Wizard** (`native-empty`, `native-multiscreen`, `native-notes`) plus **Add Activity** (auto-registers in `AndroidManifest.xml`), **Add Layout XML**, and **Add Java Class** commands (`vscode-extension/lib/projectManager.js`).
+  - Added **Zero-Gradle Native Signed APK Builder** (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner`, ~2.6 s real `.apk` builds) with automatic **Gradle (`gradlew assembleDebug`)** fallback and VS Code Problems diagnostic mapping (`vscode-extension/lib/apkBuilder.js`, `vscode-extension/lib/sdkLocator.js`).
+  - Added **ADB Device & AVD Emulator Manager** sidebar view with 1-click APK deploy (`Ctrl+Alt+D`), emulator launcher, Wireless ADB (`IP:Port`), live device Logcat streaming, device screenshot capture, and Environment Doctor (`vscode-extension/lib/adbManager.js`).
+  - Added two-way **`res/layout/*.xml` live parser & preview** (`vscode-extension/lib/xmlLayout.js`), XML & Java Android IntelliSense (`R.id.*`, `R.layout.*`, `R.string.*`, `android:*`), and multi-file project execution in the ~150 ms Virtual Phone Simulator (`Intent` multi-screen navigation, `SharedPreferences`, `AlertDialog`, `ImageView`, `RadioGroup`, `Spinner`).
+
 ## 2026-12-28
 
 - Removed temporary `docs/_frames.txt` artifact before open-source publishing.

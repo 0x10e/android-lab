@@ -1,8 +1,8 @@
 {
   "name": "mobil-uygulamalar-lab",
-  "displayName": "Mobil Uygulamalar 11 — Android Java Studio",
-  "description": "Android Studio olmadan VS Code icinde canli Java derleme, Sanal Android Telefon (Toast, EditText, TextView, Switch, Logcat), 25 MEB ornegi ve Android IntelliSense.",
-  "version": "1.2.0",
+  "displayName": "Mobil Android Studio — VS Code Android IDE",
+  "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: Yeni proje sihirbazi, canli XML/Sanal Telefon onizleme, Zero-Gradle imzali APK derleme, ADB cihaz/emulator kurulumu, canli Logcat ve 27 MEB ornegi.",
+  "version": "2.0.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"
@@ -10,11 +10,16 @@
   "categories": [
     "Programming Languages",
     "Education",
-    "Visualization"
+    "Visualization",
+    "Debuggers"
   ],
   "keywords": [
     "android",
+    "apk",
+    "adb",
+    "emulator",
     "java",
+    "xml",
     "toast",
     "meb",
     "mobil uygulamalar",
@@ -22,11 +27,17 @@
   ],
   "activationEvents": [
     "onLanguage:java",
+    "onLanguage:xml",
+    "onView:mobilLab.projectView",
+    "onView:mobilLab.devicesView",
     "onView:mobilLab.examplesView",
     "onView:mobilLab.widgetsView",
+    "onCommand:mobilLab.newAndroidProject",
+    "onCommand:mobilLab.buildApk",
+    "onCommand:mobilLab.buildAndDeploy",
     "onCommand:mobilLab.openPhone",
     "onCommand:mobilLab.runActiveFile",
-    "onCommand:mobilLab.newActivity"
+    "onCommand:mobilLab.checkEnvironment"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -34,7 +45,7 @@
       "activitybar": [
         {
           "id": "mobil-lab-container",
-          "title": "Mobil 11 Android",
+          "title": "Android Studio (VS Code)",
           "icon": "media/activity-icon.svg"
         }
       ]
@@ -42,33 +53,131 @@
     "views": {
       "mobil-lab-container": [
         {
-          "id": "mobilLab.examplesView",
-          "name": "Ders Örnekleri (25)"
+          "id": "mobilLab.projectView",
+          "name": "Android Projesi"
+        },
+        {
+          "id": "mobilLab.devicesView",
+          "name": "Cihazlar & Emülatörler (ADB)"
         },
         {
           "id": "mobilLab.widgetsView",
-          "name": "Sanal Ekran Bileşenleri"
+          "name": "Ekran Bileşenleri (XML)"
+        },
+        {
+          "id": "mobilLab.examplesView",
+          "name": "Ders Örnekleri (27)"
         }
       ]
     },
     "commands": [
       {
+        "command": "mobilLab.newAndroidProject",
+        "title": "Yeni Android Projesi Oluştur",
+        "category": "Mobil Lab",
+        "icon": "$(folder-library)"
+      },
+      {
+        "command": "mobilLab.addProjectActivity",
+        "title": "Projeye Yeni Activity Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "mobilLab.addProjectLayout",
+        "title": "Projeye Yeni Layout XML Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "mobilLab.addProjectClass",
+        "title": "Projeye Yeni Java Sınıfı Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(symbol-class)"
+      },
+      {
+        "command": "mobilLab.buildApk",
+        "title": "Gerçek APK Derle (İmzalı)",
+        "category": "Mobil Lab",
+        "icon": "$(package)"
+      },
+      {
+        "command": "mobilLab.buildAndDeploy",
+        "title": "APK Derle ve Cihaza/Emülatöre Kur",
+        "category": "Mobil Lab",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "mobilLab.launchEmulator",
+        "title": "Android Emülatör (AVD) Başlat",
+        "category": "Mobil Lab",
+        "icon": "$(vm-running)"
+      },
+      {
+        "command": "mobilLab.adbWirelessConnect",
+        "title": "Wi-Fi ADB Bağlan (IP:Port)",
+        "category": "Mobil Lab",
+        "icon": "$(radio-tower)"
+      },
+      {
+        "command": "mobilLab.startDeviceLogcat",
+        "title": "Cihaz Canlı Logcat Başlat / Durdur",
+        "category": "Mobil Lab",
+        "icon": "$(output)"
+      },
+      {
+        "command": "mobilLab.deviceScreenshot",
+        "title": "Cihazdan Ekran Görüntüsü Al",
+        "category": "Mobil Lab",
+        "icon": "$(device-camera)"
+      },
+      {
+        "command": "mobilLab.uninstallApp",
+        "title": "Uygulamayı Cihazdan Kaldır",
+        "category": "Mobil Lab",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "mobilLab.checkEnvironment",
+        "title": "SDK & JDK Ortam Kontrolü (Doctor)",
+        "category": "Mobil Lab",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "mobilLab.openApkFolder",
+        "title": "Derlenen APK Klasörünü Aç",
+        "category": "Mobil Lab",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "mobilLab.refreshProject",
+        "title": "Projeyi Yenile",
+        "category": "Mobil Lab",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mobilLab.refreshDevices",
+        "title": "Cihazları Yenile",
+        "category": "Mobil Lab",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "mobilLab.runActiveFile",
-        "title": "Android Çalıştır",
+        "title": "Sanal Telefonda Çalıştır",
         "category": "Mobil Lab",
         "icon": "$(play)"
       },
       {
         "command": "mobilLab.openPhone",
-        "title": "Sanal Android Telefonu Aç",
+        "title": "Sanal Android Telefonu / XML Önizlemeyi Aç",
         "category": "Mobil Lab",
         "icon": "$(device-mobile)"
       },
       {
         "command": "mobilLab.newActivity",
-        "title": "Yeni Android Activity Oluştur",
+        "title": "Hızlı Tek-Dosya Activity Aç",
         "category": "Mobil Lab",
-        "icon": "$(new-file)"
+        "icon": "$(file-code)"
       },
       {
         "command": "mobilLab.newSnippet",
@@ -78,7 +187,7 @@
       },
       {
         "command": "mobilLab.addWidget",
-        "title": "Sanal Ekrana Bileşen Ekle",
+        "title": "Ekrana Bileşen Ekle",
         "category": "Mobil Lab",
         "icon": "$(add)"
       },
@@ -126,26 +235,66 @@
           "group": "navigation@1"
         },
         {
-          "command": "mobilLab.openPhone",
-          "when": "editorLangId == java",
+          "command": "mobilLab.buildApk",
+          "when": "editorLangId == java || editorLangId == xml",
           "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.buildAndDeploy",
+          "when": "editorLangId == java || editorLangId == xml",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mobilLab.openPhone",
+          "when": "editorLangId == java || editorLangId == xml",
+          "group": "navigation@4"
         },
         {
           "command": "mobilLab.openCodePreview",
           "when": "editorLangId == java",
-          "group": "navigation@3"
+          "group": "navigation@5"
         }
       ],
       "view/title": [
         {
-          "command": "mobilLab.newActivity",
-          "when": "view == mobilLab.examplesView",
+          "command": "mobilLab.newAndroidProject",
+          "when": "view == mobilLab.projectView",
           "group": "navigation@1"
         },
         {
-          "command": "mobilLab.refreshExamples",
-          "when": "view == mobilLab.examplesView",
+          "command": "mobilLab.buildApk",
+          "when": "view == mobilLab.projectView",
           "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.addProjectActivity",
+          "when": "view == mobilLab.projectView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mobilLab.refreshProject",
+          "when": "view == mobilLab.projectView",
+          "group": "navigation@4"
+        },
+        {
+          "command": "mobilLab.buildAndDeploy",
+          "when": "view == mobilLab.devicesView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.adbWirelessConnect",
+          "when": "view == mobilLab.devicesView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.checkEnvironment",
+          "when": "view == mobilLab.devicesView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mobilLab.refreshDevices",
+          "when": "view == mobilLab.devicesView",
+          "group": "navigation@4"
         },
         {
           "command": "mobilLab.addWidget",
@@ -156,9 +305,44 @@
           "command": "mobilLab.openPhone",
           "when": "view == mobilLab.widgetsView",
           "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.newActivity",
+          "when": "view == mobilLab.examplesView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.refreshExamples",
+          "when": "view == mobilLab.examplesView",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
+        {
+          "command": "mobilLab.buildAndDeploy",
+          "when": "view == mobilLab.devicesView && viewItem == adbDevice",
+          "group": "inline@1"
+        },
+        {
+          "command": "mobilLab.startDeviceLogcat",
+          "when": "view == mobilLab.devicesView && viewItem == adbDevice",
+          "group": "inline@2"
+        },
+        {
+          "command": "mobilLab.deviceScreenshot",
+          "when": "view == mobilLab.devicesView && viewItem == adbDevice",
+          "group": "inline@3"
+        },
+        {
+          "command": "mobilLab.uninstallApp",
+          "when": "view == mobilLab.devicesView && viewItem == adbDevice",
+          "group": "context@1"
+        },
+        {
+          "command": "mobilLab.launchEmulator",
+          "when": "view == mobilLab.devicesView && viewItem == avd",
+          "group": "inline@1"
+        },
         {
           "command": "mobilLab.previewExample",
           "when": "view == mobilLab.examplesView && viewItem == example",
@@ -181,6 +365,14 @@
         "command": "mobilLab.runActiveFile",
         "key": "ctrl+alt+r",
         "when": "editorTextFocus && editorLangId == java"
+      },
+      {
+        "command": "mobilLab.buildApk",
+        "key": "ctrl+alt+b"
+      },
+      {
+        "command": "mobilLab.buildAndDeploy",
+        "key": "ctrl+alt+d"
       }
     ],
     "snippets": [
@@ -190,8 +382,18 @@
       }
     ],
     "configuration": {
-      "title": "Mobil Uygulamalar 11 Lab",
+      "title": "Mobil Android Studio (VS Code)",
       "properties": {
+        "mobilLab.androidSdkPath": {
+          "type": "string",
+          "default": "",
+          "description": "Android SDK klasör yolu (boş bırakılırsa ANDROID_HOME veya %LOCALAPPDATA%\\Android\\Sdk otomatik bulunur)."
+        },
+        "mobilLab.jdkPath": {
+          "type": "string",
+          "default": "",
+          "description": "JDK ana klasör yolu (boş bırakılırsa JAVA_HOME, Adoptium/OpenJDK veya Android Studio JBR otomatik bulunur)."
+        },
         "mobilLab.runOnSave": {
           "type": "boolean",
           "default": false,
@@ -201,6 +403,11 @@
           "type": "boolean",
           "default": false,
           "description": "Sanal Android Telefon ekranını koyu temada aç."
+        },
+        "mobilLab.syncWidgetsToXml": {
+          "type": "boolean",
+          "default": true,
+          "description": "Android projesi açıkken '+ Bileşen' veya silme işlemlerini doğrudan res/layout/*.xml dosyasına yaz."
         }
       }
     }

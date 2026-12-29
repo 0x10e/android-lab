@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2BD987.svg?style=for-the-badge)](LICENSE)
 [![JDK](https://img.shields.io/badge/JDK-17%2B%20%2F%2021%2B%20%2F%2025-5CB6FF.svg?style=for-the-badge&logo=openjdk&logoColor=white)](server.js)
 [![Node.js](https://img.shields.io/badge/Node.js-Zero%20Dependencies-2BD987.svg?style=for-the-badge&logo=nodedotjs&logoColor=white)](server.js)
-[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v1.2.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
+[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v2.0.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
 [![Languages](https://img.shields.io/badge/i18n-TR%20%7C%20EN-2DD4BF.svg?style=for-the-badge)](public/i18n.js)
 
 **Compile and run Android Java (`Toast`, `EditText`, `TextView`, `Button`, `Switch`, `CheckBox`, `ListView`, `ProgressBar`, `Log`, `AppCompatActivity`) locally in ~150 ms — zero Android Studio, zero Gradle, zero AVD emulator.**
@@ -65,7 +65,7 @@
   - Instant **Turkish (`TR`) / English (`EN`)** language switch.
   - **4 Themes** (`Graphite`, `Android`, `Paper`, `Midnight`), **5 Accent & Phone Colors**, **3 Corner Geometries** (`Sharp`, `Squircle`, `Soft`), font-size slider, and dark/light phone screen toggle.
   - **VS Code-style Panel Dock & Menu Customizer:** Toggle Sidebar (`Ctrl+B`), Console (`Ctrl+J`), Virtual Phone (`Alt+P`), Toast History, Status Bar, Layout Presets (`Standard`, `Focus`, `Editor`, `Swapped`), drag-resize panels, and toggle individual topbar items.
-- **Standalone VS Code Extension (`v1.2.0`):** Run your `.java` files directly inside VS Code with native red/yellow squiggly diagnostics, Android Java IntelliSense + Tab snippets, side-by-side squircle Virtual Phone, Code Preview, XML preview, and Live auto-run mode.
+- **Standalone VS Code Android IDE (`v2.0.0`):** Develop full Android apps in VS Code without Android Studio — New Android Project wizard, two-way live `res/layout/*.xml` preview, Zero-Gradle signed `.apk` builds (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner` in ~2.6 s) + Gradle fallback, ADB device/emulator manager, live device Logcat, Java/XML IntelliSense, and multi-screen `Intent` virtual phone simulation.
 
 ---
 
@@ -90,10 +90,10 @@ Package and install the included standalone VS Code extension:
 ```bash
 cd vscode-extension
 python build-vsix.py
-code --install-extension mobil-uygulamalar-lab-1.2.0.vsix --force
+code --install-extension mobil-uygulamalar-lab-2.0.0.vsix --force
 ```
 
-Then reload VS Code, click the **Mobil 11 Android** icon in the Activity Bar, open any `.java` file, and press **`Ctrl+Alt+R`**.
+Then reload VS Code, click the **Android Studio (VS Code)** icon in the Activity Bar, and create a new Android project, press **`Ctrl+Alt+R`** for instant Virtual Phone simulation, **`Ctrl+Alt+B`** to build a real signed `.apk`, or **`Ctrl+Alt+D`** to deploy to a phone/emulator via ADB.
 
 ---
 

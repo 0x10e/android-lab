@@ -5,7 +5,7 @@ function getPhoneWebviewHtml(nonce) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-<title>Sanal Android &amp; Kod Önizleme</title>
+<title>Android Studio — VS Code</title>
 <style>
   :root {
     --bg: var(--vscode-editor-background, #121720);
@@ -38,7 +38,7 @@ function getPhoneWebviewHtml(nonce) {
     font-size: 13px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     min-height: 100vh;
   }
   .toolbar {
@@ -80,7 +80,7 @@ function getPhoneWebviewHtml(nonce) {
     color: var(--text);
     border-radius: 10px;
     corner-shape: squircle;
-    padding: 6px 10px;
+    padding: 5px 10px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -98,10 +98,45 @@ function getPhoneWebviewHtml(nonce) {
     color: var(--accent-ink);
     font-weight: 700;
   }
+  .btn-sky {
+    background: rgba(92,182,255,0.16);
+    border-color: rgba(92,182,255,0.45);
+    color: var(--sky);
+  }
+  .project-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 7px 11px;
+    border-radius: 12px;
+    corner-shape: squircle;
+    background: rgba(43,217,135,0.08);
+    border: 1px solid rgba(43,217,135,0.28);
+    font-size: 12px;
+  }
+  .project-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pkg-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0,0,0,0.28);
+    padding: 2px 7px;
+    border-radius: 7px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .status-strip {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     font-size: 12px;
     color: var(--muted);
     padding: 6px 10px;
@@ -127,8 +162,8 @@ function getPhoneWebviewHtml(nonce) {
     --p-bar: #0e6042;
     --p-status: #0a4c34;
     width: 100%;
-    max-width: 344px;
-    height: 520px;
+    max-width: 348px;
+    height: 540px;
     border-radius: 44px;
     corner-shape: squircle;
     border: 6px solid #263042;
@@ -163,7 +198,7 @@ function getPhoneWebviewHtml(nonce) {
   }
   .p-cam { width: 12px; height: 12px; border-radius: 50%; background: #070a0d; }
   .p-appbar {
-    padding: 10px 16px;
+    padding: 10px 14px;
     background: var(--p-bar);
     color: #fff;
     font-size: 13px;
@@ -171,12 +206,33 @@ function getPhoneWebviewHtml(nonce) {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+  }
+  .p-appbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .p-back-btn {
+    border: none;
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    border-radius: 8px;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .p-tag {
     font-size: 11px;
     padding: 2px 9px;
     border-radius: 99px;
     background: rgba(5,20,14,0.42);
+    white-space: nowrap;
   }
   .p-screen {
     flex: 1;
@@ -250,8 +306,57 @@ function getPhoneWebviewHtml(nonce) {
   .m3-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 180ms var(--ease); }
   .m3-sw input:checked + .m3-track { background: var(--p-primary); }
   .m3-sw input:checked + .m3-track .m3-thumb { transform: translateX(20px); }
+  .a-img {
+    height: 96px;
+    border-radius: 15px;
+    corner-shape: squircle;
+    border: 1.5px dashed var(--p-border);
+    background: var(--p-card-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--p-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
   .a-gone { display: none !important; }
   .a-inv { opacity: 0.16; pointer-events: none; }
+
+  /* AlertDialog inside Virtual Phone */
+  .dialog-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.52);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 20;
+  }
+  .dialog-card {
+    width: 100%;
+    background: var(--p-card);
+    color: var(--p-ink);
+    border-radius: 22px;
+    corner-shape: squircle;
+    padding: 16px;
+    box-shadow: 0 14px 32px rgba(0,0,0,0.4);
+    border: 1px solid var(--p-border);
+  }
+  .dialog-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .dialog-msg { font-size: 13px; color: var(--p-muted); margin-bottom: 14px; white-space: pre-wrap; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .dialog-btn {
+    border: none;
+    background: transparent;
+    color: var(--p-primary);
+    font-weight: 700;
+    font-size: 12.5px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-family: inherit;
+  }
 
   .toast-stage {
     position: absolute;
@@ -284,7 +389,7 @@ function getPhoneWebviewHtml(nonce) {
 
   .panel-box {
     width: 100%;
-    max-width: 344px;
+    max-width: 348px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -292,7 +397,7 @@ function getPhoneWebviewHtml(nonce) {
     padding: 10px 12px;
   }
   .panel-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
-  .list { display: flex; flex-direction: column; gap: 5px; max-height: 140px; overflow-y: auto; }
+  .list { display: flex; flex-direction: column; gap: 5px; max-height: 128px; overflow-y: auto; }
   .toast-row { font-size: 12px; padding: 6px 8px; border-radius: 9px; background: rgba(0,0,0,0.2); display: flex; justify-content: space-between; gap: 8px; }
   .err-box { width: 100%; padding: 10px 12px; border-radius: 13px; corner-shape: squircle; background: rgba(244,102,105,0.14); color: #ffa8aa; font-size: 12px; white-space: pre-wrap; font-family: var(--mono); }
   .warn-box { width: 100%; padding: 9px 12px; border-radius: 13px; corner-shape: squircle; background: rgba(243,187,82,0.14); color: #fbe1aa; font-size: 12px; }
@@ -363,6 +468,18 @@ function getPhoneWebviewHtml(nonce) {
     </div>
   </div>
 
+  <!-- Android Project Quick Build & Deploy Strip -->
+  <div id="projectBar" class="project-bar hidden">
+    <div class="project-meta">
+      <strong id="projectName">AndroidApp</strong>
+      <span class="pkg-badge" id="projectPkg">com.example.app</span>
+    </div>
+    <div class="actions">
+      <button class="btn" id="buildApkBtn" type="button" title="Gerçek imzalı APK derle (Ctrl+Alt+B)">APK Derle</button>
+      <button class="btn btn-sky" id="deployApkBtn" type="button" title="APK derle ve bağlı cihaza / emülatöre kur (Ctrl+Alt+D)">Cihaza Kur</button>
+    </div>
+  </div>
+
   <div class="status-strip">
     <span id="fileName">MainActivity.java</span>
     <span id="statusText">Hazır</span>
@@ -379,11 +496,15 @@ function getPhoneWebviewHtml(nonce) {
         <span>5G 100%</span>
       </div>
       <div class="p-appbar">
-        <span id="appTitle">MobilUygulamalar11</span>
+        <div class="p-appbar-left">
+          <button id="backBtn" class="p-back-btn hidden" type="button" title="Önceki Activity'ye dön">←</button>
+          <span id="appTitle">MobilUygulamalar11</span>
+        </div>
         <span class="p-tag" id="modeTag">Activity</span>
       </div>
       <div class="p-screen" id="screen"></div>
       <div class="toast-stage" id="toastStage"></div>
+      <div id="dialogOverlay" class="dialog-backdrop hidden"></div>
       <div class="p-nav"><span></span></div>
     </div>
 
@@ -393,7 +514,7 @@ function getPhoneWebviewHtml(nonce) {
     </div>
   </div>
 
-  <!-- Tab 2: Code Preview (Peek 25 Examples OR Auto-Generated findViewById Java Boilerplate) -->
+  <!-- Tab 2: Code Preview -->
   <div id="v-preview" class="view" style="align-items:stretch;">
     <div class="preview-bar">
       <div class="tabs">
@@ -416,14 +537,18 @@ function getPhoneWebviewHtml(nonce) {
   <!-- Tab 3: Live Android XML Layout -->
   <div id="v-xml" class="view" style="align-items:stretch;">
     <div class="preview-bar">
-      <span style="color:var(--muted);font-size:12px;">Bileşenlere göre anlık oluşturulan activity_main.xml</span>
+      <span id="xmlHintLabel" style="color:var(--muted);font-size:12px;">Bileşenlere göre anlık oluşturulan activity_main.xml</span>
       <button class="btn btn-primary" id="copyXmlBtn" type="button">XML Kopyala</button>
     </div>
     <pre class="code-box" id="xmlCode"></pre>
   </div>
 
-  <!-- Tab 4: Logcat -->
+  <!-- Tab 4: Logcat (Simulator + Real ADB Device) -->
   <div id="v-logcat" class="view" style="align-items:stretch;">
+    <div class="preview-bar">
+      <span style="color:var(--muted);font-size:12px;">Simülatör &amp; Cihaz Logcat</span>
+      <button class="btn" id="clearLogsBtn" type="button">Temizle</button>
+    </div>
     <div id="logList" style="width:100%;"></div>
   </div>
 
@@ -432,14 +557,16 @@ function getPhoneWebviewHtml(nonce) {
   let widgets = [];
   let examples = [];
   let toastHistory = [];
+  let logLines = [];
   let phoneDark = false;
   let liveMode = false;
-  let previewSubMode = 'peek'; // 'peek' | 'boiler'
+  let previewSubMode = 'peek';
   let currentRawPreview = '';
   let currentRawXml = '';
+  let customXmlOverride = '';
 
   const JAVA_KW = new Set(['abstract','boolean','break','byte','case','catch','char','class','continue','default','do','double','else','extends','false','final','finally','float','for','if','implements','import','instanceof','int','interface','long','new','null','package','private','protected','public','return','short','static','super','switch','this','throw','throws','true','try','void','while']);
-  const JAVA_TYPES = new Set(['AppCompatActivity','Activity','Bundle','View','Context','Toast','EditText','TextView','Button','Switch','CheckBox','RadioButton','CompoundButton','Log','Color','String','StringBuilder','Integer','Double','Boolean','System','Math','R','MainActivity','OnClickListener','OnCheckedChangeListener']);
+  const JAVA_TYPES = new Set(['AppCompatActivity','Activity','Bundle','View','Context','Intent','SharedPreferences','AlertDialog','Toast','EditText','TextView','Button','Switch','CheckBox','RadioButton','RadioGroup','ListView','Spinner','ProgressBar','SeekBar','ImageView','CompoundButton','ArrayAdapter','AdapterView','Log','Color','String','StringBuilder','Integer','Double','Boolean','System','Math','R','MainActivity','OnClickListener','OnCheckedChangeListener']);
 
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
@@ -488,6 +615,10 @@ function getPhoneWebviewHtml(nonce) {
   document.getElementById('pModePeekBtn').addEventListener('click', () => { previewSubMode = 'peek'; updatePreviewTabs(); });
   document.getElementById('pModeBoilerBtn').addEventListener('click', () => { previewSubMode = 'boiler'; updatePreviewTabs(); });
   document.getElementById('peekSelect').addEventListener('change', renderPreviewCode);
+  document.getElementById('backBtn').addEventListener('click', () => vscode.postMessage({ type: 'navBack' }));
+  document.getElementById('buildApkBtn').addEventListener('click', () => vscode.postMessage({ type: 'buildApk' }));
+  document.getElementById('deployApkBtn').addEventListener('click', () => vscode.postMessage({ type: 'buildAndDeploy' }));
+  document.getElementById('clearLogsBtn').addEventListener('click', () => { logLines = []; renderLogs(); });
 
   function updatePreviewTabs() {
     document.getElementById('pModePeekBtn').classList.toggle('active', previewSubMode === 'peek');
@@ -514,10 +645,10 @@ function getPhoneWebviewHtml(nonce) {
   }
 
   function buildJavaBoilerplate(ws) {
-    const imps = new Set(['android.os.Bundle','android.view.View','android.widget.Toast','androidx.appcompat.app.AppCompatActivity']);
+    const imps = new Set(['android.app.Activity','android.os.Bundle','android.view.View','android.widget.Toast']);
     for (const w of ws) imps.add('android.widget.' + w.type);
     const lines = [...imps].sort().map(i => 'import ' + i + ';');
-    lines.push('', 'public class MainActivity extends AppCompatActivity {');
+    lines.push('', 'public class MainActivity extends Activity {');
     for (const w of ws) lines.push('    ' + w.type + ' ' + w.id + ';');
     lines.push('', '    @Override', '    protected void onCreate(Bundle savedInstanceState) {', '        super.onCreate(savedInstanceState);', '        setContentView(R.layout.activity_main);');
     for (const w of ws) lines.push('        ' + w.id + ' = findViewById(R.id.' + w.id + ');');
@@ -573,15 +704,38 @@ function getPhoneWebviewHtml(nonce) {
     document.getElementById('statusText').textContent = 'XML kopyalandı';
   });
 
+  function renderDialogs(dialogs) {
+    const ov = document.getElementById('dialogOverlay');
+    if (!dialogs || !dialogs.length) {
+      ov.classList.add('hidden');
+      ov.innerHTML = '';
+      return;
+    }
+    const d = dialogs[dialogs.length - 1];
+    ov.innerHTML = '<div class="dialog-card">'
+      + (d.title ? '<div class="dialog-title">' + esc(d.title) + '</div>' : '')
+      + '<div class="dialog-msg">' + esc(d.message || '') + '</div>'
+      + '<div class="dialog-actions">'
+      + (d.negative ? '<button class="dialog-btn" id="dlgNeg" type="button">' + esc(d.negative) + '</button>' : '')
+      + '<button class="dialog-btn" id="dlgPos" type="button">' + esc(d.positive || 'Tamam') + '</button>'
+      + '</div></div>';
+    ov.classList.remove('hidden');
+    const close = () => ov.classList.add('hidden');
+    const p = document.getElementById('dlgPos');
+    const n = document.getElementById('dlgNeg');
+    if (p) p.addEventListener('click', close);
+    if (n) n.addEventListener('click', close);
+  }
+
   function renderPhone() {
     const scr = document.getElementById('screen');
     scr.innerHTML = '';
-    currentRawXml = buildXml(widgets);
+    currentRawXml = customXmlOverride || buildXml(widgets);
     document.getElementById('xmlCode').innerHTML = highlightXml(currentRawXml);
     if (previewSubMode === 'boiler') renderPreviewCode();
 
     if (!widgets.length) {
-      scr.innerHTML = '<div class="a-tv">Ekranda bileşen yok. Kodunda findViewById(R.id....) kullan veya "+ Bileşen" ile ekle.</div>';
+      scr.innerHTML = '<div class="a-tv">Ekranda bileşen yok. res/layout/*.xml düzenle, findViewById(R.id....) kullan veya "+ Bileşen" ile ekle.</div>';
       return;
     }
     for (const w of widgets) {
@@ -607,7 +761,7 @@ function getPhoneWebviewHtml(nonce) {
         btn.innerHTML = '<span>' + esc(w.text || w.id) + '</span><span class="a-btn-fn">' + esc(w.onClick ? w.onClick + '()' : 'onClick') + '</span>';
         btn.addEventListener('click', () => vscode.postMessage({ type: 'run', action: 'CLICK:' + w.id, widgets }));
         f.appendChild(btn);
-      } else if (w.type === 'Switch' || w.type === 'CheckBox') {
+      } else if (w.type === 'Switch' || w.type === 'CheckBox' || w.type === 'RadioButton') {
         const row = document.createElement('label');
         row.className = 'a-sw-row';
         row.innerHTML = '<span>' + esc(w.text || w.id) + '</span><span class="m3-sw"><input type="checkbox" ' + (w.checked ? 'checked' : '') + '/><span class="m3-track"><span class="m3-thumb"></span></span></span>';
@@ -619,7 +773,7 @@ function getPhoneWebviewHtml(nonce) {
         box.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;overflow:hidden;';
         const items = Array.isArray(w.items) ? w.items : [];
         if (!items.length) {
-          box.innerHTML = '<div style="padding:10px 12px;color:var(--p-muted);font-size:12px;">Liste boş</div>';
+          box.innerHTML = '<div style="padding:10px 12px;color:var(--p-muted);font-size:12px;">Liste boş (çalıştırınca dolar)</div>';
         } else {
           items.forEach((it, pos) => {
             const r = document.createElement('button');
@@ -631,7 +785,14 @@ function getPhoneWebviewHtml(nonce) {
           });
         }
         f.appendChild(box);
-      } else if (w.type === 'ProgressBar' || w.type === 'SeekBar') {
+      } else if (w.type === 'Spinner') {
+        const sel = document.createElement('select');
+        sel.className = 'a-edit';
+        const items = Array.isArray(w.items) && w.items.length ? w.items : ['Seçenek 1', 'Seçenek 2'];
+        sel.innerHTML = items.map((it, idx) => '<option value="' + idx + '">' + esc(it) + '</option>').join('');
+        sel.addEventListener('change', () => vscode.postMessage({ type: 'run', action: 'SELECT:' + w.id + ':' + sel.value, widgets }));
+        f.appendChild(sel);
+      } else if (w.type === 'ProgressBar') {
         const max = w.max > 0 ? w.max : 100;
         const prog = Math.max(0, Math.min(max, Number(w.progress) || 0));
         const pct = Math.round((prog / max) * 100);
@@ -639,6 +800,23 @@ function getPhoneWebviewHtml(nonce) {
         pb.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;padding:9px 12px;';
         pb.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;"><span>İlerleme</span><span>%' + pct + '</span></div><div style="height:9px;border-radius:99px;background:var(--p-border);overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:var(--p-primary);border-radius:99px;"></div></div>';
         f.appendChild(pb);
+      } else if (w.type === 'SeekBar') {
+        const max = w.max > 0 ? w.max : 100;
+        const prog = Math.max(0, Math.min(max, Number(w.progress) || 0));
+        const box = document.createElement('div');
+        box.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;padding:9px 12px;';
+        box.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:4px;"><span>SeekBar</span><span>' + prog + '/' + max + '</span></div>';
+        const rng = document.createElement('input');
+        rng.type = 'range'; rng.min = '0'; rng.max = String(max); rng.value = String(prog);
+        rng.style.width = '100%';
+        rng.addEventListener('change', () => { w.progress = Number(rng.value); vscode.postMessage({ type: 'run', action: 'PROGRESS:' + w.id + ':' + rng.value, widgets }); });
+        box.appendChild(rng);
+        f.appendChild(box);
+      } else if (w.type === 'ImageView') {
+        const iv = document.createElement('div');
+        iv.className = 'a-img';
+        iv.textContent = 'ImageView · ' + (w.text || w.id);
+        f.appendChild(iv);
       }
       scr.appendChild(f);
     }
@@ -662,6 +840,13 @@ function getPhoneWebviewHtml(nonce) {
       : '<div style="color:var(--muted);font-size:12px;">Henüz Toast mesajı yok.</div>';
   }
 
+  function renderLogs() {
+    document.getElementById('logCnt').textContent = logLines.length ? '(' + logLines.length + ')' : '';
+    document.getElementById('logList').innerHTML = logLines.length
+      ? logLines.slice(-150).map(l => '<div class="log-row"><span class="lvl-' + esc(l.level) + '">' + esc(l.level) + '</span><span>' + esc(l.tag) + '</span><span>' + esc(l.message) + '</span></div>').join('')
+      : '<div style="color:var(--muted);padding:8px;">Logcat boş.</div>';
+  }
+
   window.addEventListener('message', (ev) => {
     const msg = ev.data;
     if (msg.type === 'examples') {
@@ -683,19 +868,48 @@ function getPhoneWebviewHtml(nonce) {
       }
       if (msg.fileName) document.getElementById('fileName').textContent = msg.fileName;
       if (msg.title) document.getElementById('appTitle').textContent = msg.title;
-      if (msg.mode) document.getElementById('modeTag').textContent = msg.mode === 'snippet' ? 'Hızlı Kod' : 'Activity';
+      if (msg.mode) {
+        document.getElementById('modeTag').textContent =
+          msg.mode === 'snippet' ? 'Hızlı Kod' : (msg.mode === 'xml' ? 'XML Canlı' : 'Activity');
+      }
+      document.getElementById('backBtn').classList.toggle('hidden', !msg.canGoBack);
+      customXmlOverride = typeof msg.rawXml === 'string' ? msg.rawXml : '';
+      document.getElementById('xmlHintLabel').textContent = msg.xmlFileName
+        ? ('Gerçek proje dosyası: ' + msg.xmlFileName)
+        : 'Bileşenlere göre anlık oluşturulan activity_main.xml';
+
+      const pBar = document.getElementById('projectBar');
+      if (msg.project) {
+        pBar.classList.remove('hidden');
+        document.getElementById('projectName').textContent = msg.project.appName;
+        document.getElementById('projectPkg').textContent = msg.project.packageName;
+      } else {
+        pBar.classList.add('hidden');
+      }
+
       if (Array.isArray(msg.widgets)) {
         widgets = msg.widgets;
         renderPhone();
       }
     } else if (msg.type === 'running') {
       document.getElementById('statusText').className = '';
-      document.getElementById('statusText').textContent = 'Derleniyor...';
+      document.getElementById('statusText').textContent = msg.label || 'Derleniyor...';
+    } else if (msg.type === 'status') {
+      const st = document.getElementById('statusText');
+      st.className = msg.error ? 'status-err' : 'status-ok';
+      st.textContent = msg.text || '';
+    } else if (msg.type === 'deviceLog') {
+      logLines.push({ level: msg.level || 'I', tag: msg.tag || 'ADB', message: msg.message || '' });
+      if (logLines.length > 300) logLines = logLines.slice(-200);
+      renderLogs();
     } else if (msg.type === 'result') {
       const r = msg.result;
       const st = document.getElementById('statusText');
       const alerts = document.getElementById('alertsArea');
       alerts.innerHTML = '';
+
+      if (r.title) document.getElementById('appTitle').textContent = r.title;
+      renderDialogs(r.dialogs || []);
 
       if (Array.isArray(r.views) && r.views.length) {
         const map = new Map(r.views.map(v => [v.id, v]));
@@ -720,7 +934,7 @@ function getPhoneWebviewHtml(nonce) {
         for (const e of r.compileErrors) {
           const d = document.createElement('div');
           d.className = 'err-box';
-          d.textContent = 'Satır ' + e.line + ': ' + e.message + (e.hint ? '\\nİpucu: ' + e.hint : '');
+          d.textContent = (e.file ? e.file + ' ' : '') + 'Satır ' + e.line + ': ' + e.message + (e.hint ? '\\nİpucu: ' + e.hint : '');
           alerts.appendChild(d);
         }
       } else if (r.runtimeError) {
@@ -738,19 +952,18 @@ function getPhoneWebviewHtml(nonce) {
       for (const w of (r.warnings || [])) {
         const d = document.createElement('div');
         d.className = 'warn-box';
-        d.textContent = 'Sınav Uyarısı: ' + w;
+        d.textContent = 'Uyarı: ' + w;
         alerts.appendChild(d);
       }
 
       showToasts(r.toasts);
-      const logs = r.logs || [];
-      document.getElementById('logCnt').textContent = logs.length ? '(' + logs.length + ')' : '';
-      document.getElementById('logList').innerHTML = logs.length
-        ? logs.map(l => '<div class="log-row"><span class="lvl-' + esc(l.level) + '">' + esc(l.level) + '</span><span>' + esc(l.tag) + '</span><span>' + esc(l.message) + '</span></div>').join('')
-        : '<div style="color:var(--muted);padding:8px;">Logcat boş.</div>';
-      if (r.stdout && r.stdout.trim()) {
-        document.getElementById('logList').innerHTML += '<pre class="code-box" style="min-height:auto;margin-top:8px;">' + esc(r.stdout) + '</pre>';
+      for (const l of (r.logs || [])) {
+        logLines.push(l);
       }
+      if (r.stdout && r.stdout.trim()) {
+        logLines.push({ level: 'D', tag: 'System.out', message: r.stdout.trim() });
+      }
+      renderLogs();
     }
   });
 
@@ -760,6 +973,7 @@ function getPhoneWebviewHtml(nonce) {
   tick();
   setInterval(tick, 30000);
   showToasts([]);
+  renderLogs();
   vscode.postMessage({ type: 'ready' });
 </script>
 </body>

@@ -1,6 +1,7 @@
 package com.lab;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -8,6 +9,7 @@ import android.widget.CompoundButton;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -34,12 +36,35 @@ public class LabRunner {
 
         String stateFile = args[0];
         String mainClassName = args[1];
-        String action = args[2]; // "RUN" | "CLICK:<id>" | "TOGGLE:<id>" | "ITEMCLICK:<id>:<pos>" | "PROGRESS:<id>:<val>"
+        String action = args[2]; // "RUN" | "CLICK:<id>" | "TOGGLE:<id>" | "ITEMCLICK:<id>:<pos>" | "PROGRESS:<id>:<val>" | "SELECT:<id>:<pos>"
 
         LabHost.reset();
+        Intent incomingIntent = new Intent();
         List<String> lines = Files.readAllLines(Paths.get(stateFile), StandardCharsets.UTF_8);
         for (String line : lines) {
             if (line.trim().isEmpty()) continue;
+            if (line.startsWith("S|")) {
+                String[] sp = line.split("\\|", -1);
+                if (sp.length >= 4) {
+                    LabHost.registerStringResource(Integer.parseInt(sp[1]), decodeB64(sp[3]));
+                }
+                continue;
+            }
+            if (line.startsWith("E|")) {
+                String[] ep = line.split("\\|", -1);
+                if (ep.length >= 3) {
+                    incomingIntent.putExtra(ep[1], decodeB64(ep[2]));
+                }
+                continue;
+            }
+            if (line.startsWith("P|")) {
+                String[] pp = line.split("\\|", -1);
+                if (pp.length >= 5) {
+                    LabHost.preloadPref(pp[1], pp[2], pp[3], decodeB64(pp[4]));
+                }
+                continue;
+            }
+
             String[] parts = line.split("\\|", -1);
             if (parts.length < 9) continue;
             String type = parts[0];
@@ -85,6 +110,7 @@ public class LabRunner {
             Object instance = clazz.getDeclaredConstructor().newInstance();
 
             if (instance instanceof Activity) {
+                ((Activity) instance).setIntent(incomingIntent);
                 Method onCreate = findMethodInHierarchy(clazz, "onCreate", Bundle.class);
                 if (onCreate != null) {
                     onCreate.setAccessible(true);
@@ -113,6 +139,17 @@ public class LabRunner {
                             ((ListView) targetView).performItemClick(pos);
                         }
                     }
+                } else if (action.startsWith("SELECT:")) {
+                    String rest = action.substring("SELECT:".length());
+                    int sep = rest.lastIndexOf(':');
+                    if (sep > 0) {
+                        String idName = rest.substring(0, sep);
+                        int pos = Integer.parseInt(rest.substring(sep + 1));
+                        View targetView = LabHost.findViewByName(idName);
+                        if (targetView instanceof Spinner) {
+                            ((Spinner) targetView).setSelection(pos);
+                        }
+                    }
                 } else if (action.startsWith("PROGRESS:")) {
                     String rest = action.substring("PROGRESS:".length());
                     int sep = rest.lastIndexOf(':');
@@ -129,6 +166,8 @@ public class LabRunner {
                 } else if (action.equals("RUN")) {
                     boolean hasOnCreateOutput = !LabHost.getToasts().isEmpty()
                             || !LabHost.getLogs().isEmpty()
+                            || !LabHost.getDialogs().isEmpty()
+                            || LabHost.getPendingNavigation() != null
                             || capturedOut.size() > 0;
                     if (!hasOnCreateOutput) {
                         for (View v : LabHost.getAllViews().values()) {
