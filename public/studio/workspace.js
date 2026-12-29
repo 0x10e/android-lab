@@ -18,7 +18,7 @@
     keymap: {}, toolbar: null, dock: null,
     design: { sideW: 210, propsW: 268, paletteH: 46, showSide: true, showProps: true, device: 'medium', landscape: false, dark: false, surface: 'design', zoom: 'fit' },
     phone: { device: 'medium', dark: false, fontScale: 1, zoom: 'fit', landscape: false },
-    session: {}, recent: []
+    session: {}, breakpoints: {}, recent: []
   };
   const STORE = window.STUDIO_STORE; // preferences kept by the VS Code extension instead of the browser
   const readJson = (k) => { if (STORE) return { ...(STORE[k] || {}) }; try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (_) { return {}; } };
@@ -63,6 +63,7 @@
     'name-required': ['Uygulama adı gerekli', 'An application name is required'], 'bad-package': ['Paket adı com.ornek.uygulama biçiminde olmalı (küçük harf, Java anahtar kelimesi değil)', 'The package must look like com.example.app (lowercase, no Java keywords)'],
     'folder-not-found': ['Klasör bulunamadı', 'Folder not found'], 'not-android-project': ['Bu klasörde AndroidManifest.xml bulunamadı', 'No AndroidManifest.xml found in this folder'], 'external-project': ['Dışarıdan açılan projeler buradan silinmez', 'Projects opened from another folder are not deleted here'],
     'jdk-missing': ['JDK bulunamadı. JDK 17 veya üstünü kur, sonra Ayarlar > Araçlar bölümünden yeniden tara.', 'No JDK found. Install JDK 17 or newer, then rescan in Settings > Tools.'], 'build-running': ['Derleme zaten sürüyor', 'A build is already running'], 'not-running': ['Uygulama çalışmıyor', 'The app is not running'],
+    'not-debugging': ['Uygulama hata ayıklama ile çalışmıyor', 'The app is not running in the debugger'], 'not-paused': ['Uygulama duraklatılmış değil', 'The app is not paused'], 'no-code': ['Bu satırda çalışan kod yok', 'There is no code to run on this line'],
     'device-not-found': ['Cihaz bulunamadı', 'Device not found'], 'device-unauthorized': ['Telefonda USB hata ayıklama iznini onayla', 'Accept the USB debugging prompt on the phone'], 'device-offline': ['Cihaz çevrimdışı', 'The device is offline'], 'bad-address': ['Adres 192.168.1.20:5555 biçiminde olmalı', 'The address must look like 192.168.1.20:5555'],
     'connect-failed': ['Bağlanılamadı', 'Could not connect'], 'install-failed': ['Kurulum başarısız', 'Installation failed'], 'screenshot-failed': ['Ekran görüntüsü alınamadı', 'Could not take a screenshot'], 'zip-failed': ['ZIP oluşturulamadı', 'Could not create the ZIP'],
     'bad-class-name': ['Sınıf adı harfle başlamalı, boşluk ve Türkçe karakter içermemeli', 'A class name must start with a letter and contain no spaces'], 'bad-resource-name': ['Kaynak adı yalnızca küçük harf, rakam ve _ içerebilir', 'Resource names may only contain lowercase letters, digits and _']

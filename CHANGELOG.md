@@ -2,6 +2,13 @@
 
 ## 2026-12-29
 
+- Project Studio has a breakpoint debugger:
+  - Click a line number to add or remove a breakpoint; right-click it for a condition, to disable it or to run to that line. Breakpoints are kept per project and stay on their line while the code changes.
+  - Start with the bug button or `Shift+F9`. `F9` continues, `F8` steps over, `F7` steps into, `Shift+F8` steps out, `Alt+F9` runs to the cursor, `Ctrl+F2` stops.
+  - The Debug window shows the call stack, local variables, fields and lists, watches and all breakpoints. Values can be changed (`F2`), appear at the ends of the lines, and under the mouse.
+  - The app also pauses on the line that would crash it. This can be switched to every exception or turned off.
+  - The virtual phone shows that the app is paused, on which line, and has a Continue button.
+
 - Added the breakpoint debugger engine (`studio/debug`): it talks to the running app over the Java debug protocol, on 127.0.0.1 only. It handles breakpoints with conditions, pausing on exceptions, stepping, run to line, the call stack, variables, watch expressions written in Java, and changing values. Apps started without debugging are not affected.
 
 - JDKs older than 17 are now passed over, so an old JDK 8 or 11 on the computer no longer gets picked. The lesson page and Project Studio use the same search, and the server says so when no usable JDK is found.

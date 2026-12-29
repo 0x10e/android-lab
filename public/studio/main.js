@@ -10,7 +10,7 @@
   const { base, dirOf, fileIcon } = T;
 
   const DOCK = {
-    place: { lt: ['project', 'resources'], lb: ['structure'], rt: ['phone'], rb: ['devices'], b: ['problems', 'logcat', 'build', 'find', 'todo'] },
+    place: { lt: ['project', 'resources'], lb: ['structure'], rt: ['phone'], rb: ['devices'], b: ['problems', 'debug', 'logcat', 'build', 'find', 'todo'] },
     open: { lt: 'project', lb: null, rt: 'phone', rb: null, b: null }, size: { left: 262, right: 330, bottom: 190, lsplit: 60, rsplit: 60 }, labels: false
   };
   const PRESETS = {
@@ -66,7 +66,7 @@
           <nav class="sb-menus" role="menubar"></nav>
           <button type="button" class="sb-project"><b></b>${icon('down', 12)}</button>
           <span class="sb-fill"></span>
-          <div class="sb-run"><button type="button" class="sb-target" title="${L('Çalıştırılacak cihaz', 'Run target')}">${icon('phone', 15)}<span></span>${icon('down', 12)}</button><button type="button" class="sb-play" title="">${icon('run', 15)}<span>${L('Çalıştır', 'Run')}</span></button></div>
+          <div class="sb-run"><button type="button" class="sb-target" title="${L('Çalıştırılacak cihaz', 'Run target')}">${icon('phone', 15)}<span></span>${icon('down', 12)}</button><button type="button" class="sb-play" title="">${icon('run', 15)}<span>${L('Çalıştır', 'Run')}</span></button><button type="button" class="st-ib sb-debug">${icon('bug', 17)}</button></div>
           <div class="sb-tools" role="toolbar"></div>
           <a class="st-tb sb-lessons" href="/">${icon('book', 15)}<span>${L('Dersler', 'Lessons')}</span></a>
         </header>
@@ -82,6 +82,7 @@
       $('.sb-home').addEventListener('click', () => this.goHome());
       $('.sb-project').addEventListener('click', (e) => this.projectMenu(e.currentTarget));
       $('.sb-play').addEventListener('click', () => this.run('run.app'));
+      $('.sb-debug').addEventListener('click', () => this.run('run.debug'));
       $('.sb-target').addEventListener('click', (e) => this.targetMenu(e.currentTarget));
       this.toolbarEl.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) this.run(b.dataset.c); });
       this.toolbarEl.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY, [{ label: L('Araç çubuğunu özelleştir…', 'Customise toolbar…'), run: () => window.StudioSettings.open(this, 'toolbar') }]); });
@@ -106,6 +107,7 @@
       this.todo = new T.Todo(this);
       this.resources = new T.ResourceManager(this);
       this.devices = new T.Devices(this);
+      this.debug = new window.StudioDebug(this);
       this.phone = new window.StudioPhone({
         ws: this.ws,
         beforeRun: () => this.ws.saveAll(),
@@ -118,6 +120,7 @@
         },
         onLogs: (l, clear) => { if (this.logcat.source === 'phone') this.logcat.add(l, clear); },
         goTo: (file, line) => this.openSource(file, line),
+        startDebug: () => { if (solo) bridge.post('debug'); else this.debugApp(); }, where: (f) => this.debug.where(f),
         onState: (on) => { const b = this.root.querySelector('.sb-play'); b.classList.toggle('sb-live', on); b.innerHTML = `${icon(on ? 'refresh' : 'run', 15)}<span>${on ? L('Yeniden başlat', 'Restart') : L('Çalıştır', 'Run')}</span>`; this.drawToolbar(); }
       });
       const tool = (id, home, ic, tr, en, view, key, onShow) => ({ id, home, icon: ic, title: L(tr, en), el: view.el, actions: view.actions, key: () => this.keyOf(key), onShow });
@@ -130,6 +133,7 @@
           tool('phone', 'rt', 'phone', 'Sanal Telefon', 'Virtual Phone', this.phone, 'view.phone', () => this.phone.fit()),
           tool('devices', 'rb', 'devices', 'Cihazlar', 'Devices', this.devices, 'view.devices', () => this.devices.refresh()),
           tool('problems', 'b', 'problems', 'Sorunlar', 'Problems', this.problems, 'view.problems', () => this.problems.render()),
+          tool('debug', 'b', 'bug', 'Hata Ayıklama', 'Debug', this.debug, 'debug.view', () => this.debug.draw()),
           tool('logcat', 'b', 'logcat', 'Logcat', 'Logcat', this.logcat, 'view.logcat', () => this.logcat.render()),
           tool('build', 'b', 'build', 'Derleme', 'Build', this.build, 'view.build'),
           tool('find', 'b', 'find', 'Bul', 'Find', this.find, 'nav.findFiles'),
@@ -165,10 +169,11 @@
         const t = this.tabs.get(path);
         if (t) {
           if (source !== 'editor' && t.editor && t.editor.getText() !== ws.text(path)) t.editor.setText(ws.text(path), { source: 'sync' });
+          this.debug.textChanged(path);
           if (t.design) { clearTimeout(t.designTimer); if (source === 'editor') t.designTimer = setTimeout(() => { if (this.tabs.has(path)) t.design.refresh(); }, 160); else t.design.refresh(); }
           this.drawPreview(t);
           this.swatches(t);
-        }
+        } else this.debug.textChanged(path);
         // Colours, strings and included layouts are shared with the other open designs.
         if (path.startsWith(ws.project.resPrefix)) for (const o of this.tabs.values()) if (o.design && o !== t && o.path === this.activePath) o.design.refresh();
         if (path === this.activePath) this.structure.refresh();
@@ -176,7 +181,7 @@
         slow();
       });
       ws.on('tree', () => { this.redraw(); slow(); this.drawProject(); });
-      ws.on('removed', ({ path }) => this.close(path, true));
+      ws.on('removed', ({ path }) => { this.close(path, true); this.debug.fileRemoved(path); });
       ws.on('saved', () => { this.redraw(); this.liveRun(); });
       ws.on('checking', ({ on }) => { this.checking = on; this.status(); });
       ws.on('diags', () => {
@@ -201,6 +206,7 @@
       });
       ws.on('save-failed', ({ path, error }) => toast(`${base(path)}: ${errorText(error)}`, 'error'));
       ws.on('screen', ({ screen }) => this.phone.apply(screen));
+      ws.on('debug', (state) => { if (!solo) this.debug.event(state); this.phone.debug(state); });
       ws.on('build', ({ line }) => this.build.line(line));
       ws.on('logcat', ({ line }) => this.logcat.device(line));
       ws.on('logcat-end', () => { if (this.logcat.source !== 'phone') this.logcat.device(L('--- Logcat bağlantısı kapandı ---', '--- Logcat stream ended ---')); });
@@ -227,7 +233,7 @@
       ws.save = () => ws.saveAll();
       this.dock.show = (id) => { if (id === 'problems') bridge.post('problems'); };
       bridge.on('text', ({ path, text }) => { if (ws.project) ws.setText(path, text, 'host'); });
-      bridge.on('run', ({ activity }) => { if (ws.project) this.phone.run(activity); });
+      bridge.on('run', ({ activity, debug }) => { if (ws.project) this.phone.run(activity, { debug }); });
       bridge.on('select', ({ offset }) => { const t = this.active; const n = t && t.design && t.design.tree && X.nodeAtOffset(t.design.tree, offset); if (n) { this.fromCode = true; t.design.select(X.pathOf(n)); this.fromCode = false; } });
       if (solo === 'phone') {
         const box = el('<div class="solo-phone"><header></header></div>');
@@ -239,7 +245,7 @@
       }
     }
     liveRun() {
-      if (!prefs.liveRun || !this.phone.running) return;
+      if (!prefs.liveRun || !this.phone.running || this.phone.debugging) return;
       clearTimeout(this.liveTimer);
       this.liveTimer = setTimeout(async () => { await this.ws.checkJava(); if (this.ws.project && !this.ws.counts().errors && this.phone.running) this.phone.run(); }, 500);
     }
@@ -285,12 +291,15 @@
         this.build.idle();
         this.tree.render();
         this.phone.applyPrefs();
-        this.phone.attach(data.running);
+        this.debug.reset();
+        this.phone.attach(data.running, data.debug);
         if (solo) { if (solo === 'design' && this.ws.files.has(bridge.path)) this.open(bridge.path, { mode: 'design' }); bridge.post('ready', { project: id }); return; }
         const s = prefs.session[id] || {};
         const files = (s.open || []).filter(p => this.ws.files.has(p));
         for (const p of files) this.open(p, { focus: false, mode: (s.modes || {})[p], quiet: true });
         if (!files.length) { const main = this.ws.layoutOwner('x/none.xml'); const own = /R\.layout\.(\w+)/.exec(main && this.ws.text(main) || ''); const layout = own && this.ws.res.names.layout.has(own[1]) ? own[1] : [...this.ws.res.names.layout][0]; if (layout) this.open(this.ws.res.where.get('layout/' + layout).path, { focus: false }); if (main) this.open(main, { focus: false }); } else this.open(files.includes(s.active) ? s.active : files[0], { focus: false });
+        this.debug.attach(data.debug, data.debugTexts); // may open the file where the app is paused
+        this.phone.debug(data.debug || { state: 'ended' });
         if (this.ws.truncated) toast(L('Proje çok büyük: ilk 3000 dosya gösteriliyor', 'Large project: only the first 3000 files are shown'), 'error');
         if (this.dock.isOpen('devices')) this.devices.refresh();
         for (const t of ['resources', 'todo', 'structure']) if (this.dock.isOpen(t)) this[t].render();
@@ -333,6 +342,7 @@
       if (this.target !== 'phone' && !d) this._target = 'phone';
       this.root.querySelector('.sb-target span').textContent = d ? d.model || d.serial : L('Sanal telefon', 'Virtual phone');
       this.root.querySelector('.sb-play').title = `${this.command('run.app').title} (${this.keyOf('run.app')})`;
+      this.drawRun();
     }
     async targetMenu(anchor) {
       if (this.tools.adb) { try { const r = await api('devices'); this.devices.list = r.devices; this.devices.avds = r.avds; this.logcat.setDevices(r.devices); } catch (_) { /* the virtual phone stays available */ } }
@@ -347,6 +357,26 @@
       if (!this.ws.project) return;
       if (solo) { bridge.post('run'); return; }
       if (this.target === 'phone') { this.dock.show('phone'); this.phone.run(); } else await this.deploy(this.target);
+    }
+    /** Starts the app with the debugger. Breakpoints work on the virtual phone. */
+    async debugApp(activity) {
+      if (!this.ws.project) return;
+      if (this.target !== 'phone') toast(L('Hata ayıklama sanal telefonda çalışır', 'Debugging works on the virtual phone'));
+      this.dock.show('phone');
+      this.dock.show('debug');
+      if (!(await this.ws.saveAll())) return;
+      if (this.debug.state) await this.phone.stop();
+      try { await this.debug.push(); } catch (e) { toast(errorText(e), 'error'); return; }
+      await this.phone.run(activity, { debug: true });
+    }
+    /** The Run and Debug buttons follow the app. */
+    drawRun() {
+      const b = this.root.querySelector('.sb-debug');
+      const c = this.command('run.debug');
+      b.classList.toggle('st-on', Boolean(this.debug.state));
+      b.title = `${c.title} (${this.keyOf(c.id)})`;
+      b.setAttribute('aria-label', c.title);
+      this.debug.drawTools();
     }
     async buildApk() {
       if (!this.tools.canBuild) { toast(L('APK derlemek için Android SDK (platform + build-tools) gerekli', 'Building an APK needs the Android SDK (platform and build-tools)'), 'error', { label: L('Araçlar', 'Tools'), run: () => window.StudioSettings.open(this, 'tools') }); return null; }
@@ -413,12 +443,14 @@
       t.side = view.querySelector('.ev-side');
       t.editor = new window.CodeEditor(t.code, {
         lang: window.StudioSyntax.langOf(path), text: f.text, options: prefs.editor, labels: L, provider: this.intel.provider(path),
+        onGutter: path.endsWith('.java') ? (line, e) => { if (e.type === 'contextmenu') this.debug.pointMenu(e.clientX, e.clientY, path, line); else this.debug.toggle(path, line); } : null,
         onChange: (text, info) => { if (info.source !== 'sync') this.ws.setText(path, text, 'editor'); },
         onCursor: (p) => { if (path === this.activePath) { this.cursor = p; this.status(); this.syncDesign(t, p.offset); } }
       });
       t.shown = this.ws.diags.get(path) || [];
       t.editor.setDiagnostics(t.shown);
       this.swatches(t);
+      this.debug.markTab(t);
       view.querySelector('.ev-split').addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const s = e.currentTarget;
@@ -710,7 +742,7 @@
       const moved = keys.filter(p => p === from || p.startsWith(from + '/'));
       const active = this.activePath;
       const map = (p) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p);
-      if (!(await this.fileAction(async () => { await api('rename', { id: ws.project.id, from, to }); moved.forEach(p => this.close(p, true)); }))) return;
+      if (!(await this.fileAction(async () => { await api('rename', { id: ws.project.id, from, to }); this.debug.fileMoved(map); moved.forEach(p => this.close(p, true)); }))) return;
       for (const p of moved) if (ws.files.has(map(p))) this.open(map(p), { quiet: true });
       if (moved.length) { const order = keys.map(map).filter(p => this.tabs.has(p)); this.tabs = new Map(order.map(p => [p, this.tabs.get(p)])); if (ws.files.has(map(active))) this.open(map(active)); }
     }
@@ -878,7 +910,19 @@
 
       add('run.app', 'run', 'Uygulamayı çalıştır', 'Run app', 'Shift+F10', 'run', () => this.runApp(), proj);
       add('run.current', 'run', 'Açık ekranı çalıştır', 'Run current activity', 'Ctrl+Shift+F10', 'run', () => { let p = this.activePath; if (p && this.ws.kind(p) === 'layout') p = this.ws.layoutOwner(p); if (!p || !/Activity\.java$/.test(p)) { toast(L('Bir Activity veya layout dosyası aç', 'Open an activity or a layout first')); return; } this.dock.show('phone'); this.phone.run(this.fqName(p)); }, proj);
+      add('run.debug', 'run', 'Uygulamada hata ayıkla', 'Debug app', 'Shift+F9', 'bug', () => this.debugApp(), proj);
       add('run.stop', 'run', 'Durdur', 'Stop', 'Ctrl+F2', 'stop', () => this.phone.stop(), () => Boolean(this.phone && this.phone.running));
+      const paused = () => this.debug.state === 'paused';
+      const javaLine = () => inEd() && this.activePath.endsWith('.java') && Boolean(this.cursor);
+      add('debug.resume', 'run', 'Devam et', 'Resume', 'F9', 'resume', () => this.debug.command('resume'), paused);
+      add('debug.pause', 'run', 'Duraklat', 'Pause', '', 'pause', () => this.debug.command('pause'), () => this.debug.state === 'running');
+      add('debug.over', 'run', 'Sonraki satıra geç', 'Step over', 'F8', 'stepOver', () => this.debug.command('over'), paused);
+      add('debug.into', 'run', 'Metodun içine gir', 'Step into', 'F7', 'stepInto', () => this.debug.command('into'), paused);
+      add('debug.out', 'run', 'Metottan çık', 'Step out', 'Shift+F8', 'stepOut', () => this.debug.command('out'), paused);
+      add('debug.runTo', 'run', 'İmlece kadar çalıştır', 'Run to cursor', 'Alt+F9', 'toCursor', () => this.debug.runTo(this.activePath, this.cursor.line), () => paused() && javaLine());
+      add('debug.toggle', 'run', 'Kesme noktası koy / kaldır', 'Toggle breakpoint', 'Ctrl+F8', 'dot', () => this.debug.toggle(this.activePath, this.cursor.line), javaLine);
+      add('debug.mute', 'run', 'Kesme noktalarını sustur', 'Mute breakpoints', '', 'mute', () => this.debug.setMuted(!this.debug.data.muted), proj);
+      add('debug.view', 'run', 'Hata ayıklama penceresi', 'Debug window', 'Ctrl+Shift+F8', 'bug', () => this.dock.toggle('debug'), proj);
       add('build.apk', 'run', 'APK derle', 'Build APK', 'Ctrl+F9', 'build', () => this.buildApk(), proj);
       add('build.download', 'run', 'APK indir', 'Download APK', '', 'apk', () => download('apk', this.ws.project.id), () => proj() && this.ws.project.hasApk);
       add('run.devices', 'run', 'Cihaz yöneticisi', 'Device manager', '', 'devices', () => this.dock.show('devices'), proj);

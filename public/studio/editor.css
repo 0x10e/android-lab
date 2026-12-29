@@ -88,6 +88,23 @@ html[data-density=cozy] { --bar: 48px; --row: 29px; --pad: 11px; }
 .ce-gutter .ce-warning::before { background: var(--amber); }
 .ce-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; box-shadow: 0 0 0 1px var(--hairline-strong); vertical-align: middle; }
 .ce-stage { position: relative; flex: 1 0 auto; }
+/* Breakpoints take the place of the line number, like in Android Studio. */
+html { --bp: #e5484d; --exec: #3b7dd8; }
+html[data-theme=paper], html[data-scheme=light] .ce { --bp: #d13438; --exec: #2f6fce; }
+.ce-gutter .ce-bp { color: transparent !important; }
+.ce-gutter .ce-bp::after, .ce-points .ce-gutter > div:not(.ce-bp):hover::after { content: ""; position: absolute; right: 0; top: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; background: var(--bp); }
+.ce-points .ce-gutter > div:not(.ce-bp):hover { color: transparent; }
+.ce-points .ce-gutter > div:not(.ce-bp):hover::after { opacity: .4; }
+.ce-gutter .ce-bp-off::after { background: none; border: 2px solid var(--bp); }
+.ce-gutter .ce-bp-bad::after { background: none; border: 2px dashed var(--dim); }
+.ce-gutter .ce-bp-cond::after { content: "?"; display: grid; place-items: center; color: #fff; font: 700 9px/1 var(--font-ui); }
+.ce-gutter .ce-bp-cond.ce-bp-off::after { color: var(--bp); }
+.ce-gutter .ce-here { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--exec) 55%, transparent)); }
+.ce-bpline, .ce-exec { left: 0; right: 0; background: color-mix(in srgb, var(--bp) 13%, transparent); }
+.ce-exec { background: color-mix(in srgb, var(--exec) 38%, transparent); }
+.ce-exec-up { background: color-mix(in srgb, var(--exec) 17%, transparent); }
+.ce-exec-bad { background: color-mix(in srgb, var(--bp) 34%, transparent); }
+.ce-inline { position: absolute; height: var(--ce-lh); padding-right: 20px; font: italic calc(var(--ce-fs) * .92)/var(--ce-lh) var(--font-mono); color: var(--muted); white-space: pre; }
 .ce-code, .ce-input, .ce-probe { margin: 0; padding: 8px 10px; border: 0; font: var(--ce-fs)/var(--ce-lh) var(--font-mono); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; letter-spacing: 0; tab-size: var(--ce-tab); white-space: pre; }
 .ce-lig .ce-code, .ce-lig .ce-input { font-variant-ligatures: normal; font-feature-settings: normal; }
 .ce-code { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
@@ -95,9 +112,9 @@ html[data-density=cozy] { --bar: 48px; --row: 29px; --pad: 11px; }
 .ce-input:focus-visible { outline: none; }
 .ce-input::selection { background: var(--ce-sel, color-mix(in srgb, var(--accent) 28%, transparent)); color: transparent; }
 .ce-probe { position: absolute; visibility: hidden; padding: 0; }
-.ce-deco, .ce-squiggles { position: absolute; inset: 0; pointer-events: none; }
+.ce-deco, .ce-debug, .ce-squiggles { position: absolute; inset: 0; pointer-events: none; }
 .ce-squiggles { z-index: 3; }
-.ce-deco > div, .ce-squiggles > div { position: absolute; height: var(--ce-lh); }
+.ce-deco > div, .ce-debug > div, .ce-squiggles > div { position: absolute; height: var(--ce-lh); }
 .ce-line { left: 0; right: 0; background: var(--active-line); }
 .ce-noline .ce-line { display: none; }
 .ce-guide { width: 1px; background: var(--hairline); }

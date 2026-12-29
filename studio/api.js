@@ -516,7 +516,11 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         load: async (b) => {
             const p = getProject(b.id);
             touch(p.rootDir);
-            return { project: describe(p), ...scan(p), running: sessions.has(p.id) ? sessions.get(p.id).session.screen : null, debug: (sessions.get(p.id) || {}).debug ? sessions.get(p.id).debug.state : null };
+            const { session, debug } = sessions.get(p.id) || {};
+            const found = scan(p);
+            // Lines of a debugged app belong to the text it was compiled from.
+            const old = debug ? found.files.filter(f => debug.files.has(f.path) && debug.files.get(f.path) !== f.text).map(f => [f.path, debug.files.get(f.path)]) : [];
+            return { project: describe(p), ...found, running: session ? session.screen : null, debug: debug ? debug.state : null, debugTexts: Object.fromEntries(old) };
         },
         write: async (b) => {
             const p = getProject(b.id);

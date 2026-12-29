@@ -167,7 +167,7 @@ class Debugger {
         this.exception = exception || null;
         const user = this.frames.findIndex(f => f.user);
         const info = exception ? { exception: { type: typeName(await this.vm.signature(await this.vm.typeOf(exception.v))), message: await this._throwable(exception.v) } } : {};
-        this._emit({ state: 'paused', ...why, ...info, canCall: this.byEvent, thread: { id: String(this.thread), name: await this.vm.threadName(this.thread) }, frames: this.frames.map(({ raw, ...f }) => f), frame: Math.max(0, user) });
+        this._emit({ state: 'paused', ...why, ...info, canCall: this.byEvent, thread: { id: String(this.thread), name: await this.vm.threadName(this.thread) }, frames: this.frames.map(({ raw, ...f }) => f), frame: (this.frames[Math.max(0, user)] || { index: 0 }).index });
     }
     async _loadFrames() {
         const list = (await this.vm.frames(this.thread)).slice(0, MAX_FRAMES);
@@ -325,7 +325,8 @@ class Debugger {
                 if (!(await this.vm.methods(t)).some(m => m.name === 'toString' && m.signature === '()Ljava/lang/String;')) continue;
                 if (await this.vm.signature(t) === 'Ljava/lang/Object;') break;
                 const s = await tools.invokeOn(v, 'toString', []).catch(() => null);
-                if (s && s.v) return { value: cut((await this.vm.string(s.v)).replace(/\s*\n\s*/g, ' ')), type, ref };
+                // Views print their full class name; the short one is enough next to the type.
+                if (s && s.v) return { value: cut((await this.vm.string(s.v)).replace(/\s*\n\s*/g, ' ').replace(signature.slice(1, -1).replace(/\//g, '.'), type)), type, ref };
                 break;
             }
         }

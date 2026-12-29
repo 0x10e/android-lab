@@ -25,7 +25,7 @@
             const r = await ws.lang('complete', { path, offset });
             return r && { ...r, items: r.items.map(i => ({ ...i, raw: true })) };
           },
-          hover: (offset) => ws.lang('hover', { path, offset }),
+          hover: async (offset) => (await app.debug.hover(path, offset)) || ws.lang('hover', { path, offset }),
           signature: (offset) => ws.lang('signature', { path, offset }),
           addImport: (fq) => this.addImport(path, fq)
         };

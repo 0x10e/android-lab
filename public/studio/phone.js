@@ -9,7 +9,7 @@
   const { api, errorText, prefs, savePrefs, L } = window.StudioCore;
 
   class Phone {
-    /** hooks: { ws, beforeRun(): Promise<bool>, onCompileError(diags), onLogs(list), goTo(file, line), onState(running) } */
+    /** hooks: { ws, beforeRun(): Promise<bool>, onCompileError(diags), onLogs(list), goTo(file, line), onState(running), startDebug(), where(frame) -> { path, line } } */
     constructor(hooks) {
       Object.assign(this, hooks);
       this.pending = new Map();
@@ -22,8 +22,8 @@
         <div class="dev-status"><span class="ph-clock"></span><span class="ph-stat">${icon('wifi', 13)}<i></i></span></div>
         <div class="ph-app"><div class="dev-bar"></div><div class="dev-content"></div></div>
         <div class="dev-nav"><button type="button" data-a="recents" aria-label="${L('Yeniden aç', 'Reopen')}"><i class="ph-sq"></i></button><button type="button" data-a="home" aria-label="${L('Ana ekran', 'Home')}"><i class="ph-ci"></i></button><button type="button" data-a="back" aria-label="${L('Geri', 'Back')}"><i class="ph-tr"></i></button></div>
-        <div class="ph-layer"></div><div class="ph-toasts" aria-live="polite"></div></div></div></div></div>`);
-      this.actions = el(`<span class="ph-tools">${b('run', 'run', 'Çalıştır', 'Run')}${b('stop', 'stop', 'Durdur', 'Stop')}${b('rotate', 'rotate', 'Döndür', 'Rotate')}${b('dark', 'moon', 'Koyu mod', 'Dark mode')}${b('more', 'phone', 'Telefon ayarları', 'Phone settings')}</span>`);
+        <div class="ph-layer"></div><div class="ph-paused" role="status" hidden></div><div class="ph-toasts" aria-live="polite"></div></div></div></div></div>`);
+      this.actions = el(`<span class="ph-tools">${b('run', 'run', 'Çalıştır', 'Run')}${b('debug', 'bug', 'Hata ayıkla', 'Debug')}${b('stop', 'stop', 'Durdur', 'Stop')}${b('rotate', 'rotate', 'Döndür', 'Rotate')}${b('dark', 'moon', 'Koyu mod', 'Dark mode')}${b('more', 'phone', 'Telefon ayarları', 'Phone settings')}</span>`);
       this.$ = (s) => this.el.querySelector(s);
       this.dev = this.$('.ph-dev');
       this.content = this.$('.dev-content');
@@ -37,6 +37,12 @@
       }
       // A slider must not be replaced while a finger is on it.
       window.addEventListener('pointerup', () => { clearTimeout(this.longTimer); this.holding = false; if (this.held) { const s = this.held; this.held = null; this.draw(s); } });
+      this.$('.ph-paused').addEventListener('click', (e) => {
+        const a = e.target.closest('[data-a]');
+        if (!a || !this.paused) return;
+        if (a.dataset.a === 'resume') api('debug', { id: this.ws.project.id, op: 'resume' }).catch(() => {});
+        else { const w = this.where(this.pausedAt()); this.goTo(w.path, w.line); }
+      });
       this.bar.addEventListener('click', (e) => {
         const m = e.target.closest('[data-m]');
         if (m) this.send({ type: 'menu', id: Number(m.dataset.m) });
@@ -73,14 +79,15 @@
 
     action(a, btn) {
       const p = prefs.phone;
-      const redo = () => { savePrefs(); this.applyPrefs(); if (this.running) this.send({ type: 'recreate' }); };
+      const redo = () => { savePrefs(); this.applyPrefs(); if (this.paused) this.recreate = true; else if (this.running) this.send({ type: 'recreate' }); };
       if (a === 'run') this.run();
+      if (a === 'debug') this.startDebug();
       if (a === 'stop') this.stop();
       if (a === 'rotate') { p.landscape = !p.landscape; redo(); }
       if (a === 'dark') { p.dark = !p.dark; redo(); }
       if (a === 'back') this.send({ type: 'back' });
-      if (a === 'home' && this.running) { this.send({ type: 'home' }); this.homeScreen(true); }
-      if (a === 'recents' && this.running) this.resume();
+      if (a === 'home' && this.running && !this.paused) { this.send({ type: 'home' }); this.homeScreen(true); }
+      if (a === 'recents' && this.running && !this.paused) this.resume();
       if (a === 'more') {
         const set = (k, v) => () => { p[k] = v; savePrefs(); this.applyPrefs(); };
         menu(0, 0, [
@@ -95,14 +102,15 @@
 
     setRunning(on) { this.running = on; this.actions.querySelector('[data-a=run] .ic').outerHTML = icon(on ? 'refresh' : 'run'); this.actions.querySelector('[data-a=stop]').disabled = !on; this.onState(on); }
 
-    async run(activity) {
+    async run(activity, { debug = false } = {}) {
       if (this.starting || !this.ws.project) return;
       this.starting = true;
+      this.mode = debug;
       const id = this.ws.project.id;
       this.message(`<i class="av-spinner"></i><p>${L('Derleniyor ve başlatılıyor…', 'Compiling and starting…')}</p>`);
       try {
         if (!(await this.beforeRun())) { this.idle(); return; }
-        const r = await api('run', { id, activity });
+        const r = await api('run', { id, activity, debug });
         if (!this.ws.project || this.ws.project.id !== id) return;
         if (!r.ok) {
           this.setRunning(false);
@@ -116,7 +124,7 @@
         this.sent.clear();
         this.screen = null;
         this.setRunning(true);
-        this.onLogs([{ level: 'I', tag: 'Studio', message: L(`Başlatıldı (${r.ms} ms)`, `Started (${r.ms} ms)`), time: Date.now() }], true);
+        this.onLogs([{ level: 'I', tag: 'Studio', message: (debug ? L('Hata ayıklama ile başlatıldı', 'Started in the debugger') : L('Başlatıldı', 'Started')) + ` (${r.ms} ms)`, time: Date.now() }], true);
         this.apply(r.screen);
       } catch (e) {
         this.setRunning(false);
@@ -124,8 +132,31 @@
       } finally { this.starting = false; }
     }
     async stop() { if (!this.running) return; this.setRunning(false); this.idle(); await api('stop', { id: this.ws.project.id }).catch(() => {}); }
+    /** Follows the debugger: a paused app shows where it is paused and takes no touches. */
+    debug({ state, ...info }) {
+      if (!['running', 'paused', 'ended'].includes(state)) return;
+      clearTimeout(this.pauseTimer);
+      const box = this.$('.ph-paused');
+      this.debugging = state !== 'ended';
+      this.paused = state === 'paused' ? info : null;
+      if (this.paused) {
+        const f = this.pausedAt();
+        const w = f && f.user ? this.where(f) : null;
+        box.innerHTML = `<div>${icon('pause', 20)}<b>${L('Uygulama duraklatıldı', 'The app is paused')}</b>${info.exception ? `<p>${esc(info.exception.message)}</p>` : ''}${w ? `<button type="button" class="ph-at" data-a="line">${esc(w.path.split('/').pop())}:${w.line}</button>` : ''}<button type="button" class="st-btn st-primary" data-a="resume">${icon('resume', 14)}${L('Devam et', 'Continue')}</button></div>`;
+        box.hidden = false;
+        if (document.activeElement && this.dev.contains(document.activeElement)) document.activeElement.blur();
+        return;
+      }
+      // A step only takes a moment: hiding the notice at once would make the phone flicker.
+      this.pauseTimer = setTimeout(() => { box.hidden = true; }, this.debugging ? 180 : 0);
+      if (!this.debugging) { this.recreate = false; return; }
+      this.flushText();
+      if (this.recreate) { this.recreate = false; this.send({ type: 'recreate' }); }
+    }
+    pausedAt() { return this.paused.frames.find(f => f.index === this.paused.frame) || this.paused.frames[0]; }
     /** Shows the state of a freshly opened project. */
-    attach(screen) {
+    attach(screen, debug) {
+      this.debug(debug || { state: 'ended' });
       this.pending.clear();
       this.screen = null;
       this.dev.querySelector('.ph-toasts').replaceChildren();
@@ -167,12 +198,14 @@
         if (!busy) this.queue = this.queue.then(() => { const p = this.progress; this.progress = null; return this.dispatch(p); });
         return this.queue;
       }
+      if (this.paused) return this.queue;
       this.flushText();
       this.queue = this.queue.then(() => this.dispatch(ev));
       return this.queue;
     }
     flushText() {
       clearTimeout(this.textTimer);
+      if (this.paused) return; // sent when the app goes on
       for (const [key, value] of this.pending) {
         if (this.sent.get(key) === value) continue;
         this.sent.set(key, value);
@@ -187,7 +220,8 @@
       try {
         const r = await api('dispatch', { id, event });
         done();
-        if (this.ws.project && this.ws.project.id === id) this.apply(r.screen);
+        // At a breakpoint the answer is only the old screen; the new one follows as an event.
+        if (this.ws.project && this.ws.project.id === id && !r.paused) this.apply(r.screen);
       } catch (e) {
         done();
         if (!this.running) return;
@@ -258,7 +292,7 @@
       this.message(`<b class="ph-bad">${L(`${esc(this.ws.project.name)} durdu`, `${esc(this.ws.project.name)} has stopped`)}</b><p class="ph-ex">${esc(c.message)}</p>${c.file ? `<button type="button" class="st-btn st-primary" data-g>${esc(c.file.split('/').pop())}:${c.line}</button>` : ''}<button type="button" class="st-btn" data-r>${L('Yeniden başlat', 'Restart')}</button>`);
       const g = this.layer.querySelector('[data-g]');
       if (g) g.addEventListener('click', () => this.goTo(c.file, c.line));
-      this.layer.querySelector('[data-r]').addEventListener('click', () => this.run());
+      this.layer.querySelector('[data-r]').addEventListener('click', () => { if (this.mode) this.startDebug(); else this.run(); });
     }
 
     draw(screen) {

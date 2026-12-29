@@ -23,6 +23,7 @@
       this.provider = opts.provider || {};
       this.onChange = opts.onChange || (() => {});
       this.onCursor = opts.onCursor || (() => {});
+      this.onGutter = opts.onGutter || null; // (line, event) for a click on a line number and for its context menu
       this.labels = opts.labels || ((_tr, en) => en);
       this.options = { ...DEFAULTS, ...(opts.options || {}) };
       this.diagnostics = [];
@@ -47,6 +48,7 @@
           <div class="ce-gutter" aria-hidden="true"></div>
           <div class="ce-stage">
             <div class="ce-deco" aria-hidden="true"></div>
+            <div class="ce-debug" aria-hidden="true"></div>
             <pre class="ce-code" aria-hidden="true"></pre>
             <textarea class="ce-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
             <div class="ce-squiggles" aria-hidden="true"></div>
@@ -58,6 +60,7 @@
       this.gutter = root.querySelector('.ce-gutter');
       this.stage = root.querySelector('.ce-stage');
       this.deco = root.querySelector('.ce-deco');
+      this.debugLayer = root.querySelector('.ce-debug');
       this.code = root.querySelector('.ce-code');
       this.ta = root.querySelector('.ce-input');
       this.squiggles = root.querySelector('.ce-squiggles');
@@ -86,15 +89,21 @@
       this.ta.addEventListener('mouseleave', () => { clearTimeout(this.hoverTimer); this.scheduleTipClose(); });
       this.scroller.addEventListener('scroll', () => { this.closeTip(); this.positionPopup(); }, { passive: true });
       this.gutter.addEventListener('click', (e) => {
-        const l = e.target.closest('[data-l]');
-        if (!l) return;
-        const d = this.diagnostics.find(x => this.pos(x.start).line === Number(l.dataset.l));
-        this.gotoLine(Number(l.dataset.l));
+        const line = this.gutterLine(e);
+        if (!line) return;
+        const d = this.diagnostics.find(x => this.pos(x.start).line === line);
+        // The dot of a problem is left of the number; the number itself belongs to the breakpoint.
+        if (this.onGutter && !(d && e.clientX - this.gutter.getBoundingClientRect().left < 14)) { this.onGutter(line, e); return; }
+        this.gotoLine(line);
         if (d) { this.setSelection(d.start, d.start); this.showFixes(); }
       });
+      this.gutter.addEventListener('contextmenu', (e) => { const line = this.onGutter && this.gutterLine(e); if (line) { e.preventDefault(); this.onGutter(line, e); } });
+      root.classList.toggle('ce-points', Boolean(this.onGutter));
       this.resizeObs = new ResizeObserver(() => { if (this.root.offsetWidth) this.layout(); });
       this.resizeObs.observe(this.scroller);
     }
+
+    gutterLine(e) { const line = Math.floor((e.clientY - this.gutter.getBoundingClientRect().top - PAD_TOP) / this.lh) + 1; return line > 0 && line <= this.lineStarts().length ? line : 0; }
 
     destroy() { this.resizeObs.disconnect(); this.closePopup(); this.closeTip(); this.root.remove(); }
 
@@ -291,6 +300,25 @@
       this.renderGutter();
       this.renderSquiggles();
       this.renderGuides(t, ls);
+      this.renderDebug();
+    }
+
+    /** { points: Map(line -> { cls, title }), exec: { line, cls } | null, inline: Map(line -> text) } */
+    setDebug(debug) { this.debug = debug; this.renderGutter(); this.renderDebug(); }
+    renderDebug() {
+      const d = this.debug;
+      if (!d || !this.cw) return;
+      const ls = this.lineStarts();
+      const top = (line) => `top:${PAD_TOP + (line - 1) * this.lh}px`;
+      let html = '';
+      for (const [line, p] of d.points) if (/ce-bp-on/.test(p.cls) && !(d.exec && d.exec.line === line)) html += `<div class="ce-bpline" style="${top(line)}"></div>`;
+      if (d.exec) html += `<div class="${d.exec.cls}" style="${top(d.exec.line)}"></div>`;
+      for (const [line, text] of d.inline) {
+        if (line > ls.length) continue;
+        const end = line < ls.length ? ls[line] - 1 : this.ta.value.length;
+        html += `<span class="ce-inline" style="${top(line)};left:${PAD_LEFT + (this.visualCol(ls[line - 1], end) + 3) * this.cw}px">${esc(text)}</span>`;
+      }
+      this.debugLayer.innerHTML = html;
     }
 
     renderGutter() {
@@ -303,7 +331,9 @@
       let html = '';
       for (let i = 1; i <= count; i++) {
         const s = sev.get(i);
-        html += `<div data-l="${i}"${s ? ` class="ce-${s}"` : ''}>${this.colors && this.colors.has(i) ? `<i class="ce-swatch" style="background:${this.colors.get(i)}"></i>` : ''}${i}</div>`;
+        const p = this.debug && this.debug.points.get(i);
+        const cls = [s && 'ce-' + s, p && 'ce-bp ' + p.cls, this.debug && this.debug.exec && this.debug.exec.line === i && 'ce-here'].filter(Boolean).join(' ');
+        html += `<div data-l="${i}"${cls ? ` class="${cls}"` : ''}${p && p.title ? ` title="${esc(p.title)}"` : ''}>${this.colors && this.colors.has(i) ? `<i class="ce-swatch" style="background:${this.colors.get(i)}"></i>` : ''}${i}</div>`;
       }
       this.gutter.innerHTML = html;
       this.gutter.style.minWidth = Math.max(3, String(count).length) * this.cw + 26 + 'px';

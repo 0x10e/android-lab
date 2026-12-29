@@ -199,15 +199,15 @@
       r.addEventListener('click', async (e) => {
         const a = e.target.closest('[data-a]');
         if (!a) return;
-        if (a.dataset.a === 'out') { const { session, ...rest } = prefs; saveAs('studio-ayarlar.json', JSON.stringify(rest, null, 2)); }
+        if (a.dataset.a === 'out') { const { session, breakpoints, ...rest } = prefs; saveAs('studio-ayarlar.json', JSON.stringify(rest, null, 2)); }
         if (a.dataset.a === 'in') {
           const i = el('<input type="file" accept=".json" hidden>');
           i.addEventListener('change', async () => {
-            try { const d = JSON.parse(await i.files[0].text()); for (const k of Object.keys(DEFAULTS)) if (k in d && k !== 'session' && (DEFAULTS[k] === null || typeof d[k] === typeof DEFAULTS[k])) prefs[k] = d[k]; savePrefs(); await app.ws.saveAll(); location.reload(); } catch (_) { toast(L('Bu bir ayar dosyası değil', 'This is not a settings file'), 'error'); }
+            try { const d = JSON.parse(await i.files[0].text()); for (const k of Object.keys(DEFAULTS)) if (k in d && k !== 'session' && k !== 'breakpoints' && (DEFAULTS[k] === null || typeof d[k] === typeof DEFAULTS[k])) prefs[k] = d[k]; savePrefs(); await app.ws.saveAll(); location.reload(); } catch (_) { toast(L('Bu bir ayar dosyası değil', 'This is not a settings file'), 'error'); }
           });
           i.click();
         }
-        if (a.dataset.a === 'reset' && await confirm({ title: L('Ayarları sıfırla', 'Reset settings'), text: L('Görünüm, kısayol ve pencere düzeni ilk haline döner. Projelerin değişmez.', 'Appearance, shortcuts and window layout return to their defaults. Your projects do not change.'), ok: L('Sıfırla', 'Reset'), cancel: L('Vazgeç', 'Cancel') })) { const { session, lang } = prefs; Object.assign(prefs, JSON.parse(JSON.stringify(DEFAULTS)), { session, lang }); savePrefs(); await app.ws.saveAll(); location.reload(); }
+        if (a.dataset.a === 'reset' && await confirm({ title: L('Ayarları sıfırla', 'Reset settings'), text: L('Görünüm, kısayol ve pencere düzeni ilk haline döner. Projelerin değişmez.', 'Appearance, shortcuts and window layout return to their defaults. Your projects do not change.'), ok: L('Sıfırla', 'Reset'), cancel: L('Vazgeç', 'Cancel') })) { const { session, breakpoints, lang } = prefs; Object.assign(prefs, JSON.parse(JSON.stringify(DEFAULTS)), { session, breakpoints, lang }); savePrefs(); await app.ws.saveAll(); location.reload(); }
       });
       return r;
     },
