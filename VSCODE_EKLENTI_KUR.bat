@@ -13,7 +13,8 @@ if not defined VSIX (
 )
 
 set "CODE_CMD="
-where code >nul 2>&1 && set "CODE_CMD=code"
+rem Full path: code.cmd looks for its own folder in the wrong place when called as "code".
+for /f "delims=" %%C in ('where code.cmd 2^>nul') do if not defined CODE_CMD set "CODE_CMD=%%C"
 if not defined CODE_CMD if exist "%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd" set "CODE_CMD=%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd"
 if not defined CODE_CMD if exist "C:\Program Files\Microsoft VS Code\bin\code.cmd" set "CODE_CMD=C:\Program Files\Microsoft VS Code\bin\code.cmd"
 

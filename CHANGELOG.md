@@ -6,6 +6,7 @@
 - VS Code: APK, ZIP, screenshot and settings downloads all use VS Code's save dialog, followed by a message with a "show in folder" button.
 - VS Code: files made by git or another program get code help right away.
 - Fixed starting an app on a device when its first screen is in a different package than the app.
+- Fixed `VSCODE_EKLENTI_KUR.bat` failing with "Code.exe is not recognized" when VS Code is on the `PATH`.
 - The VS Code test now also covers code generation, `try/catch` wrapping, saving files, and tabs coming back after a restart.
 
 - Upgraded the VS Code extension to **v3.0.0**: it now runs the same engine as Project Studio.
