@@ -94,7 +94,7 @@ New projects are saved in `projeler/`. `Klasör aç` opens an existing Android p
 
 ### Prerequisites
 - **Node.js** (18+)
-- **Any JDK** (`javac` + `java` on `PATH`, `JAVA_HOME`, or bundled inside Android Studio JBR)
+- **JDK 17 or newer** (`javac` + `java` on `PATH`, `JAVA_HOME`, in `Program Files`, or bundled inside Android Studio JBR)
 - **Zero `npm install` needed** — runs on Node.js built-in modules only.
 
 ### Run the Web Studio

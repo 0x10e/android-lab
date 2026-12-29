@@ -135,11 +135,22 @@ class StudioPanels {
         case 'folder': await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(m.dir), { forceNewWindow: Boolean(vscode.workspace.workspaceFolders) }); break;
         case 'download': {
             const { file, name } = this.api.artifact(m.kind, m.project);
-            const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(os.homedir(), 'Downloads', name)) });
-            if (to) { await fs.promises.copyFile(file, to.fsPath); await vscode.commands.executeCommand('revealFileInOS', to); }
+            await this.saveAs(name, (to) => fs.promises.copyFile(file, to));
+            break;
+        }
+        case 'saveAs': {
+            const image = /^data:[^,]*;base64,/.exec(m.content);
+            await this.saveAs(path.basename(m.name), (to) => fs.promises.writeFile(to, image ? Buffer.from(m.content.slice(image[0].length), 'base64') : m.content));
             break;
         }
         }
+    }
+    async saveAs(name, write) {
+        const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(os.homedir(), 'Downloads', name)) });
+        if (!to) return;
+        await write(to.fsPath);
+        const show = 'Klasörde Göster';
+        vscode.window.showInformationMessage(`Kaydedildi: ${path.basename(to.fsPath)}`, show).then((a) => { if (a === show) vscode.commands.executeCommand('revealFileInOS', to); });
     }
     async openFile(root, { path: rel, line, col, start, end }) {
         const doc = await vscode.workspace.openTextDocument(path.join(root, ...rel.split('/')));

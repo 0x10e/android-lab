@@ -157,7 +157,40 @@ exports.run = async () => {
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'full'), 20000, 'panel');
         return p.id;
     });
+    await step('generate getters and setters, wrap in try/catch', async () => {
+        const f = file('src', 'com', 'ornek', 'giris', 'Ogrenci.java');
+        fs.writeFileSync(f, 'package com.ornek.giris;\n\npublic class Ogrenci {\n    private String ad;\n    private int not;\n\n    void yaz() {\n        System.out.println(ad);\n    }\n}\n');
+        const d = await vscode.workspace.openTextDocument(f);
+        ed = await vscode.window.showTextDocument(d, vscode.ViewColumn.One);
+        must((await X.language.at(d)).rel, 'link');
+        // Two lists, what and which fields, with the usual answers already ticked. Enter on a list that is still loading picks nothing.
+        const done = cmd('mobilLab.generateCode');
+        for (let i = 0; i < 2; i++) { await sleep(2000); await cmd('workbench.action.acceptSelectedQuickOpenItem'); }
+        await done;
+        for (const s of ['public String getAd()', 'public void setAd(String ad)', 'public int getNot()', 'public void setNot(int not)']) must(d.getText().includes(s), s + ' in ' + d.getText());
+        const p = at(d, 'System.out', 2); ed.selection = new vscode.Selection(p, p);
+        await cmd('mobilLab.surroundWithTry');
+        must(/        try \{\n            System\.out\.println\(ad\);\n        \} catch \(Exception e\) \{/.test(d.getText()), 'try block in ' + d.getText());
+        await sleep(1500);
+        must(!errs(d.uri).length, 'no errors, got ' + errs(d.uri).map(x => x.message));
+        await d.save();
+    });
     await step('build APK', async () => { const { id } = await X.api.actions.open({ dir }); const r = await X.api.actions.build({ id }); must(r.ok, 'ok: ' + r.error); return r.size + ' bytes ' + r.ms + ' ms'; });
+    await step('save APK, ZIP and picture to a folder', async () => {
+        const p = [...X.panels.panels.values()].find(q => q.mode === 'full');
+        const { id } = await X.api.actions.open({ dir });
+        await X.api.actions.zip({ id });
+        const downloads = path.join(process.env.USERPROFILE, 'Downloads');
+        const sizes = [];
+        for (const m of [{ type: 'download', kind: 'apk', project: id }, { type: 'download', kind: 'zip', project: id }, { type: 'saveAs', name: 'ekran.png', content: 'data:image/png;base64,iVBORw0KGgo=' }, { type: 'saveAs', name: 'ayar.json', content: '{"ş":1}' }]) {
+            const before = fs.readdirSync(downloads).length;
+            const done = X.panels.receive(p, m);
+            await until(async () => { await cmd('workbench.action.acceptSelectedQuickOpenItem'); await sleep(200); return fs.readdirSync(downloads).length > before; }, 15000, 'file of ' + (m.kind || m.name));
+            await done;
+        }
+        for (const f of fs.readdirSync(downloads)) { const b = fs.readFileSync(path.join(downloads, f)); sizes.push(f + ' ' + b.length); if (/apk|zip/.test(f)) must(b.slice(0, 2).toString() === 'PK', 'zip data in ' + f); if (/png/.test(f)) must(b[0] === 0x89 && b.length === 8, 'png bytes'); if (/json/.test(f)) must(b.toString() === '{"ş":1}', 'text'); }
+        return sizes.join(', ');
+    });
     await step('lessons: no false errors', async () => {
         const list = await X.api.actions.examples();
         const ex = path.join(process.env.LAB_REPO, 'ornekler');

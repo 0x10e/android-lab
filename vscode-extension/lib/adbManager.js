@@ -89,9 +89,8 @@ async function installAndLaunchApk(tc, serial, apkPath, packageName, launcherAct
     }
     onLog(inst.stdout.trim() || 'Installed.');
 
-    const component = launcherActivity.startsWith(packageName)
-        ? `${packageName}/${launcherActivity}`
-        : `${packageName}/${launcherActivity.startsWith('.') ? launcherActivity : '.' + launcherActivity}`;
+    // ".Main" and "com.other.Main" are complete; a bare "Main" belongs to the package.
+    const component = `${packageName}/${launcherActivity.includes('.') ? launcherActivity : '.' + launcherActivity}`;
 
     onLog(`Launching ${component}...`);
     const launch = await execAdb(tc.sdk.adb, ['-s', serial, 'shell', 'am', 'start', '-n', component]);

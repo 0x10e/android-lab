@@ -368,5 +368,16 @@
   /** kind: "apk" or "zip". */
   const download = (kind, id) => { if (bridge) bridge.post('download', { kind, project: id }); else location.href = `/api/studio/${kind}?id=${id}`; };
 
-  window.StudioCore = { openUrl, download, prefs, savePrefs, DEFAULTS, L, api, errorText, Workspace, lineIndex, explainJava };
+  /** Saves something the page made itself. content: text, or a data: URL. */
+  const saveAs = (name, content) => {
+    if (bridge) { bridge.post('saveAs', { name, content }); return; }
+    const x = document.createElement('a');
+    const blob = content.startsWith('data:') ? '' : URL.createObjectURL(new Blob([content]));
+    x.href = blob || content;
+    x.download = name;
+    x.click();
+    if (blob) setTimeout(() => URL.revokeObjectURL(blob), 1000);
+  };
+
+  window.StudioCore = { openUrl, download, saveAs, prefs, savePrefs, DEFAULTS, L, api, errorText, Workspace, lineIndex, explainJava };
 })();

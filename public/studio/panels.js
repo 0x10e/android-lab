@@ -1,7 +1,7 @@
 /* Start page, project wizard, Search Everywhere and the settings dialog. */
 (function () {
   'use strict';
-  const { prefs, savePrefs, DEFAULTS, L, api, errorText } = window.StudioCore;
+  const { prefs, savePrefs, DEFAULTS, L, api, errorText, saveAs } = window.StudioCore;
   const { icon, el, menu, dialog, confirm, toast, esc } = window.StudioUI;
   const { base, dirOf, fileIcon } = window.StudioTools;
 
@@ -199,7 +199,7 @@
       r.addEventListener('click', async (e) => {
         const a = e.target.closest('[data-a]');
         if (!a) return;
-        if (a.dataset.a === 'out') { const x = document.createElement('a'); const { session, ...rest } = prefs; x.href = URL.createObjectURL(new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' })); x.download = 'studio-ayarlar.json'; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000); }
+        if (a.dataset.a === 'out') { const { session, ...rest } = prefs; saveAs('studio-ayarlar.json', JSON.stringify(rest, null, 2)); }
         if (a.dataset.a === 'in') {
           const i = el('<input type="file" accept=".json" hidden>');
           i.addEventListener('change', async () => {

@@ -3,7 +3,7 @@
   'use strict';
   const X = window.StudioXml;
   const { icon, el, menu, esc, dialog, toast, prompt, confirm } = window.StudioUI;
-  const { L, prefs, api, errorText, lineIndex } = window.StudioCore;
+  const { L, prefs, api, errorText, lineIndex, saveAs } = window.StudioCore;
   const base = (p) => p.split('/').pop();
   const dirOf = (p) => p.split('/').slice(0, -1).join('/');
   const fileIcon = (path, ws) => (/AndroidManifest\.xml$/.test(path) ? 'manifest' : path.endsWith('.java') ? 'java' : ws && ws.kind(path) === 'layout' ? 'design' : path.endsWith('.xml') ? 'xml' : /\.(png|jpe?g|webp|gif|svg)$/i.test(path) ? 'image' : 'file');
@@ -305,11 +305,11 @@
       this.box = this.el.querySelector('.log');
       this.head = this.el.querySelector('.bd-head');
       this.actions.addEventListener('click', (e) => { const a = e.target.closest('[data-a]'); if (a) app.run(a.dataset.a === 'zip' ? 'file.zip' : 'build.apk'); });
-      this.el.addEventListener('click', (e) => { const a = e.target.closest('[data-path]'); if (a) app.open(a.dataset.path, { line: Number(a.dataset.line), mode: 'code' }); });
+      this.el.addEventListener('click', (e) => { if (e.target.closest('[data-dl]')) { app.run('build.download'); return; } const a = e.target.closest('[data-path]'); if (a) app.open(a.dataset.path, { line: Number(a.dataset.line), mode: 'code' }); });
       this.idle();
     }
     idle() { const p = this.app.ws.project; this.head.innerHTML = p && p.hasApk ? this.ready(p.apkSize) : `<p class="tw-empty">${L('APK derlemek için Ctrl+F9', 'Press Ctrl+F9 to build an APK')}</p>`; }
-    ready(size) { return `<div class="bd-ok">${icon('apk', 18)}<span>${L('APK hazır', 'APK ready')} · ${(size / 1024).toFixed(0)} KB</span><a class="st-btn st-primary" href="/api/studio/apk?id=${this.app.ws.project.id}" download>${L('APK indir', 'Download APK')}</a></div>`; }
+    ready(size) { return `<div class="bd-ok">${icon('apk', 18)}<span>${L('APK hazır', 'APK ready')} · ${(size / 1024).toFixed(0)} KB</span><button type="button" class="st-btn st-primary" data-dl>${L('APK indir', 'Download APK')}</button></div>`; }
     start() { this.box.innerHTML = ''; this.head.innerHTML = `<div class="bd-run"><i class="av-spinner"></i><span>${L('Derleniyor…', 'Building…')}</span></div>`; }
     line(t) { const d = document.createElement('div'); d.textContent = t; this.box.appendChild(d); this.box.scrollTop = this.box.scrollHeight; }
     done(r) {
@@ -520,7 +520,7 @@
         if (a === 'shot') {
           const r = await api('screenshot', { serial: s });
           const url = 'data:image/png;base64,' + r.png;
-          dialog({ title: L('Ekran görüntüsü', 'Screenshot'), body: `<img class="dv-shot" src="${url}" alt="">`, actions: [{ label: L('İndir', 'Download'), primary: true, run: () => { const x = document.createElement('a'); x.href = url; x.download = 'ekran.png'; x.click(); } }] });
+          dialog({ title: L('Ekran görüntüsü', 'Screenshot'), body: `<img class="dv-shot" src="${url}" alt="">`, actions: [{ label: L('İndir', 'Download'), primary: true, run: () => saveAs('ekran.png', url) }] });
         }
       } catch (e) { toast(errorText(e), 'error'); }
       b.disabled = false;

@@ -21,16 +21,19 @@ const run = fs.mkdtempSync(path.join(os.tmpdir(), 'mobil-lab-test-'));
 const dir = (...p) => { const d = path.join(run, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
 fs.writeFileSync(path.join(dir('user', 'User'), 'settings.json'), JSON.stringify({
     'mobilLab.projectsDir': dir('projects'), 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false,
-    'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'files.autoSave': 'off', 'chat.disableAIFeatures': true
+    'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'files.autoSave': 'off', 'files.simpleDialog.enable': true, 'chat.disableAIFeatures': true
 }));
 const profile = ['--user-data-dir', path.join(run, 'user'), '--extensions-dir', dir('extensions')];
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_RUN_AS_NODE$)/.test(k)));
-Object.assign(env, { LAB_TEST_OUT: dir('out'), LAB_REPO: path.join(EXT, '..'), ...(keep ? { LAB_KEEP: '1' } : {}) });
+dir('home', 'Downloads');
+Object.assign(env, { USERPROFILE: dir('home'), LAB_TEST_OUT: dir('out'), LAB_REPO: path.join(EXT, '..'), ...(keep ? { LAB_KEEP: '1' } : {}) });
 execFileSync('cmd', ['/c', path.join(CODE, 'bin', 'code.cmd'), ...profile, '--install-extension', path.join(EXT, `${name}-${version}.vsix`), '--force'], { env });
 
 if (keep) console.log('OUT ' + env.LAB_TEST_OUT);
 const host = path.join(__dirname, 'host');
-const p = spawn(path.join(CODE, 'Code.exe'), [...profile, ...(keep ? ['--remote-debugging-port=9337'] : []), '--disable-extension', 'vscode.git', '--disable-extension', 'vscode.github', '--extensionDevelopmentPath=' + host, '--extensionTestsPath=' + path.join(host, 'test.js')], { env, stdio: 'ignore' });
+const start = (args, more = {}) => spawn(path.join(CODE, 'Code.exe'), [...profile, ...(keep ? ['--remote-debugging-port=9337'] : []), '--disable-extension', 'vscode.git', '--disable-extension', 'vscode.github', '--extensionDevelopmentPath=' + host, ...args], { env: { ...env, ...more }, stdio: 'ignore' });
+const kill = (child) => { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) { child.kill(); } };
+const p = start(['--extensionTestsPath=' + path.join(host, 'test.js')]);
 const log = path.join(env.LAB_TEST_OUT, 'log.txt');
 let shown = 0;
 const follow = () => { const s = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''; process.stdout.write(s.slice(shown)); shown = s.length; };
@@ -41,11 +44,22 @@ const deadline = setTimeout(() => {
     if (shown) return;
     stuck = true;
     console.error('VS Code did not start the test within 2 minutes. Is the computer busy?');
-    try { execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) { p.kill(); }
+    kill(p);
 }, 120000);
-p.on('exit', (code) => {
-    clearInterval(timer);
+/** Opens the window twice without the test runner, which forgets everything: the tabs must come back the second time. */
+async function reopen() {
+    const project = path.join(run, 'projects', fs.readdirSync(path.join(run, 'projects'))[0]);
+    for (const part of ['open', 'back']) {
+        const child = start([project], { LAB_RESTORE: part });
+        const done = new Promise(r => child.on('exit', () => r(true)));
+        if (!(await Promise.race([done, new Promise(r => setTimeout(r, 90000, false))]))) { kill(child); fs.appendFileSync(log, `FAIL tabs after a restart (${part}): the window did not finish\n`); return 1; }
+    }
+    return /^FAIL tabs/m.test(fs.readFileSync(log, 'utf8')) ? 1 : 0;
+}
+p.on('exit', async (code) => {
     clearTimeout(deadline);
+    if (!code && !stuck && !keep) code = await reopen();
+    clearInterval(timer);
     follow();
     try { fs.rmSync(run, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (_) { console.log('Left behind: ' + run); }
     process.exit(stuck ? 1 : code || 0);

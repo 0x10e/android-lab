@@ -47,6 +47,7 @@ class ProjectLink {
         this.capturing = false;
         this.applying = false;
         this.published = new Set();
+        this.looks = new Map();
     }
     async start() {
         const { api, publicDir, lang } = this.owner;
@@ -69,6 +70,15 @@ class ProjectLink {
     document(rel) { const k = keyOf(this.uri(rel).fsPath); return vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && !d.isClosed && keyOf(d.uri.fsPath) === k); }
     /** Path of a document inside the project when the studio knows the file. */
     known(doc) { const rel = this.rel(doc.uri); return this.engine.ws.text(rel) != null ? rel : null; }
+
+    /** Like known(), but looks at the disk for a file that git or another program made a moment ago. */
+    async find(doc) {
+        const k = keyOf(doc.uri.fsPath);
+        if (this.known(doc) == null && !(this.looks.has(k) && Date.now() - this.looks.get(k).at < 3000)) this.looks.set(k, { at: Date.now(), done: this.engine.ws.sync() });
+        if (this.known(doc) == null) await this.looks.get(k).done;
+        this.push(doc);
+        return this.known(doc);
+    }
 
     pushDocuments() { for (const d of vscode.workspace.textDocuments) if (d.uri.scheme === 'file' && this.owner.rootOf(d.uri.fsPath) === this.root) this.push(d); }
     push(doc) {
@@ -327,8 +337,7 @@ class StudioLanguage {
         if (!root) return null;
         const link = await this.link(root);
         await link.flush();
-        link.push(doc);
-        const rel = link.known(doc);
+        const rel = await link.find(doc);
         return rel ? { link, engine: link.engine, rel, text: docText(doc) } : null;
     }
     /** Single Java files outside a project are checked with the wrapper code of the lesson runner. */
@@ -362,7 +371,7 @@ class StudioLanguage {
 
     touch(doc) {
         if (!this.enabled() || !['java', 'xml'].includes(doc.languageId)) return;
-        if (doc.uri.scheme === 'file' && this.rootOf(doc.uri.fsPath)) { this.link(this.rootOf(doc.uri.fsPath)).then(l => l.push(doc), () => {}); return; }
+        if (doc.uri.scheme === 'file' && this.rootOf(doc.uri.fsPath)) { this.link(this.rootOf(doc.uri.fsPath)).then(l => l.find(doc)).catch(() => {}); return; }
         if (doc.languageId === 'java' && ['file', 'untitled'].includes(doc.uri.scheme)) this.checkSingle(doc);
     }
 

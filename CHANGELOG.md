@@ -2,6 +2,12 @@
 
 ## 2026-12-29
 
+- JDKs older than 17 are now passed over, so an old JDK 8 or 11 on the computer no longer gets picked. The lesson page and Project Studio use the same search, and the server says so when no usable JDK is found.
+- VS Code: APK, ZIP, screenshot and settings downloads all use VS Code's save dialog, followed by a message with a "show in folder" button.
+- VS Code: files made by git or another program get code help right away.
+- Fixed starting an app on a device when its first screen is in a different package than the app.
+- The VS Code test now also covers code generation, `try/catch` wrapping, saving files, and tabs coming back after a restart.
+
 - Upgraded the VS Code extension to **v3.0.0**: it now runs the same engine as Project Studio.
   - Java and XML code help from the real `android.jar`: completion with automatic imports, parameter hints, hover, go to definition, usages, rename across Java and XML, format, organise imports, generate, quick fixes and live errors. It also works for the lesson files.
   - The Project Studio designer, virtual phone and full studio open as VS Code panels and edit the open documents, so undo and unsaved changes stay in VS Code.

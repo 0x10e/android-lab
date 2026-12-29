@@ -7,6 +7,7 @@ const { createStudioApi } = require('./studio/api');
 const { createLessonLang } = require('./studio/lesson');
 const { isTrustedRequest, serveFile } = require('./studio/host');
 const { compileSdkSync } = require('./vscode-extension/lib/sdkCompiler');
+const { findJdk } = require('./vscode-extension/lib/sdkLocator');
 
 const ROOT = __dirname;
 const SDK_SRC = path.join(ROOT, 'android-sdk', 'src');
@@ -16,33 +17,11 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const CACHE_DIR = path.join(ROOT, '.cache');
 const PORT = Number(process.env.PORT || 3456);
 
-function findJdk() {
-    const candidates = [];
-    if (process.env.JAVA_HOME) {
-        candidates.push(path.join(process.env.JAVA_HOME, 'bin'));
-    }
-    candidates.push('C:\\Program Files\\Android\\Android Studio\\jbr\\bin');
-    candidates.push(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'BurpSuite', 'jre', 'bin'));
-
-    for (const base of ['C:\\Program Files\\Java', 'C:\\Program Files\\Eclipse Adoptium', 'C:\\Program Files\\Microsoft']) {
-        if (fs.existsSync(base)) {
-            for (const entry of fs.readdirSync(base)) {
-                candidates.push(path.join(base, entry, 'bin'));
-            }
-        }
-    }
-
-    for (const binDir of candidates) {
-        const javac = path.join(binDir, 'javac.exe');
-        const java = path.join(binDir, 'java.exe');
-        if (fs.existsSync(javac) && fs.existsSync(java)) {
-            return { javac, java, binDir };
-        }
-    }
-    return { javac: 'javac', java: 'java', binDir: 'PATH' };
-}
-
 const JDK = findJdk();
+if (!JDK.found) {
+    console.error('JDK 17 veya daha yenisi bulunamadi. / JDK 17 or newer was not found: https://adoptium.net');
+    process.exit(1);
+}
 
 function ensureSdkCompiled() {
     fs.mkdirSync(CACHE_DIR, { recursive: true });

@@ -17,6 +17,16 @@ function compareVersionsDesc(a, b) {
     return String(b).localeCompare(String(a));
 }
 
+const MIN_JDK = 17;
+
+/** Major version of a JDK folder ("1.8.0_202" is 8). 0 when it is not written down. */
+function jdkVersion(binDir) {
+    try {
+        const m = /JAVA_VERSION="(?:1\.)?(\d+)/.exec(fs.readFileSync(path.join(binDir, '..', 'release'), 'utf8'));
+        return m ? Number(m[1]) : 0;
+    } catch (_) { return 0; }
+}
+
 function findJdk(customJdkPath = '') {
     const candidates = [];
     if (customJdkPath) {
@@ -44,6 +54,7 @@ function findJdk(customJdkPath = '') {
         }
         // Fallback to Android Studio's JBR if present, or local tool JREs
         candidates.push('C:\\Program Files\\Android\\Android Studio\\jbr\\bin');
+        candidates.push(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'BurpSuite', 'jre', 'bin'));
     } else {
         for (const base of ['/usr/lib/jvm', '/Library/Java/JavaVirtualMachines']) {
             if (fs.existsSync(base)) {
@@ -61,6 +72,8 @@ function findJdk(customJdkPath = '') {
     for (const binDir of candidates) {
         const javac = path.join(binDir, exe('javac'));
         const java = path.join(binDir, exe('java'));
+        const version = jdkVersion(binDir);
+        if (version && version < MIN_JDK) continue; // an old JDK next to a good one is common
         if (fs.existsSync(javac) && fs.existsSync(java)) {
             const jar = path.join(binDir, exe('jar'));
             const keytool = path.join(binDir, exe('keytool'));
@@ -79,7 +92,8 @@ function findJdk(customJdkPath = '') {
 
     // Try PATH
     try {
-        execFileSync(exe('javac'), ['-version'], { stdio: 'pipe', windowsHide: true });
+        const m = /javac (?:1\.)?(\d+)/.exec(execFileSync(exe('javac'), ['--version'], { stdio: 'pipe', windowsHide: true, encoding: 'utf8' })); // JDK 8 does not know --version
+        if (m && Number(m[1]) < MIN_JDK) throw new Error('old JDK');
         return {
             found: true,
             javac: exe('javac'),
