@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- Added one-click Windows VS Code extension installer script (`VSCODE_EKLENTI_KUR.bat`) with automatic VS Code CLI path discovery for portable/school PCs.
 - Upgraded the VS Code extension to **v2.0.0** (`0x10e.mobil-uygulamalar-lab@2.0.0`) as a full Android Studio-free VS Code Android IDE:
   - Added interactive **New Android Project Wizard** (`native-empty`, `native-multiscreen`, `native-notes`) plus **Add Activity** (auto-registers in `AndroidManifest.xml`), **Add Layout XML**, and **Add Java Class** commands (`vscode-extension/lib/projectManager.js`).
   - Added **Zero-Gradle Native Signed APK Builder** (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner`, ~2.6 s real `.apk` builds) with automatic **Gradle (`gradlew assembleDebug`)** fallback and VS Code Problems diagnostic mapping (`vscode-extension/lib/apkBuilder.js`, `vscode-extension/lib/sdkLocator.js`).
