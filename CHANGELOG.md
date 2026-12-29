@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Added the breakpoint debugger engine (`studio/debug`): it talks to the running app over the Java debug protocol, on 127.0.0.1 only. It handles breakpoints with conditions, pausing on exceptions, stepping, run to line, the call stack, variables, watch expressions written in Java, and changing values. Apps started without debugging are not affected.
+
 - JDKs older than 17 are now passed over, so an old JDK 8 or 11 on the computer no longer gets picked. The lesson page and Project Studio use the same search, and the server says so when no usable JDK is found.
 - VS Code: APK, ZIP, screenshot and settings downloads all use VS Code's save dialog, followed by a message with a "show in folder" button.
 - VS Code: files made by git or another program get code help right away.

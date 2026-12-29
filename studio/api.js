@@ -49,7 +49,8 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
     let shimReady = null;
     let sdkReady = null;
     const known = new Map();      // project id -> { dir, own }
-    const sessions = new Map();   // project id -> { session, hash }
+    const sessions = new Map();   // project id -> { session, debug, waiting }
+    const debugSetup = new Map(); // project id -> breakpoints and exception mode for the next debug run
     const streams = new Map();    // project id -> Set<res>
     const watchers = new Map();   // project id -> { watcher, timer, paths }
     const logcats = new Map();    // project id -> { stop }
@@ -326,6 +327,58 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         sessions.delete(id);
         try { savePrefs(id, s.session.prefs); } catch (_) { /* cache only */ }
         s.session.stop();
+        for (const wake of s.waiting.splice(0)) wake();
+    }
+    /** The next screen, or the current one with paused: true when the app stops at a breakpoint first. That screen then follows as an event. */
+    async function nextScreen(id, entry, promise) {
+        if (!entry.debug) return { screen: await promise };
+        const stopped = new Promise((resolve) => { if (entry.debug.paused) resolve(true); else entry.waiting.push(() => resolve(true)); });
+        const first = await Promise.race([promise.then(() => false), stopped]);
+        if (!first) return { screen: await promise };
+        promise.then((screen) => { emit(id, 'screen', { screen }); if (!screen.alive && sessions.get(id) === entry) stopSession(id); }).catch(() => { /* stopped while it was paused */ });
+        return { screen: entry.session.screen, paused: true };
+    }
+    /** The debugger of a run. Windows get every change as a "debug" event. */
+    async function startDebugger(id, classesDir, files, waiting) {
+        const { Debugger } = require('./debug/debugger');
+        const debug = new Debugger({ classesDir, files, onState: (state) => { if (state.state !== 'running') for (const wake of waiting.splice(0)) wake(); emit(id, 'debug', state); } });
+        const breakpoints = await debug.configure(debugSetup.get(id) || {});
+        emit(id, 'debug', { state: 'running' });
+        emit(id, 'debug', { state: 'breakpoints', breakpoints });
+        return debug;
+    }
+    async function debugOp(b) {
+        const { id } = getProject(b.id);
+        const { debug } = sessions.get(id) || {};
+        if (b.op === 'breakpoints') {
+            const list = Array.isArray(b.breakpoints) ? b.breakpoints : [];
+            const setup = {
+                breakpoints: list.map(x => ({ id: String(x.id), path: String(x.path), line: Number(x.line) || 1, condition: String(x.condition || '').trim() })),
+                exceptions: ['uncaught', 'all'].includes(b.exceptions) ? b.exceptions : 'none', muted: Boolean(b.muted), lang: b.lang === 'en' ? 'en' : 'tr'
+            };
+            debugSetup.set(id, setup);
+            if (!debug) return { breakpoints: null };
+            const breakpoints = await debug.configure(setup);
+            emit(id, 'debug', { state: 'breakpoints', breakpoints });
+            return { breakpoints };
+        }
+        if (!debug) throw new ApiError('not-debugging');
+        const frame = Number(b.frame) || 0;
+        try {
+            switch (b.op) {
+            case 'resume': case 'over': case 'into': case 'out': case 'pause': case 'runTo': await debug.command(b.op, { path: b.path, line: Number(b.line) }); return {};
+            case 'variables': return { items: await debug.variables(frame) };
+            case 'children': return await debug.children(Number(b.ref), Number(b.start) || 0);
+            case 'evaluate': return { result: await debug.evaluate(frame, String(b.text)) };
+            case 'assign': return { result: await debug.assign({ frame, ref: Number(b.ref) || 0, name: String(b.name), text: String(b.text) }) };
+            default: throw new ApiError('bad-op');
+            }
+        } catch (e) {
+            // The app may go on or end while a window still asks about the place where it was paused.
+            if (e instanceof ApiError) throw e;
+            if (e.message === 'no-code') throw new ApiError('no-code');
+            throw debug.paused ? e : new ApiError('not-paused');
+        }
     }
 
     async function run(body) {
@@ -349,8 +402,10 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         }
         const launcher = body.activity || project.launcherActivity;
         const { AppSession } = require('./appSession');
-        const session = await AppSession.start({
-            java: tc.jdk.java, sdkBuildDir: sdkClasses(), classesDir,
+        const waiting = [];
+        const debug = body.debug ? await startDebugger(project.id, classesDir, java, waiting) : null;
+        const options = {
+            debug, java: tc.jdk.java, sdkBuildDir: sdkClasses(), classesDir,
             prefs: loadPrefs(project.id),
             onEvent: (screen) => emit(project.id, 'screen', { screen }),
             spec: {
@@ -358,10 +413,14 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
                 activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources) })),
                 ...resources.spec
             }
-        });
+        };
+        const session = new AppSession(options);
+        const entry = { session, debug, waiting };
+        const first = session.begin(options).then(() => session.screen);
+        if (!debug) await first;
         stopSession(project.id); // a second run may have started while this one was compiling
-        sessions.set(project.id, { session });
-        return { ok: true, screen: session.screen, compiled, ms: Date.now() - started };
+        sessions.set(project.id, entry);
+        return { ok: true, ...(await nextScreen(project.id, entry, first)), compiled, ms: Date.now() - started };
     }
     function activityLabel(project, activity, resources) {
         const text = fs.readFileSync(project.manifestPath, 'utf8');
@@ -457,7 +516,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         load: async (b) => {
             const p = getProject(b.id);
             touch(p.rootDir);
-            return { project: describe(p), ...scan(p), running: sessions.has(p.id) ? sessions.get(p.id).session.screen : null };
+            return { project: describe(p), ...scan(p), running: sessions.has(p.id) ? sessions.get(p.id).session.screen : null, debug: (sessions.get(p.id) || {}).debug ? sessions.get(p.id).debug.state : null };
         },
         write: async (b) => {
             const p = getProject(b.id);
@@ -516,10 +575,11 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         dispatch: async (b) => {
             const s = sessions.get(b.id);
             if (!s) throw new ApiError('not-running');
-            const screen = await s.session.dispatch(b.event || { type: 'poll' });
-            if (!screen.alive) stopSession(b.id);
-            return { screen };
+            const r = await nextScreen(b.id, s, s.session.dispatch(b.event || { type: 'poll' }));
+            if (!r.screen.alive && sessions.get(b.id) === s) stopSession(b.id);
+            return r;
         },
+        debug: debugOp,
         stop: async (b) => { stopSession(b.id); return {}; },
         clearData: async (b) => { stopSession(b.id); savePrefs(getProject(b.id).id, {}); return {}; },
         build: async (b) => build(getProject(b.id)),

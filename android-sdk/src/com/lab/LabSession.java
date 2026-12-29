@@ -63,7 +63,8 @@ public final class LabSession {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> die("crash", describe(e, t.getName())));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> die("exit", null)));
         daemon("lab-stdin", () -> readEvents(reader));
-        daemon("lab-watchdog", LabSession::watch);
+        // With a debugger the app may stand still on purpose.
+        if (anrMs > 0) daemon("lab-watchdog", LabSession::watch);
 
         handle(init.get("id"), () -> LabRuntime.op(() ->
             LabRuntime.launch(new Intent(Intent.ACTION_MAIN).setClassName(LabRuntime.packageName, LabRuntime.launcher), null, -1)));

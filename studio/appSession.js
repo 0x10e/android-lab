@@ -21,17 +21,19 @@ class AppSession {
     /** Resolves when the launcher activity is on screen (or crashed: see screen.crashed). */
     static start(options) {
         const s = new AppSession(options);
-        return s._start(options);
+        return s.begin(options);
     }
 
-    constructor({ prefs, onEvent, spec, anrMs }) {
+    /** debug: a Debugger (debug/debugger.js). A paused app is not a hanging one, so nothing is timed then. */
+    constructor({ prefs, onEvent, spec, anrMs, debug }) {
         this.prefs = prefs || {};
         this.screen = {
             ok: true, alive: true, crashed: null, title: spec.appName || '', activity: spec.launcherActivity || '', stackDepth: 0, seq: 0,
             orientation: 'portrait', background: false, tree: null, menu: [], dialog: null, ...NO_OUTPUT
         };
         this._onEvent = onEvent;
-        this._anrMs = anrMs || ANR_MS;
+        this._debug = debug || null;
+        this._anrMs = debug ? 0 : anrMs || ANR_MS;
         this._token = `\u0001${crypto.randomBytes(12).toString('hex')}:`;
         this._pending = new Map();
         this._nextId = 1;
@@ -41,8 +43,10 @@ class AppSession {
         this._queue = Promise.resolve();
     }
 
-    async _start({ java, sdkBuildDir, classesDir, spec }) {
-        const child = this._child = spawn(java, [...JAVA_FLAGS, '-cp', [sdkBuildDir, classesDir].join(path.delimiter), 'com.lab.LabSession'], {
+    async begin({ java, sdkBuildDir, classesDir, spec }) {
+        const agent = this._debug ? [await this._debug.listen()] : [];
+        if (this._stopped) throw new Error('stopped');
+        const child = this._child = spawn(java, [...JAVA_FLAGS, ...agent, '-cp', [sdkBuildDir, classesDir].join(path.delimiter), 'com.lab.LabSession'], {
             windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
         });
         let failed = null;
@@ -77,6 +81,7 @@ class AppSession {
     stop() {
         this._stopped = true;
         this._end();
+        if (!this._child) return Promise.resolve();
         try { this._child.stdin.end(); } catch (_) { /* already closed */ }
         this._child.kill();
         return this._closed;
@@ -90,7 +95,7 @@ class AppSession {
     _request(message, timeout) {
         const id = this._nextId++;
         return new Promise((resolve) => {
-            const timer = setTimeout(() => {
+            const timer = this._debug ? 0 : setTimeout(() => {
                 if (!this._pending.has(id)) return;
                 this._finish({ end: 'anr', out: {}, crashed: { message: ANR_MESSAGE, stack: '', file: null, line: 0 } });
                 this._child.kill();
@@ -133,6 +138,7 @@ class AppSession {
 
     _publish(screen, id) {
         this.screen = { ...screen, seq: this.screen.seq + 1 };
+        if (this._debug) this._debug.idle();
         // A crash on another thread answers whatever request is waiting.
         const key = this._pending.has(id) ? id : screen.alive ? null : [...this._pending.keys()][0];
         const answer = this._pending.get(key);
@@ -149,6 +155,7 @@ class AppSession {
         if (this._ended && this._pending.size === 0) return;
         const unexpected = !this._ended && !this._stopped && this.screen.alive && this.screen.seq > 0;
         this._ended = true;
+        if (this._debug) this._debug.close();
         if (unexpected) {
             this._publish({ ...this._quiet(), ok: false, alive: false, crashed: { message: 'Uygulama süreci beklenmedik şekilde kapandı', stack: this._stderr.trim(), file: null, line: 0 } });
         }
