@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const lib = path.join(__dirname, '..', 'vscode-extension', 'lib');
+const lib = require('./libDir');
 const { locateToolchain } = require(path.join(lib, 'sdkLocator'));
 const pm = require(path.join(lib, 'projectManager'));
 const { generateLayoutXml } = require(path.join(lib, 'xmlLayout'));
@@ -26,6 +26,7 @@ const MAX_FILES = 3000;
 const HISTORY_LIMIT = 40;
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
+const lf = (s) => s.replace(/\r\n/g, '\n');
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 
@@ -33,22 +34,28 @@ class ApiError extends Error {
     constructor(message, extra = {}, status = 400) { super(message); this.extra = extra; this.status = status; }
 }
 
-function createStudioApi({ root, sdkBuildDir, loadExamples }) {
-    const projectsDir = path.join(root, 'projeler');
-    fs.mkdirSync(path.join(root, '.cache', 'studio'), { recursive: true });
+/**
+ * root: folder of the site. sdkBuildDir: compiled Android compatibility SDK. prepareSdk: compiles it on first use.
+ * projectsDir, cacheRoot and toolchain() -> { jdkPath, androidSdkPath } are set by the VS Code extension.
+ */
+function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.join(root, 'projeler'), cacheRoot = path.join(root, '.cache', 'studio'), toolchain = () => ({}), prepareSdk = async () => {} }) {
+    fs.mkdirSync(cacheRoot, { recursive: true });
     const toolPath = (p) => (p.startsWith(root + path.sep) ? path.join(asciiPath(root), path.relative(root, p)) : asciiPath(p));
-    const cacheDir = toolPath(path.join(root, '.cache', 'studio'));
+    const cacheDir = toolPath(cacheRoot);
     const recentsFile = path.join(cacheDir, 'recent.json');
 
-    let tc = locateToolchain();
+    let tc = locateToolchain(toolchain());
     let lang = null;
     let shimReady = null;
+    let sdkReady = null;
+    const known = new Map();      // project id -> { dir, own }
     const sessions = new Map();   // project id -> { session, hash }
     const streams = new Map();    // project id -> Set<res>
     const watchers = new Map();   // project id -> { watcher, timer, paths }
     const logcats = new Map();    // project id -> { stop }
     const building = new Set();
     const sdkClasses = () => toolPath(sdkBuildDir);
+    const ensureSdk = () => { if (!sdkReady) sdkReady = prepareSdk(tc).catch((e) => { sdkReady = null; throw e; }); return sdkReady; };
 
     /* ---------- projects ---------- */
     const readRecents = () => { try { return JSON.parse(fs.readFileSync(recentsFile, 'utf8')); } catch (_) { return []; } };
@@ -70,6 +77,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
             let info;
             try { info = detect(dir); } catch (_) { continue; }
             if (!info) continue;
+            known.set(id, { dir, own });
             out.push({ id, own, dir, name: info.appName, packageName: info.packageName, kind: info.kind, hasApk: info.hasApk, opened: opened.get(id) || fs.statSync(dir).mtimeMs });
         }
         return out.sort((a, b) => b.opened - a.opened);
@@ -82,9 +90,11 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
     }
 
     function getProject(id) {
-        const p = listProjects().find(x => x.id === id);
-        if (!p) throw new ApiError('project-not-found', {}, 404);
-        return { ...detect(p.dir), id, own: p.own };
+        if (!known.has(id) || !isDir(known.get(id).dir)) { known.delete(id); listProjects(); }
+        const p = known.get(id);
+        const info = p && detect(p.dir);
+        if (!info) throw new ApiError('project-not-found', {}, 404);
+        return { ...info, id, own: p.own };
     }
 
     function touch(dir) {
@@ -126,8 +136,9 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
                     const st = fs.statSync(full);
                     const ext = path.extname(e.name).toLowerCase() || (e.name.startsWith('.') ? e.name : '');
                     const isText = TEXT_EXT.has(ext) && st.size <= MAX_TEXT;
-                    const text = isText ? fs.readFileSync(full, 'utf8') : null;
-                    files.push({ path: rel, size: st.size, text, hash: text == null ? null : sha(text), image: Boolean(IMAGE_EXT[ext]) });
+                    const raw = isText ? fs.readFileSync(full, 'utf8') : null;
+                    // Offsets are counted with single line feeds everywhere; write() puts CRLF back.
+                    files.push({ path: rel, size: st.size, text: raw && lf(raw), hash: raw == null ? null : sha(raw), image: Boolean(IMAGE_EXT[ext]) });
                 }
             }
         };
@@ -174,17 +185,23 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
         for (const res of set) res.write(msg);
     }
     function openStream(req, res, id) {
-        const project = getProject(id);
+        getProject(id);
         res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         res.write(': ok\n\n');
-        if (!streams.has(id)) streams.set(id, new Set());
-        streams.get(id).add(res);
-        watch(project);
+        const leave = join(id, res);
         const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-        req.on('close', () => {
-            clearInterval(ping);
+        req.on('close', () => { clearInterval(ping); leave(); });
+    }
+    /** For code in the same process: onMessage(object) gets what a browser gets. Returns a function that stops it. */
+    const subscribe = (id, onMessage) => join(id, { write: (s) => onMessage(JSON.parse(s.slice(6))), end() {} });
+    function join(id, out) {
+        const project = getProject(id);
+        if (!streams.has(id)) streams.set(id, new Set());
+        streams.get(id).add(out);
+        watch(project);
+        return () => {
             const set = streams.get(id);
-            if (set) set.delete(res);
+            if (set) set.delete(out);
             // A page reload reconnects quickly; only clean up when nobody came back.
             setTimeout(() => {
                 if (streams.get(id) && streams.get(id).size === 0) {
@@ -195,7 +212,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
                     if (w) { w.watcher.close(); watchers.delete(id); }
                 }
             }, 8000).unref();
-        });
+        };
     }
     function watch(project) {
         if (watchers.has(project.id)) return;
@@ -239,6 +256,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
     async function getLang() {
         if (lang) return lang;
         if (!tc.jdk.found) throw new ApiError('jdk-missing');
+        await ensureSdk();
         const shim = await ensureShim();
         if (lang) return lang;
         const { LangClient } = require('./langClient');
@@ -279,7 +297,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
         const { java } = snapshot(project, body.overlay || {});
         const cp = project.kind === 'gradle' ? 'gradle' : 'android';
         const generated = java[java.length - 1].path;
-        const result = await engine[op]({ files: java, cp, path: body.path, offset: Number(body.offset) || 0 });
+        const result = await engine[op]({ files: java, cp, path: body.path, offset: Number(body.offset) || 0, key: project.id + String(body.client || '') });
         if (op === 'check') result.diagnostics = result.diagnostics.filter(d => d.path !== generated);
         if (op === 'definition' && result && result.path === generated) {
             const text = java[java.length - 1].text;
@@ -402,19 +420,20 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
             },
             projectsDir
         }),
-        create: async (b) => {
+        examples: async () => ({ examples: loadExamples().map(({ id, title, unit }) => ({ id, title, unit })) }),
+        create: async (b, { parent = projectsDir } = {}) => {
             const appName = String(b.appName || '').trim().slice(0, 60);
             const packageName = String(b.packageName || '').trim();
             if (!appName) throw new ApiError('name-required');
             if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(packageName) || packageName.split('.').some(templates.isJavaKeyword)) throw new ApiError('bad-package');
             const base = templates.slug(appName);
-            let dir = path.join(projectsDir, base);
-            for (let i = 2; fs.existsSync(dir); i++) dir = path.join(projectsDir, `${base}-${i}`);
+            let dir = path.join(parent, base);
+            for (let i = 2; fs.existsSync(dir); i++) dir = path.join(parent, `${base}-${i}`);
             fs.mkdirSync(dir, { recursive: true });
             const opts = { appName, packageName, minSdk: Math.min(37, Math.max(21, Number(b.minSdk) || 24)), targetSdk: 35 };
-            templates.create(dir, String(b.template || 'empty'), opts, { pm, generateLayoutXml, example: b.exampleId ? loadExamples().find(e => e.id === b.exampleId) : null });
+            templates.create(dir, String(b.template || 'empty'), opts, { pm, generateLayoutXml, example: b.source ? { code: String(b.source.code || ''), widgets: Array.isArray(b.source.widgets) ? b.source.widgets : [], mode: b.source.mode, title: String(b.source.title || appName) } : b.exampleId ? loadExamples().find(e => e.id === b.exampleId) : null });
             touch(dir);
-            return { id: projectId(dir) };
+            return { id: projectId(dir), dir };
         },
         open: async (b) => {
             const dir = path.resolve(String(b.dir || '').trim().replace(/^"|"$/g, ''));
@@ -443,11 +462,12 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
         write: async (b) => {
             const p = getProject(b.id);
             const { full, rel } = resolveIn(p, b.path);
-            const text = String(b.text);
+            let text = lf(String(b.text));
             if (Buffer.byteLength(text) > MAX_TEXT) throw new ApiError('too-large');
             if (isFile(full)) {
                 const old = fs.readFileSync(full, 'utf8');
-                if (b.base && sha(old) !== b.base && old !== text) throw new ApiError('conflict', { text: old, hash: sha(old) }, 409);
+                if (old.includes('\r\n')) text = text.replace(/\n/g, '\r\n');
+                if (b.base && sha(old) !== b.base && old !== text) throw new ApiError('conflict', { text: lf(old), hash: sha(old) }, 409);
                 if (old !== text) remember(p, rel, old);
             } else if (!TEXT_EXT.has(path.extname(rel).toLowerCase() || path.basename(rel))) throw new ApiError('bad-extension');
             fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -487,7 +507,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
             if (b.ts) {
                 const f = path.join(dir, `${Number(b.ts)}.txt`);
                 if (!isFile(f)) throw new ApiError('file-not-found');
-                return { text: fs.readFileSync(f, 'utf8') };
+                return { text: lf(fs.readFileSync(f, 'utf8')) };
             }
             return { items: isDir(dir) ? fs.readdirSync(dir).filter(f => /^\d+\.txt$/.test(f)).map(f => ({ ts: parseInt(f, 10), size: fs.statSync(path.join(dir, f)).size })).sort((x, y) => y.ts - x.ts) : [] };
         },
@@ -561,7 +581,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
             fs.unlinkSync(out);
             return { png: data };
         },
-        rescanTools: async () => { tc = locateToolchain(); shimReady = null; if (lang) { lang.dispose(); lang = null; } return actions.state(); }
+        rescanTools: async () => { tc = locateToolchain(toolchain()); shimReady = null; sdkReady = null; if (lang) { lang.dispose(); lang = null; } return actions.state(); }
     };
 
     function readBody(req, limit) {
@@ -583,6 +603,12 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
         res.end(JSON.stringify(obj));
     }
 
+    /** kind: "apk" or "zip" (made by the zip action). Returns { file, name }. */
+    function artifact(kind, id) {
+        const p = getProject(id);
+        return kind === 'apk' ? { file: p.apkPath, name: templates.slug(p.appName) + '-debug.apk' } : { file: path.join(cacheDir, 'zip', p.id + '.zip'), name: templates.slug(p.appName) + '.zip' };
+    }
+
     /** Returns true when the request belonged to the studio API. */
     async function handle(req, res) {
         const url = new URL(req.url, 'http://localhost');
@@ -592,15 +618,15 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
             if (req.method === 'GET') {
                 const id = url.searchParams.get('id');
                 if (name === 'events') { openStream(req, res, id); return true; }
-                const p = getProject(id);
                 let file; let type; let download;
                 if (name === 'raw') {
-                    file = resolveIn(p, url.searchParams.get('path'), { mustExist: true }).full;
+                    file = resolveIn(getProject(id), url.searchParams.get('path'), { mustExist: true }).full;
                     type = IMAGE_EXT[path.extname(file).toLowerCase()];
                     if (!type) throw new ApiError('bad-extension');
-                } else if (name === 'apk') { file = p.apkPath; type = 'application/vnd.android.package-archive'; download = templates.slug(p.appName) + '-debug.apk'; }
-                else if (name === 'zip') { file = path.join(cacheDir, 'zip', p.id + '.zip'); type = 'application/zip'; download = templates.slug(p.appName) + '.zip'; }
-                else throw new ApiError('not-found', {}, 404);
+                } else if (name === 'apk' || name === 'zip') {
+                    ({ file, name: download } = artifact(name, id));
+                    type = name === 'apk' ? 'application/vnd.android.package-archive' : 'application/zip';
+                } else throw new ApiError('not-found', {}, 404);
                 if (!isFile(file)) throw new ApiError('file-not-found', {}, 404);
                 res.writeHead(200, {
                     'Content-Type': type, 'Content-Length': fs.statSync(file).size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -630,7 +656,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples }) {
         if (lang) lang.dispose();
     }
 
-    return { handle, dispose, getLang, actions };
+    return { handle, dispose, getLang, subscribe, artifact, actions };
 }
 
 module.exports = { createStudioApi, ApiError };

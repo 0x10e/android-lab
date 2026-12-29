@@ -1,0 +1,176 @@
+/*
+ * The studio pages of the site inside VS Code editor tabs: the whole studio, the designer of one
+ * layout file and the virtual phone. The pages come from a local server (studio/host.js); this file
+ * passes messages between them and the VS Code documents. See public/studio/bridge.js for the messages.
+ */
+const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { textDiff } = require('./studioEngine');
+const { docText, toOffset, ranger, keyOf } = require('./studioLanguage');
+
+const TITLES = { full: 'Android Stüdyo', phone: 'Sanal Telefon' };
+const isPhysicalFile = (d) => d.uri.scheme === 'file' && !d.isClosed;
+
+/** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root) } */
+class StudioPanels {
+    constructor(options) {
+        Object.assign(this, options);
+        this.panels = new Map(); // key -> { mode, root, rel, panel, id, ready, queue }
+    }
+
+    register(context) {
+        const on = (d) => context.subscriptions.push(d);
+        on(vscode.workspace.onDidChangeTextDocument((e) => { if (e.contentChanges.length && isPhysicalFile(e.document)) this.pushText(e.document); }));
+        on(vscode.window.onDidChangeTextEditorSelection((e) => {
+            if (e.kind !== vscode.TextEditorSelectionChangeKind.Mouse && e.kind !== vscode.TextEditorSelectionChangeKind.Keyboard) return;
+            for (const p of this.panels.values()) if (p.mode === 'design' && p.ready && keyOf(this.file(p)) === keyOf(e.textEditor.document.uri.fsPath)) this.send(p, 'select', { offset: toOffset(e.textEditor.document, e.selections[0].active) });
+        }));
+        for (const mode of ['full', 'design', 'phone']) {
+            on(vscode.window.registerWebviewPanelSerializer('mobilLab.' + mode, {
+                deserializeWebviewPanel: async (panel, state) => {
+                    if (!state || (mode !== 'full' && !fs.existsSync(path.join(state.root || '', state.rel || '')))) { panel.dispose(); return; }
+                    await this.attach(panel, mode, state.root || '', state.rel || '');
+                }
+            }));
+        }
+        on({ dispose: () => { for (const p of [...this.panels.values()]) p.panel.dispose(); } });
+    }
+
+    file(p) { return path.join(p.root, ...p.rel.split('/')); }
+    key(mode, root, rel) { return mode === 'full' ? mode : mode + '|' + keyOf(path.join(root, rel)); }
+    get(mode, root = '', rel = '') { return this.panels.get(this.key(mode, root, rel)); }
+
+    /** mode: "full" (root optional), "design" (rel: layout file) or "phone". */
+    async show(mode, root = '', rel = '', { column = vscode.ViewColumn.Beside, focus = false } = {}) {
+        let p = this.get(mode, root, rel);
+        if (p) { p.panel.reveal(undefined, !focus); return p; }
+        const title = mode === 'design' ? `${path.basename(rel)} (Tasarım)` : TITLES[mode];
+        const panel = vscode.window.createWebviewPanel('mobilLab.' + mode, title, { viewColumn: column, preserveFocus: !focus }, { enableScripts: true, retainContextWhenHidden: true });
+        return this.attach(panel, mode, root, rel);
+    }
+
+    async attach(panel, mode, root, rel) {
+        const key = this.key(mode, root, rel);
+        const p = { mode, root, rel, panel, ready: false, waiting: [], own: 0 };
+        this.panels.set(key, p);
+        panel.onDidDispose(() => { this.panels.delete(key); });
+        panel.webview.options = { enableScripts: true };
+        panel.iconPath = this.icon;
+        const host = await this.getHost();
+        if (root) p.id = (await this.api.actions.open({ dir: root })).id;
+        panel.webview.onDidReceiveMessage((m) => this.receive(p, m).catch((e) => { console.error('[Mobil Lab]', e); vscode.window.showErrorMessage(e.message); }));
+        panel.webview.html = page(host, host.url({ embed: mode, ...(rel ? { path: rel } : {}) }, p.id), { root, rel });
+        return p;
+    }
+    send(p, type, data = {}) { p.panel.webview.postMessage({ type, ...data }); }
+    /** Runs a job once the page has loaded its project. */
+    whenReady(p, job) { if (p.ready) job(); else p.waiting.push(job); }
+
+    /* ---------- documents ---------- */
+    documents(root) { return vscode.workspace.textDocuments.filter(d => isPhysicalFile(d) && this.rootOf(d.uri.fsPath) === root); }
+    pushText(doc) {
+        for (const p of this.panels.values()) {
+            if (p.mode !== 'design' || !p.ready || p.own || this.rootOf(doc.uri.fsPath) !== p.root) continue;
+            this.send(p, 'text', { path: path.relative(p.root, doc.uri.fsPath).split(path.sep).join('/'), text: docText(doc) });
+        }
+    }
+    /** A change made in the designer. Edits run one after the other, so quick drags keep their order. */
+    edit(p, rel, text) {
+        p.own++;
+        p.chain = (p.chain || Promise.resolve()).then(async () => {
+            const uri = vscode.Uri.file(path.join(p.root, ...rel.split('/')));
+            const open = vscode.workspace.textDocuments.some(d => isPhysicalFile(d) && keyOf(d.uri.fsPath) === keyOf(uri.fsPath));
+            const doc = await vscode.workspace.openTextDocument(uri);
+            const old = docText(doc);
+            if (old === text) return;
+            const d = textDiff(old, text);
+            const change = new vscode.WorkspaceEdit();
+            change.replace(uri, ranger(old)(d.start, d.end), d.text);
+            await vscode.workspace.applyEdit(change);
+            if (!open) await doc.save();
+            p.last = { doc, text };
+        }).finally(() => {
+            p.own--;
+            // Something typed in the editor at the same moment wins.
+            if (!p.own && p.last && docText(p.last.doc) !== p.last.text) this.pushText(p.last.doc);
+        });
+        return p.chain;
+    }
+    async saveAll(root) {
+        let ok = true;
+        for (const d of this.documents(root)) if (d.isDirty) ok = (await d.save()) && ok;
+        return ok;
+    }
+
+    /* ---------- messages from the pages ---------- */
+    async receive(p, m) {
+        switch (m.type) {
+        case 'ready':
+            p.ready = true;
+            if (p.mode === 'design') for (const d of this.documents(p.root)) if (d.isDirty) this.pushText(d);
+            for (const job of p.waiting.splice(0)) job();
+            break;
+        case 'edit': await this.edit(p, m.path, m.text); break;
+        case 'save':
+            await p.chain;
+            this.send(p, 'reply', { id: m.id, result: await this.saveAll(p.root) });
+            break;
+        case 'open': await this.openFile(p.root, m); break;
+        case 'selected': {
+            await p.chain;
+            const editor = vscode.window.visibleTextEditors.find(e => keyOf(e.document.uri.fsPath) === keyOf(this.file(p)));
+            if (!editor) break;
+            const range = ranger(docText(editor.document))(m.start, m.start);
+            editor.selection = new vscode.Selection(range.start, range.start);
+            editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+            break;
+        }
+        case 'run': await this.run(p.root); break;
+        case 'problems': await vscode.commands.executeCommand('workbench.actions.view.problems'); break;
+        case 'logs': for (const l of m.lines) this.output.appendLine(`${l.level}/${l.tag}: ${l.message}`); break;
+        case 'external': if (/^https?:/.test(m.url)) await vscode.env.openExternal(vscode.Uri.parse(m.url)); break;
+        case 'folder': await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(m.dir), { forceNewWindow: Boolean(vscode.workspace.workspaceFolders) }); break;
+        case 'download': {
+            const { file, name } = this.api.artifact(m.kind, m.project);
+            const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(os.homedir(), 'Downloads', name)) });
+            if (to) { await fs.promises.copyFile(file, to.fsPath); await vscode.commands.executeCommand('revealFileInOS', to); }
+            break;
+        }
+        }
+    }
+    async openFile(root, { path: rel, line, col, start, end }) {
+        const doc = await vscode.workspace.openTextDocument(path.join(root, ...rel.split('/')));
+        const at = start != null ? ranger(docText(doc))(start, end == null ? start : end) : line ? new vscode.Range(line - 1, (col || 1) - 1, line - 1, (col || 1) - 1) : undefined;
+        await vscode.window.showTextDocument(doc, { selection: at, viewColumn: vscode.ViewColumn.One });
+    }
+}
+
+/** The page of the tab: a frame with the studio and a relay for its messages. */
+function page(host, url, state) {
+    const nonce = crypto.randomBytes(12).toString('hex');
+    const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+    return `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${host.origin}; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'">
+<style>html, body { margin: 0; padding: 0; height: 100%; overflow: hidden } iframe { display: block; width: 100%; height: 100%; border: 0 }</style></head>
+<body><iframe src="${url.replace(/&/g, '&amp;')}" allow="clipboard-read; clipboard-write"></iframe>
+<script nonce="${nonce}">
+const vs = acquireVsCodeApi();
+const frame = document.querySelector('iframe');
+vs.setState(${json(state)});
+window.addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow) { frame.contentWindow.postMessage(e.data, ${json(host.origin)}); return; }
+    if (e.data.type !== 'key') { vs.postMessage(e.data); return; }
+    // VS Code listens for keys on this window; the frame has another origin.
+    const key = new KeyboardEvent('keydown', { ...e.data.event, bubbles: true });
+    Object.defineProperty(key, 'keyCode', { get: () => e.data.event.keyCode });
+    window.dispatchEvent(key);
+});
+window.addEventListener('focus', () => frame.focus());
+</script></body></html>`;
+}
+
+module.exports = { StudioPanels };

@@ -6,7 +6,7 @@
   'use strict';
   const X = window.StudioXml;
   const A = window.StudioAndroid;
-  const { L, errorText, lineIndex } = window.StudioCore;
+  const { L, errorText, openUrl } = window.StudioCore;
   const { menu, toast, prompt, dialog, esc, el } = window.StudioUI;
   const base = (p) => p.split('/').pop();
   const FILE_TYPES = new Set(['layout', 'drawable', 'mipmap', 'menu', 'raw', 'font', 'anim']);
@@ -36,11 +36,12 @@
       return {};
     }
 
-    addImport(path, names) {
+    addImport(path, names) { const edits = this.importEdits(path, names); if (edits.length) this.app.edit(path, edits); }
+    importEdits(path, names) {
       const text = this.ws.text(path);
       const pkg = (/^\s*package\s+([\w.]+)\s*;/m.exec(text) || [])[1] || '';
       const list = [].concat(names).filter(fq => fq.replace(/\.[^.]+$/, '') !== pkg && !/^java\.lang\.[A-Z]\w*$/.test(fq) && !new RegExp(`^\\s*import\\s+${fq.replace(/\./g, '\\.')}\\s*;`, 'm').test(text) && !new RegExp(`^\\s*import\\s+${fq.replace(/\.[^.]+$/, '').replace(/\./g, '\\.')}\\.\\*\\s*;`, 'm').test(text));
-      if (!list.length) return;
+      if (!list.length) return [];
       const edits = [];
       const imports = [...text.matchAll(/^[ \t]*import\s+(?:static\s+)?([\w.*]+)\s*;/gm)];
       for (const fq of [...new Set(list)].sort()) {
@@ -51,7 +52,7 @@
       // Several imports at one position must stay in alphabetical order.
       const merged = [];
       for (const e of edits) { const last = merged[merged.length - 1]; if (last && last.start === e.start) last.text += e.text.replace(/^\n\n/, '\n'); else merged.push(e); }
-      this.app.edit(path, merged);
+      return merged;
     }
     async organize(path, { quiet = false } = {}) {
       let r;
@@ -234,6 +235,7 @@
           const t = ws.text(w.path);
           const free = [];
           X.walk(X.parse(t).root, n => { if (X.getAttr(n, 'android:id') == null && n.tag !== 'requestFocus') free.push(n); });
+          free.sort((a, b) => (a.children.length > 0) - (b.children.length > 0)); // containers last
           if (!free.length) { toast(L('Bu layoutta kimliksiz bileşen yok; tasarımda bir bileşen ekle', 'Every view in this layout has an id; add a view in the design')); app.open(w.path); return; }
           menu(innerWidth / 2 - 120, 160, free.slice(0, 20).map(n => ({ label: `${A.short(n.tag)} ${X.getAttr(n, 'android:text') || ''}`.trim(), run: () => { app.replaceText(w.path, X.setAttr(ws.text(w.path), n, 'android:id', '@+id/' + name)); app.open(w.path); } })));
         };
@@ -268,41 +270,52 @@
       const target = outer && this.ws.javaFiles().find(f => base(f.path) === outer[1] + '.java');
       this.insertMethod(target ? target.path : d.path, `${target && target.path !== d.path ? 'public' : 'private'} ${ret} ${m[1]}(${types.map((x, i) => `${x === '<null>' ? 'Object' : x} ${'abcdefgh'[i]}`).join(', ')}) {\n        ${ret === 'void' ? '' : `return ${ret === 'boolean' ? 'false' : /^(int|long|double|float|short|byte|char)$/.test(ret) ? '0' : 'null'};`}\n    }`);
     }
-    async generate(path) {
+    /** What can be generated for the class in a file: { name, fields, life, activity, apply(choice) }. */
+    async generator(path) {
       const out = await this.ws.lang('outline', { path }).catch(() => []);
       const cls = (out || []).find(c => c.children);
-      if (!cls) return;
+      if (!cls) return null;
       const fields = cls.children.filter(c => c.kind === 'field' && !c.modifiers.includes('static'));
       const has = new Set(cls.children.filter(c => c.kind === 'method').map(c => c.name));
       const typeOf = (f) => (/^[\w.<>\[\], ?]+/.exec(String(f.detail || '').replace(new RegExp(`\\s*\\b${f.name}\\b.*$`), '')) || ['Object'])[0].trim() || 'Object';
       const cap = (s) => s[0].toUpperCase() + s.slice(1);
       const LIFE = [['onStart', 'protected', '', ''], ['onResume', 'protected', '', ''], ['onPause', 'protected', '', ''], ['onStop', 'protected', '', ''], ['onDestroy', 'protected', '', ''], ['onSaveInstanceState', 'protected', 'Bundle outState', 'outState', 'android.os.Bundle'], ['onRestoreInstanceState', 'protected', 'Bundle savedInstanceState', 'savedInstanceState', 'android.os.Bundle']];
       const activity = /\bextends\s+\w*Activity\b/.test(this.ws.text(path));
+      /** choice: { fields: [index], get, set, ctor, str, life: [name] } */
+      const apply = (choice) => {
+        const fs = fields.filter((_, i) => choice.fields.includes(i));
+        const code = [];
+        if (choice.ctor) code.push(`public ${cls.name}(${fs.map(f => `${typeOf(f)} ${f.name}`).join(', ')}) {\n${fs.map(f => `        this.${f.name} = ${f.name};`).join('\n')}\n    }`);
+        for (const f of fs) {
+          const ty = typeOf(f);
+          const g = (ty === 'boolean' ? 'is' : 'get') + cap(f.name);
+          if (choice.get && !has.has(g)) code.push(`public ${ty} ${g}() {\n        return ${f.name};\n    }`);
+          if (choice.set && !has.has('set' + cap(f.name))) code.push(`public void set${cap(f.name)}(${ty} ${f.name}) {\n        this.${f.name} = ${f.name};\n    }`);
+        }
+        if (choice.str) code.push(`@Override\n    public String toString() {\n        return "${cls.name}{${fs.map((f, i) => `${i ? ', ' : ''}${f.name}=" + ${f.name} + "`).join('')}}";\n    }`);
+        const imports = [];
+        for (const l of LIFE) if (choice.life.includes(l[0])) { code.push(`@Override\n    ${l[1]} void ${l[0]}(${l[2]}) {\n        super.${l[0]}(${l[3]});\n    }`); if (l[4]) imports.push(l[4]); }
+        if (!code.length) return;
+        const t = this.ws.text(path);
+        const at = cls.end - 1;
+        const before = t.slice(0, at).trimEnd().length;
+        this.app.edit(path, [{ start: before, end: at, text: `\n\n    ${code.join('\n\n    ')}\n` }]);
+        if (imports.length) this.addImport(path, [...new Set(imports)]);
+      };
+      return { name: cls.name, activity, fields: fields.map(f => ({ name: f.name, type: typeOf(f) })), life: LIFE.map(l => l[0]).filter(n => !has.has(n)), apply };
+    }
+    async generate(path) {
+      const g = await this.generator(path);
+      if (!g) return;
+      const { fields, activity } = g;
       dialog({
         title: L('Kod üret', 'Generate'),
-        body: `<div class="gen"><fieldset><legend>${L('Alanlar', 'Fields')}</legend>${fields.map((f, i) => `<label><input type="checkbox" data-f="${i}" checked> ${esc(typeOf(f))} <b>${esc(f.name)}</b></label>`).join('') || `<p class="st-hint">${L('Sınıfta alan yok', 'The class has no fields')}</p>`}</fieldset>
+        body: `<div class="gen"><fieldset><legend>${L('Alanlar', 'Fields')}</legend>${fields.map((f, i) => `<label><input type="checkbox" data-f="${i}" checked> ${esc(f.type)} <b>${esc(f.name)}</b></label>`).join('') || `<p class="st-hint">${L('Sınıfta alan yok', 'The class has no fields')}</p>`}</fieldset>
           <fieldset><legend>${L('Üretilecekler', 'Generate')}</legend><label><input type="checkbox" data-g="get" ${fields.length && !activity ? 'checked' : ''}> Getter</label><label><input type="checkbox" data-g="set" ${fields.length && !activity ? 'checked' : ''}> Setter</label>${activity ? '' : `<label><input type="checkbox" data-g="ctor"> Constructor</label><label><input type="checkbox" data-g="str"> toString()</label>`}</fieldset>
-          ${activity ? `<fieldset><legend>${L('Yaşam döngüsü', 'Lifecycle')}</legend>${LIFE.filter(l => !has.has(l[0])).map(l => `<label><input type="checkbox" data-l="${l[0]}"> ${l[0]}()</label>`).join('')}</fieldset>` : ''}</div>`,
+          ${activity ? `<fieldset><legend>${L('Yaşam döngüsü', 'Lifecycle')}</legend>${g.life.map(l => `<label><input type="checkbox" data-l="${l}"> ${l}()</label>`).join('')}</fieldset>` : ''}</div>`,
         actions: [{ label: L('Vazgeç', 'Cancel') }, { label: L('Üret', 'Generate'), primary: true, run: (dlg) => {
           const on = (s) => { const x = dlg.$(s); return Boolean(x && x.checked); };
-          const fs = fields.filter((_, i) => on(`[data-f="${i}"]`));
-          const code = [];
-          if (on('[data-g=ctor]')) code.push(`public ${cls.name}(${fs.map(f => `${typeOf(f)} ${f.name}`).join(', ')}) {\n${fs.map(f => `        this.${f.name} = ${f.name};`).join('\n')}\n    }`);
-          for (const f of fs) {
-            const ty = typeOf(f);
-            const g = (ty === 'boolean' ? 'is' : 'get') + cap(f.name);
-            if (on('[data-g=get]') && !has.has(g)) code.push(`public ${ty} ${g}() {\n        return ${f.name};\n    }`);
-            if (on('[data-g=set]') && !has.has('set' + cap(f.name))) code.push(`public void set${cap(f.name)}(${ty} ${f.name}) {\n        this.${f.name} = ${f.name};\n    }`);
-          }
-          if (on('[data-g=str]')) code.push(`@Override\n    public String toString() {\n        return "${cls.name}{${fs.map((f, i) => `${i ? ', ' : ''}${f.name}=" + ${f.name} + "`).join('')}}";\n    }`);
-          const imports = [];
-          for (const l of LIFE) if (on(`[data-l="${l[0]}"]`)) { code.push(`@Override\n    ${l[1]} void ${l[0]}(${l[2]}) {\n        super.${l[0]}(${l[3]});\n    }`); if (l[4]) imports.push(l[4]); }
-          if (!code.length) return true;
-          const t = this.ws.text(path);
-          const at = cls.end - 1;
-          const before = t.slice(0, at).trimEnd().length;
-          this.app.edit(path, [{ start: before, end: at, text: `\n\n    ${code.join('\n\n    ')}\n` }]);
-          if (imports.length) this.addImport(path, [...new Set(imports)]);
+          g.apply({ fields: fields.map((_, i) => i).filter(i => on(`[data-f="${i}"]`)), get: on('[data-g=get]'), set: on('[data-g=set]'), ctor: on('[data-g=ctor]'), str: on('[data-g=str]'), life: g.life.filter(l => on(`[data-l="${l}"]`)) });
           return true;
         } }]
       });
@@ -352,7 +365,7 @@
       try { r = await ws.lang('definition', { path, offset: o }); } catch (e) { toast(errorText(e), 'error'); return; }
       if (!r) return;
       if (r.resource) this.openResource(r.resource.type, r.resource.name);
-      else if (r.external) toast(`${r.signature}${r.owner ? ` — ${r.owner}` : ''}`, '', r.owner && /^android/.test(r.owner) ? { label: L('Belgeler', 'Docs'), run: () => window.open('https://developer.android.com/reference/' + r.owner.split('.').join('/').replace(/\/([A-Z]\w*)\/(?=[A-Z])/g, '/$1.'), '_blank', 'noopener') } : undefined);
+      else if (r.external) toast(`${r.signature}${r.owner ? ` — ${r.owner}` : ''}`, '', r.owner && /^android/.test(r.owner) ? { label: L('Belgeler', 'Docs'), run: () => openUrl('https://developer.android.com/reference/' + r.owner.split('.').join('/').replace(/\/([A-Z]\w*)\/(?=[A-Z])/g, '/$1.')) } : undefined);
       else if (r.path === path && o >= r.start && o <= r.end) this.usages(path, o);
       else app.open(r.path, { start: r.start, end: r.end, mode: 'code' });
     }
@@ -404,6 +417,23 @@
         if (re && re.test(f.text)) ws.setText(f.path, f.text.replace(re, `$1${name}`), 'tool');
       }
       if (isType && owner) await this.app.moveFile(owner.path, owner.path.replace(/[^/]+$/, name + '.java'));
+    }
+    /** Moving a class to another package changes its package line and the imports that name it. */
+    updatePackage(from, to) {
+      const ws = this.ws;
+      const src = ws.project.srcPrefix;
+      const dir = (p) => p.slice(0, p.lastIndexOf('/'));
+      if (!from.endsWith('.java') || !from.startsWith(src) || !to.startsWith(src) || dir(from) === dir(to)) return;
+      const fq = (p) => p.slice(src.length).replace(/\.java$/, '').split('/').join('.');
+      const a = fq(from);
+      const b = fq(to);
+      const text = ws.text(from);
+      ws.setText(from, text.replace(/^(\s*package\s+)[\w.]+/m, `$1${b.replace(/\.[^.]+$/, '')}`), 'tool');
+      for (const f of ws.files.values()) if (f.text != null && f.path !== from && f.text.includes(a)) ws.setText(f.path, f.text.replace(new RegExp(`(?<![\\w.])${a.replace(/\./g, '\\.')}(?!\\w)`, 'g'), b), 'tool');
+      const cls = a.split('.').pop();
+      for (const f of ws.javaFiles()) if (f.path !== from && dir(f.path) === dir(from) && new RegExp(`\\b${cls}\\b`).test(f.text)) this.addImport(f.path, b);
+      const old = a.replace(/\.[^.]+$/, '');
+      if (/(?<![\w.])R\./.test(text) && old === ws.project.packageName) this.addImport(from, old + '.R');
     }
     async renameResource(type, name) {
       const { ws, app } = this;

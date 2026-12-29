@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2BD987.svg?style=for-the-badge)](LICENSE)
 [![JDK](https://img.shields.io/badge/JDK-17%2B%20%2F%2021%2B%20%2F%2025-5CB6FF.svg?style=for-the-badge&logo=openjdk&logoColor=white)](server.js)
 [![Node.js](https://img.shields.io/badge/Node.js-Zero%20Dependencies-2BD987.svg?style=for-the-badge&logo=nodedotjs&logoColor=white)](server.js)
-[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v2.0.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
+[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v3.0.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
 [![Languages](https://img.shields.io/badge/i18n-TR%20%7C%20EN-2DD4BF.svg?style=for-the-badge)](public/i18n.js)
 
 **Compile and run Android Java (`Toast`, `EditText`, `TextView`, `Button`, `Switch`, `CheckBox`, `ListView`, `ProgressBar`, `Log`, `AppCompatActivity`) locally in ~150 ms — zero Android Studio, zero Gradle, zero AVD emulator.**
 
-[Quick Start](#-quick-start) · [Live Demo](#-visual-tour) · [Features](#-features) · [VS Code Extension](#-vs-code-extension) · [Supported Android SDK](#-supported-android-sdk) · [Türkçe Özet](#-türkçe-özet)
+[Quick Start](#-quick-start) · [Live Demo](#-visual-tour) · [Features](#-features) · [Project Studio](#-project-studio) · [VS Code Extension](#-vs-code-extension) · [Supported Android SDK](#-supported-android-sdk) · [Türkçe Özet](#-türkçe-özet)
 
 </div>
 
@@ -65,7 +65,28 @@
   - Instant **Turkish (`TR`) / English (`EN`)** language switch.
   - **4 Themes** (`Graphite`, `Android`, `Paper`, `Midnight`), **5 Accent & Phone Colors**, **3 Corner Geometries** (`Sharp`, `Squircle`, `Soft`), font-size slider, and dark/light phone screen toggle.
   - **VS Code-style Panel Dock & Menu Customizer:** Toggle Sidebar (`Ctrl+B`), Console (`Ctrl+J`), Virtual Phone (`Alt+P`), Toast History, Status Bar, Layout Presets (`Standard`, `Focus`, `Editor`, `Swapped`), drag-resize panels, and toggle individual topbar items.
-- **Standalone VS Code Android IDE (`v2.0.0`):** Develop full Android apps in VS Code without Android Studio — New Android Project wizard, two-way live `res/layout/*.xml` preview, Zero-Gradle signed `.apk` builds (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner` in ~2.6 s) + Gradle fallback, ADB device/emulator manager, live device Logcat, Java/XML IntelliSense, and multi-screen `Intent` virtual phone simulation.
+- **Real code help everywhere:** The lesson page, Project Studio and the VS Code extension share one editor engine. Suggestions, parameter hints and errors come from the `android.jar` of the installed Android SDK — the same library Android Studio uses. Without an Android SDK the built-in compatibility classes are used instead.
+- **`Projeye Çevir` / `To Project`:** Turns the open lesson, with your edits, into a full Android project.
+- **VS Code Android IDE (`v3.0.0`):** The same designer, virtual phone and code help inside VS Code, plus signed `.apk` builds with Gradle fallback, ADB devices and emulators, and live device Logcat.
+
+---
+
+## 📱 Project Studio
+
+Open **http://localhost:3456/studio** (or press `Proje Stüdyosu` on the lesson page) to build complete, multi-screen apps in the browser.
+
+| Part | What it does |
+|---|---|
+| **Java editor** | Completion with automatic imports, parameter hints, documentation on hover, go to definition, find usages, rename across Java and XML, format, organise imports, generate getters/setters/constructors, `try/catch` wrapping, quick fixes, live errors |
+| **Layout designer** | Component palette, drag and drop, resize handles, `ConstraintLayout` anchors, component tree, attributes panel, blueprint, device sizes; Code / Split / Design views stay in sync |
+| **Virtual phone** | Keeps the app running between taps: screens, dialogs, menus, lists, saved preferences, Logcat, crash screen with a link to the line |
+| **Build and devices** | Signed APK without Gradle, install on a phone or emulator through ADB, device Logcat, screenshots |
+| **Project tools** | Templates, resource manager, local history, find in files, TODO list, ZIP download |
+| **Customisation** | Movable tool windows, layout presets, themes, accent and editor colours, toolbar, shortcuts, TR / EN |
+
+New projects are saved in `projeler/`. `Klasör aç` opens an existing Android project folder. APK builds need the Android SDK (build-tools and one platform); everything else needs only a JDK.
+
+**Limits:** the virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a real device or an emulator for those.
 
 ---
 
@@ -85,15 +106,21 @@ node server.js
 Then open **http://localhost:3456** (on Windows, you can also double-click `BASLAT.bat`).
 
 ### 🧩 VS Code Extension
-Package and install the included standalone VS Code extension:
+On Windows, double-click `VSCODE_EKLENTI_KUR.bat`. Or build and install it yourself:
 
 ```bash
 cd vscode-extension
-python build-vsix.py
-code --install-extension mobil-uygulamalar-lab-2.0.0.vsix --force
+node build-vsix.js
+code --install-extension mobil-uygulamalar-lab-3.0.0.vsix --force
 ```
 
-Then reload VS Code, click the **Android Studio (VS Code)** icon in the Activity Bar, and create a new Android project, press **`Ctrl+Alt+R`** for instant Virtual Phone simulation, **`Ctrl+Alt+B`** to build a real signed `.apk`, or **`Ctrl+Alt+D`** to deploy to a phone/emulator via ADB.
+Then reload VS Code, click the **Android Studio (VS Code)** icon in the Activity Bar and create a project. **`Ctrl+Alt+R`** runs it on the virtual phone, **`Alt+Shift+D`** opens the designer, **`Ctrl+Alt+B`** builds a signed `.apk`, and **`Ctrl+Alt+D`** installs it on a phone or emulator. See [vscode-extension/README.md](vscode-extension/README.md).
+
+### Tests
+```bash
+node --test studio/test/*.test.js
+node vscode-extension/test/run.js   # builds the .vsix and tries it in a separate VS Code window
+```
 
 ---
 
@@ -101,7 +128,13 @@ Then reload VS Code, click the **Android Studio (VS Code)** icon in the Activity
 
 ```mermaid
 flowchart LR
-    UI["Web Studio / VS Code Webview"] -->|POST /api/run| SRV["Node.js Server (server.js)"]
+    UI["Lesson page"] -->|POST /api/run| SRV["Node.js Server (server.js)"]
+    STU["Project Studio"] --> API["studio/api.js: projects, designer, build"]
+    VSC["VS Code extension"] --> API
+    UI --> LANG["studio/lang: code help from android.jar"]
+    API --> LANG
+    API --> PHONE["Running app (virtual phone)"]
+    API --> APK["Signed APK / ADB"]
     SRV -->|Auto R.java + Optional Tracer| JAVAC["Local JDK javac (SHA-256 Cache)"]
     JAVAC --> JVM["LabRunner + Embedded Android SDK"]
     JVM -->|JSON: Toasts, Logcat, Views, Traces| SRV
@@ -126,10 +159,15 @@ flowchart LR
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl + Enter` / `F5` | Compile & run code (Web Studio) |
+| `Ctrl + Enter` / `F5` | Compile & run code (lesson page) |
+| `Shift + F10` | Run the app (Project Studio) |
 | `Ctrl + Alt + R` | Compile & run active Java file (VS Code Extension) |
 | `Ctrl + Space` | Trigger Android Java IntelliSense autocomplete |
-| `Ctrl + Shift + F` | Auto-format Java indentation |
+| `Alt + Enter` | Quick fixes (`Ctrl + .` in VS Code) |
+| `Ctrl + Alt + L` | Format code (`Shift + Alt + F` in VS Code) |
+| `Ctrl + Alt + O` | Organise imports |
+| `Alt + Insert` | Generate code (`Ctrl + Alt + Insert` in VS Code) |
+| `Shift + F6` / `Alt + F7` / `F12` | Rename / find usages / go to definition (`F2` / `Shift + F12` / `F12` in VS Code) |
 | `Ctrl + K` | Open Command Palette |
 | `Ctrl + B` | Toggle Left Sidebar |
 | `Ctrl + J` | Toggle Bottom Console |
@@ -143,6 +181,7 @@ flowchart LR
 
 - **27 hazır örnek** (iç içe `if`, iç içe `for`, yıldız üçgen, çarpım tablosu, `while`/`do-while`, `switch-case`, metotlar, aşırı yükleme, kapsülleme, kalıtım, çokbiçimlilik, diziler, `ProgressBar`, `ListView`).
 - **Adım Adım İzle** ile döngü ve değişken değerlerini canlı takip etme, **8 otomatik notlanan sınav sorusu** ve **10 soruluk Çıktı & Hata Testi**.
+- **Proje Stüdyosu** (`/studio`): sürükle-bırak tasarım, gerçek `android.jar` ile kod önerisi, sanal telefon ve imzalı APK. Aynı motor VS Code eklentisinde de çalışır.
 - **TR / EN dil desteği**, özelleştirilebilir panel düzeni ve üst menü, **VS Code eklentisi**.
 
 ---

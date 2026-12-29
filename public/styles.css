@@ -268,7 +268,6 @@ html, body {
 .btn,
 .cmd-trigger,
 .cmd-item,
-.ac-popup,
 .ac-item,
 .segmented,
 .seg-btn,
@@ -341,6 +340,16 @@ html, body {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.brand-copy h1,
+.brand-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-copy h1 {
@@ -1369,6 +1378,7 @@ html[data-theme="paper"] .inspector-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
@@ -1378,8 +1388,6 @@ html[data-theme="paper"] .inspector-box {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
-  overflow-x: auto;
 }
 
 .ed-tab {
@@ -1551,145 +1559,35 @@ html[data-theme="paper"] .inspector-box {
   background: var(--editor-bg);
 }
 
-.gutter {
-  width: 50px;
-  padding: 14px 10px 14px 6px;
-  background: var(--gutter-bg);
-  border-right: 1px solid var(--hairline);
-  color: var(--dim);
-  font-family: var(--font-mono);
-  font-size: var(--editor-font-size);
-  line-height: 1.62;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  user-select: none;
-  overflow: hidden;
-  flex-shrink: 0;
+.editor-statusbar > *,
+.status-left > * {
+  white-space: nowrap;
 }
 
-.gutter-line {
-  height: calc(var(--editor-font-size) * 1.62);
-}
-
-.gutter-line.active-line {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.gutter-line.err-line {
-  color: var(--danger);
-  font-weight: 700;
-}
-
-.editor-stage {
-  flex: 1;
-  position: relative;
+.editor-statusbar > .muted {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.active-line-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 14px;
-  height: calc(var(--editor-font-size) * 1.62);
-  background: var(--active-line);
-  pointer-events: none;
-  z-index: 0;
+.editor-wrap > .ce {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+a.btn {
+  text-decoration: none;
 }
 
 .trace-line-bar {
   position: absolute;
   left: 0;
   right: 0;
-  top: 14px;
-  height: calc(var(--editor-font-size) * 1.62);
+  height: var(--ce-lh);
   background: var(--accent-soft);
   pointer-events: none;
-  z-index: 0;
   transition: top 120ms var(--ease-out);
-}
-
-.code-highlight,
-.code-input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 14px 16px;
-  font-family: var(--font-mono);
-  font-size: var(--editor-font-size);
-  line-height: 1.62;
-  tab-size: 4;
-  white-space: pre;
-  border: none;
-  outline: none;
-  letter-spacing: 0;
-}
-
-.code-highlight {
-  pointer-events: none;
-  color: var(--tok-base);
-  background: transparent;
-  overflow: hidden;
-  z-index: 1;
-}
-
-.code-input {
-  background: transparent;
-  color: transparent;
-  caret-color: var(--accent);
-  resize: none;
-  overflow: auto;
-  z-index: 2;
-}
-
-/* IntelliSense Popup */
-.ac-popup {
-  position: absolute;
-  min-width: 260px;
-  max-width: 390px;
-  max-height: 220px;
-  overflow-y: auto;
-  background: var(--pane);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--sq-card);
-  padding: 5px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ac-item {
-  border: none;
-  background: transparent;
-  color: var(--text);
-  padding: 7px 10px;
-  border-radius: var(--sq-chip);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-align: left;
-  width: 100%;
-}
-
-.ac-item.selected,
-.ac-item:hover {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.ac-desc {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
 }
 
 .editor-statusbar {
@@ -1797,6 +1695,7 @@ html[data-theme="paper"] .inspector-box {
 
 .console-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
@@ -2729,7 +2628,8 @@ html[data-theme="paper"] .inspector-box {
 }
 
 @media (max-width: 1260px) {
-  .cmd-trigger {
+  .cmd-trigger,
+  #runBtn kbd {
     display: none;
   }
 }

@@ -2,6 +2,17 @@
 
 ## 2026-12-29
 
+- Upgraded the VS Code extension to **v3.0.0**: it now runs the same engine as Project Studio.
+  - Java and XML code help from the real `android.jar`: completion with automatic imports, parameter hints, hover, go to definition, usages, rename across Java and XML, format, organise imports, generate, quick fixes and live errors. It also works for the lesson files.
+  - The Project Studio designer, virtual phone and full studio open as VS Code panels and edit the open documents, so undo and unsaved changes stay in VS Code.
+  - `build-vsix.js` builds the package with Node.js alone (`build-vsix.py` now calls it); `VSCODE_EKLENTI_KUR.bat` rebuilds the package before installing.
+- The lesson page (`/`) now uses the Project Studio editor and code help (`public/lesson-editor.js`, `/api/lesson/<op>`) instead of its own small suggestion list. Exam mode still hides suggestions and live errors.
+- Added `Projeye Çevir` / `To Project` on the lesson page: opens the current code and components as a full project.
+- Fixed Project Studio previews: text no longer wraps by mistake in `RelativeLayout` and `ConstraintLayout`, views keep their size after a page reload, and the designer toolbar no longer gets cut off in narrow panels.
+- Fixed the lesson page's top bar, tabs and status bar overlapping on narrow windows.
+- The "missing id" quick fix now lists components before layouts.
+- Added tests for the shared engine, the lesson page's code help and the VS Code extension (`vscode-extension/test/run.js`).
+
 - Added **Project Studio** (`/studio`): a full Android project workspace in the browser that replaces Android Studio for everyday work.
   - Java editor with completion, signatures, hover, go to definition, find usages, rename, format, organise imports, generate, quick fixes and live errors. The language engine (`studio/lang`) compiles against the real `android.jar` of the installed Android SDK.
   - Layout designer: component palette, drag and drop, resize handles, component tree, attribute panel, blueprint, device sizes, and Code / Split / Design modes that stay in sync with the XML.
@@ -9,7 +20,7 @@
   - Dockable tool windows, layout presets, themes, editor colours, toolbar and shortcuts can all be customised.
   - Projects live in `projeler/` (not tracked by git); any existing Android folder can be opened too.
 - Extended the Android compatibility SDK (`android-sdk/src`) with a persistent app session, `android.content.res`, dialogs, pickers, handlers, timers, adapters and layouts.
-- The server now rejects API calls from other websites and offers live diagnostics at `/api/check`.
+- The server now rejects API calls from other websites and offers code help at `/api/lesson/<op>`.
 
 - Added one-click Windows VS Code extension installer script (`VSCODE_EKLENTI_KUR.bat`) with automatic VS Code CLI path discovery for portable/school PCs.
 - Upgraded the VS Code extension to **v2.0.0** (`0x10e.mobil-uygulamalar-lab@2.0.0`) as a full Android Studio-free VS Code Android IDE:

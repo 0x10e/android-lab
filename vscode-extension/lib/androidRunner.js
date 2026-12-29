@@ -2,19 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execFile, execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 const { findJdk } = require('./sdkLocator');
+const { asciiPath } = require('./asciiPath');
+const { compileSdk, compileSdkSync } = require('./sdkCompiler');
 const { parseLayoutXml } = require('./xmlLayout');
-
-function walkJavaFiles(dir, out = []) {
-    if (!fs.existsSync(dir)) return out;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walkJavaFiles(full, out);
-        else if (entry.name.endsWith('.java')) out.push(full);
-    }
-    return out;
-}
 
 function inferWidgetType(idName, code) {
     const inlineRe = new RegExp(
@@ -176,7 +168,9 @@ class AndroidRunner {
         this.customJdkPath = customJdkPath;
         this.jdk = findJdk(customJdkPath);
         this.sdkSrcDir = sdkSrcDir;
-        const baseCache = path.join(os.tmpdir(), 'mobil-uygulamalar-lab-vscode-v2');
+        const temp = path.join(os.tmpdir(), 'mobil-uygulamalar-lab-vscode-v2');
+        fs.mkdirSync(temp, { recursive: true });
+        const baseCache = asciiPath(temp);
         this.sdkBuildDir = path.join(baseCache, 'sdk-build');
         this.cacheDir = path.join(baseCache, 'builds');
         this.sdkReady = false;
@@ -190,28 +184,16 @@ class AndroidRunner {
 
     ensureSdkCompiled() {
         if (this.sdkReady) return;
-        fs.mkdirSync(this.sdkBuildDir, { recursive: true });
         fs.mkdirSync(this.cacheDir, { recursive: true });
+        compileSdkSync(this.jdk.javac, this.sdkSrcDir, this.sdkBuildDir);
+        this.sdkReady = true;
+    }
 
-        const srcFiles = walkJavaFiles(this.sdkSrcDir);
-        const runnerClass = path.join(this.sdkBuildDir, 'com', 'lab', 'LabRunner.class');
-
-        let needsBuild = !fs.existsSync(runnerClass);
-        if (!needsBuild) {
-            const buildMtime = fs.statSync(runnerClass).mtimeMs;
-            for (const f of srcFiles) {
-                if (fs.statSync(f).mtimeMs > buildMtime) {
-                    needsBuild = true;
-                    break;
-                }
-            }
-        }
-        if (needsBuild) {
-            execFileSync(this.jdk.javac, ['-encoding', 'UTF-8', '-d', this.sdkBuildDir, ...srcFiles], {
-                stdio: 'pipe',
-                windowsHide: true
-            });
-        }
+    /** Same work without blocking the editor. */
+    async prepareSdk() {
+        if (this.sdkReady) return;
+        fs.mkdirSync(this.cacheDir, { recursive: true });
+        await compileSdk(this.jdk.javac, this.sdkSrcDir, this.sdkBuildDir);
         this.sdkReady = true;
     }
 

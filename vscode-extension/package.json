@@ -1,8 +1,8 @@
 {
   "name": "mobil-uygulamalar-lab",
   "displayName": "Mobil Android Studio — VS Code Android IDE",
-  "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: Yeni proje sihirbazi, canli XML/Sanal Telefon onizleme, Zero-Gradle imzali APK derleme, ADB cihaz/emulator kurulumu, canli Logcat ve 27 MEB ornegi.",
-  "version": "2.0.0",
+  "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: gercek android.jar ile kod tamamlama, canli hata denetimi ve hizli duzeltmeler, surukle-birak tasarim editoru, sanal telefon, imzali APK derleme, ADB cihaz/emulator, Logcat ve 27 MEB ornegi.",
+  "version": "3.0.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"
@@ -28,16 +28,10 @@
   "activationEvents": [
     "onLanguage:java",
     "onLanguage:xml",
-    "onView:mobilLab.projectView",
-    "onView:mobilLab.devicesView",
-    "onView:mobilLab.examplesView",
-    "onView:mobilLab.widgetsView",
-    "onCommand:mobilLab.newAndroidProject",
-    "onCommand:mobilLab.buildApk",
-    "onCommand:mobilLab.buildAndDeploy",
-    "onCommand:mobilLab.openPhone",
-    "onCommand:mobilLab.runActiveFile",
-    "onCommand:mobilLab.checkEnvironment"
+    "onWebviewPanel:mobilLab.full",
+    "onWebviewPanel:mobilLab.design",
+    "onWebviewPanel:mobilLab.phone",
+    "workspaceContains:**/AndroidManifest.xml"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -76,6 +70,18 @@
         "title": "Yeni Android Projesi Oluştur",
         "category": "Mobil Lab",
         "icon": "$(folder-library)"
+      },
+      {
+        "command": "mobilLab.openStudio",
+        "title": "Android Stüdyo’yu Aç",
+        "category": "Mobil Lab",
+        "icon": "$(window)"
+      },
+      {
+        "command": "mobilLab.openDesign",
+        "title": "Tasarım Editörünü Aç",
+        "category": "Mobil Lab",
+        "icon": "$(open-preview)"
       },
       {
         "command": "mobilLab.addProjectActivity",
@@ -163,13 +169,19 @@
       },
       {
         "command": "mobilLab.runActiveFile",
-        "title": "Sanal Telefonda Çalıştır",
+        "title": "Uygulamayı Sanal Telefonda Çalıştır",
         "category": "Mobil Lab",
         "icon": "$(play)"
       },
       {
+        "command": "mobilLab.runCurrentActivity",
+        "title": "Açık Ekranı Çalıştır",
+        "category": "Mobil Lab",
+        "icon": "$(debug-start)"
+      },
+      {
         "command": "mobilLab.openPhone",
-        "title": "Sanal Android Telefonu / XML Önizlemeyi Aç",
+        "title": "Sanal Telefonu Aç",
         "category": "Mobil Lab",
         "icon": "$(device-mobile)"
       },
@@ -184,6 +196,30 @@
         "title": "Hızlı Android Kod Dosyası Aç",
         "category": "Mobil Lab",
         "icon": "$(zap)"
+      },
+      {
+        "command": "mobilLab.organizeImports",
+        "title": "Importları Düzenle",
+        "category": "Mobil Lab",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "mobilLab.generateCode",
+        "title": "Kod Üret (getter, setter, yapıcı, yaşam döngüsü)",
+        "category": "Mobil Lab",
+        "icon": "$(wand)"
+      },
+      {
+        "command": "mobilLab.surroundWithTry",
+        "title": "try / catch İçine Al",
+        "category": "Mobil Lab",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "mobilLab.goRelated",
+        "title": "Layout / Activity Arasında Geç",
+        "category": "Mobil Lab",
+        "icon": "$(arrow-swap)"
       },
       {
         "command": "mobilLab.addWidget",
@@ -218,7 +254,7 @@
         "command": "mobilLab.openCodePreview",
         "title": "Kod Önizleme Sekmesini Aç",
         "category": "Mobil Lab",
-        "icon": "$(open-preview)"
+        "icon": "$(eye)"
       },
       {
         "command": "mobilLab.refreshExamples",
@@ -231,31 +267,51 @@
       "editor/title": [
         {
           "command": "mobilLab.runActiveFile",
-          "when": "editorLangId == java",
+          "when": "resourceLangId == java || resourcePath =~ /[\\\\/]res[\\\\/]/",
           "group": "navigation@1"
         },
         {
-          "command": "mobilLab.buildApk",
-          "when": "editorLangId == java || editorLangId == xml",
+          "command": "mobilLab.openDesign",
+          "when": "resourceExtname == .xml && resourcePath =~ /[\\\\/]layout[^\\\\/]*[\\\\/]/",
           "group": "navigation@2"
         },
         {
-          "command": "mobilLab.buildAndDeploy",
-          "when": "editorLangId == java || editorLangId == xml",
+          "command": "mobilLab.buildApk",
+          "when": "resourceLangId == java || resourceLangId == xml",
           "group": "navigation@3"
         },
         {
-          "command": "mobilLab.openPhone",
-          "when": "editorLangId == java || editorLangId == xml",
+          "command": "mobilLab.buildAndDeploy",
+          "when": "resourceLangId == java || resourceLangId == xml",
           "group": "navigation@4"
         },
         {
-          "command": "mobilLab.openCodePreview",
-          "when": "editorLangId == java",
+          "command": "mobilLab.openPhone",
+          "when": "resourceLangId == java || resourceLangId == xml",
           "group": "navigation@5"
+        },
+        {
+          "command": "mobilLab.runCurrentActivity",
+          "when": "resourceLangId == java || resourceLangId == xml",
+          "group": "1_mobil@1"
+        },
+        {
+          "command": "mobilLab.openStudio",
+          "when": "resourceLangId == java || resourceLangId == xml",
+          "group": "1_mobil@2"
+        },
+        {
+          "command": "mobilLab.openCodePreview",
+          "when": "resourceLangId == java",
+          "group": "1_mobil@3"
         }
       ],
       "view/title": [
+        {
+          "command": "mobilLab.openStudio",
+          "when": "view == mobilLab.projectView",
+          "group": "navigation@0"
+        },
         {
           "command": "mobilLab.newAndroidProject",
           "when": "view == mobilLab.projectView",
@@ -315,6 +371,16 @@
           "command": "mobilLab.refreshExamples",
           "when": "view == mobilLab.examplesView",
           "group": "navigation@2"
+        },
+        {
+          "command": "mobilLab.addProjectLayout",
+          "when": "view == mobilLab.projectView",
+          "group": "1_new@1"
+        },
+        {
+          "command": "mobilLab.addProjectClass",
+          "when": "view == mobilLab.projectView",
+          "group": "1_new@2"
         }
       ],
       "view/item/context": [
@@ -357,6 +423,58 @@
           "command": "mobilLab.deleteWidget",
           "when": "view == mobilLab.widgetsView && viewItem == widget",
           "group": "inline@2"
+        },
+        {
+          "command": "mobilLab.openDesign",
+          "when": "view == mobilLab.projectView && viewItem == layout",
+          "group": "inline@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "mobilLab.goRelated",
+          "when": "resourceLangId == java || resourceLangId == xml",
+          "group": "navigation@20"
+        },
+        {
+          "command": "mobilLab.generateCode",
+          "when": "resourceLangId == java",
+          "group": "1_modification@50"
+        },
+        {
+          "command": "mobilLab.organizeImports",
+          "when": "resourceLangId == java",
+          "group": "1_modification@51"
+        },
+        {
+          "command": "mobilLab.surroundWithTry",
+          "when": "resourceLangId == java",
+          "group": "1_modification@52"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "mobilLab.openDesign",
+          "when": "resourceExtname == .xml && resourcePath =~ /[\\\\/]layout[^\\\\/]*[\\\\/]/",
+          "group": "navigation@50"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mobilLab.openExample",
+          "when": "false"
+        },
+        {
+          "command": "mobilLab.insertFindViewById",
+          "when": "false"
+        },
+        {
+          "command": "mobilLab.deleteWidget",
+          "when": "false"
+        },
+        {
+          "command": "mobilLab.previewExample",
+          "when": "false"
         }
       ]
     },
@@ -364,7 +482,12 @@
       {
         "command": "mobilLab.runActiveFile",
         "key": "ctrl+alt+r",
-        "when": "editorTextFocus && editorLangId == java"
+        "when": "editorTextFocus && (editorLangId == java || editorLangId == xml)"
+      },
+      {
+        "command": "mobilLab.runCurrentActivity",
+        "key": "ctrl+shift+f10",
+        "when": "editorTextFocus && (editorLangId == java || editorLangId == xml)"
       },
       {
         "command": "mobilLab.buildApk",
@@ -373,6 +496,31 @@
       {
         "command": "mobilLab.buildAndDeploy",
         "key": "ctrl+alt+d"
+      },
+      {
+        "command": "mobilLab.organizeImports",
+        "key": "ctrl+alt+o",
+        "when": "editorTextFocus && editorLangId == java"
+      },
+      {
+        "command": "mobilLab.generateCode",
+        "key": "ctrl+alt+insert",
+        "when": "editorTextFocus && editorLangId == java"
+      },
+      {
+        "command": "mobilLab.surroundWithTry",
+        "key": "ctrl+alt+t",
+        "when": "editorTextFocus && editorLangId == java"
+      },
+      {
+        "command": "mobilLab.goRelated",
+        "key": "ctrl+alt+home",
+        "when": "editorTextFocus && (editorLangId == java || editorLangId == xml)"
+      },
+      {
+        "command": "mobilLab.openDesign",
+        "key": "alt+shift+d",
+        "when": "editorTextFocus && (editorLangId == java || editorLangId == xml)"
       }
     ],
     "snippets": [
@@ -397,7 +545,7 @@
         "mobilLab.runOnSave": {
           "type": "boolean",
           "default": false,
-          "description": "Java dosyası kaydedildiğinde (Ctrl+S) Sanal Android Telefonu otomatik yeniden çalıştır."
+          "description": "Dosya kaydedildiğinde (Ctrl+S) açık olan sanal telefonu otomatik yeniden çalıştır."
         },
         "mobilLab.phoneDark": {
           "type": "boolean",
@@ -408,6 +556,41 @@
           "type": "boolean",
           "default": true,
           "description": "Android projesi açıkken '+ Bileşen' veya silme işlemlerini doğrudan res/layout/*.xml dosyasına yaz."
+        },
+        "mobilLab.languageFeatures": {
+          "type": "boolean",
+          "default": true,
+          "description": "Android projelerinde ve ders dosyalarında kod tamamlama, canlı hata denetimi, hızlı düzeltmeler ve gezinme. Başka bir Java eklentisi kullanıyorsan kapatabilirsin."
+        },
+        "mobilLab.projectsDir": {
+          "type": "string",
+          "default": "",
+          "description": "Yeni projelerin klasörü. Boş bırakılırsa site kuruluysa onun projeler klasörü, değilse kullanıcı klasöründeki MobilLabProjeleri kullanılır. Değişiklik pencere yenilenince geçerli olur."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[java]": {
+        "editor.wordBasedSuggestions": "off",
+        "editor.suggest.snippetsPreventQuickSuggestions": false,
+        "editor.unicodeHighlight.allowedLocales": {
+          "tr": true,
+          "_os": true,
+          "_vscode": true
+        }
+      },
+      "[xml]": {
+        "editor.wordBasedSuggestions": "off",
+        "editor.suggest.snippetsPreventQuickSuggestions": false,
+        "editor.unicodeHighlight.allowedLocales": {
+          "tr": true,
+          "_os": true,
+          "_vscode": true
+        },
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
         }
       }
     }

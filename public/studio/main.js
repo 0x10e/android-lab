@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   const X = window.StudioXml;
-  const { prefs, savePrefs, L, api, errorText, Workspace, explainJava } = window.StudioCore;
+  const { prefs, savePrefs, L, api, errorText, Workspace, explainJava, openUrl, download } = window.StudioCore;
+  const bridge = window.StudioBridge;
+  const solo = bridge && bridge.solo ? bridge.mode : '';
   const { icon, el, menu, closeMenu, dialog, prompt, confirm, toast, popover, esc } = window.StudioUI;
   const T = window.StudioTools;
   const { base, dirOf, fileIcon } = T;
@@ -17,6 +19,8 @@
     design: { ...DOCK, open: { lt: null, lb: null, rt: null, rb: null, b: null } },
     phone: { ...DOCK, open: { lt: null, lb: null, rt: 'phone', rb: null, b: 'logcat' }, size: { ...DOCK.size, right: 420 } }
   };
+  /** Commands that make sense when only the designer or the phone is shown inside VS Code. */
+  const SOLO_KEYS = ['edit.undo', 'edit.redo', 'file.save', 'run.app'];
   const TOOLBAR = ['edit.undo', 'edit.redo', '|', 'code.format', '|', 'run.stop', 'build.apk', '|', 'search.everywhere', 'settings.open'];
 
   class App {
@@ -31,6 +35,7 @@
       this.look();
       this.shell();
       this.wire();
+      if (bridge) this.host();
       this.start();
     }
 
@@ -39,7 +44,7 @@
       const h = document.documentElement;
       h.lang = prefs.lang;
       h.dataset.theme = prefs.theme;
-      h.dataset.accent = /^#/.test(prefs.accent) ? 'custom' : prefs.accent;
+      window.StudioUI.paintAccent(prefs.accent);
       h.dataset.corners = prefs.corners;
       h.dataset.density = prefs.density;
       h.dataset.scheme = prefs.scheme;
@@ -47,20 +52,14 @@
       s.setProperty('--ui-size', prefs.uiSize + 'px');
       if (prefs.uiFont) s.setProperty('--font-ui', `"${prefs.uiFont}", "Segoe UI", system-ui, sans-serif`); else s.removeProperty('--font-ui');
       if (prefs.editorFont) s.setProperty('--font-mono', `"${prefs.editorFont}", "Cascadia Code", Consolas, monospace`); else s.removeProperty('--font-mono');
-      for (const k of ['--accent', '--accent-hover', '--accent-ink', '--accent-soft']) s.removeProperty(k);
-      if (/^#/.test(prefs.accent)) {
-        const [r, g, b] = [1, 3, 5].map(i => parseInt(prefs.accent.slice(i, i + 2), 16));
-        s.setProperty('--accent', prefs.accent);
-        s.setProperty('--accent-hover', `color-mix(in srgb, ${prefs.accent} 85%, white)`);
-        s.setProperty('--accent-ink', r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#0b0f14' : '#ffffff');
-        s.setProperty('--accent-soft', `rgba(${r},${g},${b},.16)`);
-      }
       for (const t of this.tabs.values()) if (t.editor) t.editor.setOptions(prefs.editor);
       if (this.toolbarEl) this.drawToolbar();
     }
 
     shell() {
       const host = document.getElementById('studio');
+      if (bridge) host.classList.add('st-embed');
+      if (solo) host.classList.add('st-solo');
       host.innerHTML = `
         <header class="sb">
           <button type="button" class="sb-home" title="${L('Projeler', 'Projects')}" aria-label="${L('Projeler', 'Projects')}"><svg viewBox="0 0 40 40" width="24" height="24" aria-hidden="true"><path d="M20 1.5C32.2 1.5 38.500 7.800 38.500 20S32.200 38.500 20 38.500 1.500 32.200 1.500 20 7.800 1.500 20 1.500Z" fill="var(--accent)"/><path d="M13 18.500a7 7 0 0114 0v2H13zM13 22.800h14v2.700a3.500 3.500 0 01-3.500 3.500h-7a3.500 3.500 0 01-3.500-3.500z" fill="var(--accent-ink)"/></svg></button>
@@ -123,7 +122,7 @@
       });
       const tool = (id, home, ic, tr, en, view, key, onShow) => ({ id, home, icon: ic, title: L(tr, en), el: view.el, actions: view.actions, key: () => this.keyOf(key), onShow });
       this.dock = new window.StudioDock(this.work, {
-        L, state: prefs.dock, defaults: DOCK, onChange: (s) => { prefs.dock = s; savePrefs(); },
+        L, state: solo ? PRESETS.design : prefs.dock, defaults: DOCK, onChange: (s) => { if (solo) return; prefs.dock = s; savePrefs(); },
         tools: [
           tool('project', 'lt', 'folder', 'Proje', 'Project', this.tree, 'view.project', () => this.tree.render()),
           tool('resources', 'lt', 'resources', 'Kaynaklar', 'Resources', this.resources, 'view.resources', () => this.resources.render()),
@@ -210,12 +209,34 @@
       window.addEventListener('keyup', (e) => {
         if (e.key !== 'Shift') { this.lastShift = 0; return; }
         const now = Date.now();
-        if (this.cleanShift && now - (this.lastShift || 0) < 380) { this.lastShift = 0; if (!document.querySelector('dialog[open]')) this.run('search.everywhere'); } else this.lastShift = this.cleanShift ? now : 0;
+        if (this.cleanShift && !solo && now - (this.lastShift || 0) < 380) { this.lastShift = 0; if (!document.querySelector('dialog[open]')) this.run('search.everywhere'); } else this.lastShift = this.cleanShift ? now : 0;
       });
       window.addEventListener('pointerdown', () => { this.lastShift = 0; this.cleanShift = false; });
-      window.addEventListener('beforeunload', (e) => { if (ws.project && ws.dirtyPaths().length) { ws.saveAll({ auto: true }); e.preventDefault(); } });
+      window.addEventListener('beforeunload', (e) => { if (ws.project && !ws.hosted && ws.dirtyPaths().length) { ws.saveAll({ auto: true }); e.preventDefault(); } });
       window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && (!ws.project || ws.project.id !== id)) this.load(id); if (!id && ws.project) this.goHome(); });
-      window.addEventListener('blur', () => { if (ws.project && prefs.autosave) ws.saveAll({ auto: true }); });
+      window.addEventListener('blur', () => { if (ws.project && !ws.hosted && prefs.autosave) ws.saveAll({ auto: true }); });
+    }
+    /** Inside VS Code: its documents are the source of truth for the designer and the phone. */
+    host() {
+      const ws = this.ws;
+      if (!solo) { bridge.on('sync', () => ws.sync().catch(() => {})); return; }
+      ws.hosted = true;
+      ws.javaChecks = false;
+      ws.on('text', ({ path, source }) => { if (source !== 'host' && source !== 'disk') bridge.post('edit', { path, text: ws.text(path) }); });
+      ws.saveAll = async () => { const ok = await bridge.ask('save'); await ws.sync().catch(() => {}); return ok; };
+      ws.save = () => ws.saveAll();
+      this.dock.show = (id) => { if (id === 'problems') bridge.post('problems'); };
+      bridge.on('text', ({ path, text }) => { if (ws.project) ws.setText(path, text, 'host'); });
+      bridge.on('run', ({ activity }) => { if (ws.project) this.phone.run(activity); });
+      bridge.on('select', ({ offset }) => { const t = this.active; const n = t && t.design && t.design.tree && X.nodeAtOffset(t.design.tree, offset); if (n) { this.fromCode = true; t.design.select(X.pathOf(n)); this.fromCode = false; } });
+      if (solo === 'phone') {
+        const box = el('<div class="solo-phone"><header></header></div>');
+        box.firstElementChild.appendChild(this.phone.actions);
+        box.appendChild(this.phone.el);
+        this.root.appendChild(box);
+        const add = this.phone.onLogs;
+        this.phone.onLogs = (lines, clear) => { add(lines, clear); bridge.post('logs', { lines }); };
+      }
     }
     liveRun() {
       if (!prefs.liveRun || !this.phone.running) return;
@@ -227,7 +248,15 @@
     async start() {
       const q = new URLSearchParams(location.search);
       try { await this.refreshState(); } catch (e) { this.fatal(e); return; }
-      if (q.get('example')) { history.replaceState(null, '', location.pathname); this.showWelcome(); this.newProject({ exampleId: q.get('example'), name: q.get('name') || '' }); return; }
+      if (q.get('example')) {
+        history.replaceState(null, '', location.pathname);
+        // The lesson page hands over the code and components as they were on its screen.
+        let source = null;
+        try { source = JSON.parse(sessionStorage.getItem('mobil11_to_project')); sessionStorage.removeItem('mobil11_to_project'); } catch (_) { /* the stored example is used */ }
+        this.showWelcome();
+        this.newProject({ exampleId: q.get('example'), name: q.get('name') || '', source });
+        return;
+      }
       const id = location.hash.slice(1);
       if (id && this.projects.some(p => p.id === id)) await this.load(id); else this.showWelcome();
     }
@@ -257,6 +286,7 @@
         this.tree.render();
         this.phone.applyPrefs();
         this.phone.attach(data.running);
+        if (solo) { if (solo === 'design' && this.ws.files.has(bridge.path)) this.open(bridge.path, { mode: 'design' }); bridge.post('ready', { project: id }); return; }
         const s = prefs.session[id] || {};
         const files = (s.open || []).filter(p => this.ws.files.has(p));
         for (const p of files) this.open(p, { focus: false, mode: (s.modes || {})[p], quiet: true });
@@ -266,7 +296,7 @@
         for (const t of ['resources', 'todo', 'structure']) if (this.dock.isOpen(t)) this[t].render();
       } catch (e) { toast(errorText(e), 'error'); this.showWelcome(); }
     }
-    async saveBeforeLeave() { if (this.ws.project) { this.saveSession(); await this.ws.saveAll(); this.phone.stop(); } }
+    async saveBeforeLeave() { if (this.ws.project && !solo) { this.saveSession(); await this.ws.saveAll(); this.phone.stop(); } }
     async goHome() {
       await this.saveBeforeLeave();
       this.clearTabs();
@@ -291,6 +321,7 @@
         ...this.projects.filter(x => x.id !== p.id).slice(0, 8).map(x => ({ label: x.name, icon: 'folder', run: () => this.load(x.id) })), '-',
         { label: L('Yeni proje…', 'New project…'), icon: 'plus', run: () => this.newProject() },
         { label: L('Tüm projeler', 'All projects'), icon: 'home', run: () => this.goHome() },
+        bridge && { label: L('Klasörü VS Code’da aç', 'Open the folder in VS Code'), icon: 'folder', run: () => bridge.post('folder', { dir: p.dir }) },
         { label: L('Proje bilgisi', 'Project details'), run: () => dialog({ title: p.name, body: `<dl class="st-dl"><dt>${L('Paket', 'Package')}</dt><dd>${esc(p.packageName)}</dd><dt>${L('Klasör', 'Folder')}</dt><dd>${esc(p.dir)}</dd><dt>${L('Tür', 'Type')}</dt><dd>${p.kind === 'gradle' ? 'Gradle' : L('Gradle gerektirmez', 'No Gradle needed')}</dd><dt>minSdk / targetSdk</dt><dd>${p.minSdk} / ${p.targetSdk}</dd><dt>${L('Ekranlar', 'Activities')}</dt><dd>${p.activities.map(a => esc(a.name)).join(', ')}</dd></dl>` }) }
       ], { anchor });
     }
@@ -314,6 +345,7 @@
     }
     async runApp() {
       if (!this.ws.project) return;
+      if (solo) { bridge.post('run'); return; }
       if (this.target === 'phone') { this.dock.show('phone'); this.phone.run(); } else await this.deploy(this.target);
     }
     async buildApk() {
@@ -343,6 +375,7 @@
     get editor() { const t = this.active; return t && t.editor; }
 
     open(path, { line, col, start, end, mode, focus = true, quiet = false, fixes = false } = {}) {
+      if (solo && !(solo === 'design' && path === bridge.path && mode === 'design')) { bridge.post('open', { path, line, col, start, end }); return null; }
       const f = this.ws.get(path);
       if (!f) { toast(L('Dosya yok: ', 'No such file: ') + path, 'error'); return null; }
       let t = this.tabs.get(path);
@@ -408,7 +441,7 @@
       t.side.hidden = mode === 'code';
       t.view.querySelector('.ev-split').hidden = mode !== 'split';
       t.view.classList.toggle('ev-both', mode === 'split');
-      if (t.kind === 'layout' && !silent) { prefs.layoutMode = mode; savePrefs(); }
+      if (t.kind === 'layout' && !silent && !solo) { prefs.layoutMode = mode; savePrefs(); }
       if (path === this.activePath) { this.materialise(t); this.drawModes(); this.saveSession(); }
       if (mode !== 'design') t.editor.layout();
     }
@@ -436,7 +469,7 @@
         pickResource: (types, cur) => this.pickResource(types, cur),
         setString: (name, v) => ws.setValue('string', name, v).catch(e => toast(errorText(e), 'error')),
         renameId: (a, b) => { if (ws.res.names.id.has(b)) { toast(L(`"${b}" kimliği zaten var`, `Id "${b}" already exists`), 'error'); t.design.renderProps(); return; } this.intel.applyResourceRename('id', a, b); },
-        onSelect(n) { if (t.mode === 'split' && n && !app.fromCode) { t.fromDesign = true; const p = t.editor.pos(n.start); t.editor.ta.setSelectionRange(n.nameStart, n.nameStart); t.editor.cursorMoved(true); t.editor.scroller.scrollTop = Math.max(0, (p.line - 4) * t.editor.lh); setTimeout(() => { t.fromDesign = false; }, 60); } }
+        onSelect(n) { if (solo && n && !app.fromCode) bridge.post('selected', { path, start: n.nameStart }); if (t.mode === 'split' && n && !app.fromCode) { t.fromDesign = true; const p = t.editor.pos(n.start); t.editor.ta.setSelectionRange(n.nameStart, n.nameStart); t.editor.cursorMoved(true); t.editor.scroller.scrollTop = Math.max(0, (p.line - 4) * t.editor.lh); setTimeout(() => { t.fromDesign = false; }, 60); } }
       });
     }
     /** Moving the caret in split mode selects the matching view in the design. */
@@ -516,7 +549,7 @@
     }
     clearTabs() { this.loading = true; for (const p of [...this.tabs.keys()]) this.close(p, true); this.loading = false; this.closed = []; }
     saveSession() {
-      if (!this.ws.project || this.loading) return;
+      if (!this.ws.project || this.loading || solo) return;
       prefs.session[this.ws.project.id] = { open: [...this.tabs.keys()], active: this.activePath, modes: Object.fromEntries([...this.tabs.values()].filter(t => t.kind === 'layout').map(t => [t.path, t.mode])) };
       clearTimeout(this.sessionTimer);
       this.sessionTimer = setTimeout(savePrefs, 300);
@@ -671,19 +704,7 @@
     async moveFile(from, to) {
       if (from === to) return;
       const ws = this.ws;
-      const src = ws.project.srcPrefix;
-      if (from.endsWith('.java') && from.startsWith(src) && to.startsWith(src) && dirOf(from) !== dirOf(to)) {
-        // Moving a class to another package changes its package line and the imports that name it.
-        const a = this.fqName(from);
-        const b = this.fqName(to);
-        const text = ws.text(from);
-        ws.setText(from, text.replace(/^(\s*package\s+)[\w.]+/m, `$1${b.replace(/\.[^.]+$/, '')}`), 'tool');
-        for (const f of ws.files.values()) if (f.text != null && f.path !== from && f.text.includes(a)) ws.setText(f.path, f.text.replace(new RegExp(`(?<![\\w.])${a.replace(/\./g, '\\.')}(?!\\w)`, 'g'), b), 'tool');
-        const old = a.replace(/\.[^.]+$/, '');
-        const cls = a.split('.').pop();
-        for (const f of ws.javaFiles()) if (f.path !== from && dirOf(f.path) === dirOf(from) && new RegExp(`\\b${cls}\\b`).test(f.text)) this.intel.addImport(f.path, b);
-        if (new RegExp(`(?<![\\w.])R\\.`).test(text) && old === ws.project.packageName) this.intel.addImport(from, old + '.R');
-      }
+      this.intel.updatePackage(from, to);
       if (!(await ws.saveAll())) return;
       const keys = [...this.tabs.keys()];
       const moved = keys.filter(p => p === from || p.startsWith(from + '/'));
@@ -801,7 +822,7 @@
       add('file.reopen', 'file', 'Kapatılan sekmeyi aç', 'Reopen closed tab', 'Alt+Shift+T', 'undo', () => { const p = (this.closed || []).find(x => this.ws.files.has(x)); if (p) { this.closed = this.closed.filter(x => x !== p); this.open(p); } }, proj);
       add('file.import', 'file', 'Resim / font / ses içe aktar…', 'Import images, fonts, sounds…', '', 'image', () => this.pickImages(), proj);
       add('file.history', 'file', 'Yerel geçmiş…', 'Local history…', '', 'history', () => this.history(this.activePath), inEd);
-      add('file.zip', 'file', 'Projeyi ZIP olarak indir', 'Download project as ZIP', '', 'apk', async () => { await this.ws.saveAll(); try { await api('zip', { id: this.ws.project.id }); location.href = '/api/studio/zip?id=' + this.ws.project.id; } catch (e) { toast(errorText(e), 'error'); } }, proj);
+      add('file.zip', 'file', 'Projeyi ZIP olarak indir', 'Download project as ZIP', '', 'apk', async () => { await this.ws.saveAll(); try { await api('zip', { id: this.ws.project.id }); download('zip', this.ws.project.id); } catch (e) { toast(errorText(e), 'error'); } }, proj);
       add('settings.open', 'file', 'Ayarlar…', 'Settings…', 'Ctrl+Alt+S', 'settings', () => window.StudioSettings.open(this));
       add('file.home', 'file', 'Projeyi kapat', 'Close project', '', 'home', () => this.goHome(), proj);
 
@@ -859,12 +880,12 @@
       add('run.current', 'run', 'Açık ekranı çalıştır', 'Run current activity', 'Ctrl+Shift+F10', 'run', () => { let p = this.activePath; if (p && this.ws.kind(p) === 'layout') p = this.ws.layoutOwner(p); if (!p || !/Activity\.java$/.test(p)) { toast(L('Bir Activity veya layout dosyası aç', 'Open an activity or a layout first')); return; } this.dock.show('phone'); this.phone.run(this.fqName(p)); }, proj);
       add('run.stop', 'run', 'Durdur', 'Stop', 'Ctrl+F2', 'stop', () => this.phone.stop(), () => Boolean(this.phone && this.phone.running));
       add('build.apk', 'run', 'APK derle', 'Build APK', 'Ctrl+F9', 'build', () => this.buildApk(), proj);
-      add('build.download', 'run', 'APK indir', 'Download APK', '', 'apk', () => { location.href = '/api/studio/apk?id=' + this.ws.project.id; }, () => proj() && this.ws.project.hasApk);
+      add('build.download', 'run', 'APK indir', 'Download APK', '', 'apk', () => download('apk', this.ws.project.id), () => proj() && this.ws.project.hasApk);
       add('run.devices', 'run', 'Cihaz yöneticisi', 'Device manager', '', 'devices', () => this.dock.show('devices'), proj);
 
       add('help.keys', 'help', 'Klavye kısayolları', 'Keyboard shortcuts', 'F1', '', () => window.StudioSettings.open(this, 'keys'));
-      add('help.lessons', 'help', 'Ders sayfasına dön', 'Back to the lessons', '', 'book', () => { location.href = '/'; });
-      add('help.docs', 'help', 'Android belgeleri', 'Android documentation', '', 'book', () => window.open('https://developer.android.com/reference/packages', '_blank', 'noopener'));
+      if (!bridge) add('help.lessons', 'help', 'Ders sayfasına dön', 'Back to the lessons', '', 'book', () => { location.href = '/'; });
+      add('help.docs', 'help', 'Android belgeleri', 'Android documentation', '', 'book', () => openUrl('https://developer.android.com/reference/packages'));
       this.commands = c;
     }
     command(id) { return this.commands.find(c => c.id === id); }
@@ -890,7 +911,7 @@
       const name = this.keyName(e);
       if (!name || (name.length === 1)) return;
       const c = this.commands.find(x => this.keyOf(x.id) === name && this.enabled(x)) || this.commands.find(x => this.keyOf(x.id) === name);
-      if (!c) return;
+      if (!c || (solo && !SOLO_KEYS.includes(c.id))) return;
       const a = document.activeElement;
       const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.classList.contains('ce-input');
       if (typing && (c.group === 'edit' || c.group === 'code' || !/^(Ctrl|Alt|Shift\+F|F\d)/.test(name))) return;

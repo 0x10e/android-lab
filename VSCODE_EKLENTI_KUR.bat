@@ -1,11 +1,13 @@
 @echo off
 chcp 65001 >nul
 setlocal
-set "VSIX=%~dp0vscode-extension\mobil-uygulamalar-lab-2.0.0.vsix"
-if not exist "%VSIX%" set "VSIX=%~dp0mobil-uygulamalar-lab-2.0.0.vsix"
+where node >nul 2>&1 && if exist "%~dp0vscode-extension\build-vsix.js" node "%~dp0vscode-extension\build-vsix.js"
+set "VSIX="
+for /f "delims=" %%F in ('dir /b /o-d "%~dp0vscode-extension\mobil-uygulamalar-lab-*.vsix" 2^>nul') do if not defined VSIX set "VSIX=%~dp0vscode-extension\%%F"
+if not defined VSIX for /f "delims=" %%F in ('dir /b /o-d "%~dp0mobil-uygulamalar-lab-*.vsix" 2^>nul') do if not defined VSIX set "VSIX=%~dp0%%F"
 
-if not exist "%VSIX%" (
-    echo HATA: mobil-uygulamalar-lab-2.0.0.vsix bulunamadi!
+if not defined VSIX (
+    echo HATA: Eklenti dosyasi yok ve Node.js bulunamadigi icin olusturulamadi.
     pause
     exit /b 1
 )
@@ -23,7 +25,7 @@ if not defined CODE_CMD (
     exit /b 1
 )
 
-echo Mobil Android Studio v2.0.0 eklentisi VS Code'a kuruluyor...
+echo Mobil Android Studio eklentisi VS Code'a kuruluyor...
 call "%CODE_CMD%" --install-extension "%VSIX%" --force
 if errorlevel 1 (
     echo Kurulum sirasinda hata olustu.

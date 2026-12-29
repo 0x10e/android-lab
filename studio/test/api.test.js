@@ -134,6 +134,44 @@ test('new items: an activity is registered in the manifest, bad names are refuse
     if (tc.canBuildApk) { const built = await call('build', { id }); assert.equal(built.ok, true, built.stage + ': ' + built.error); }
 });
 
+test('a lesson sent from the lesson page becomes a project with the edited code', async () => {
+    const widgets = [{ id: 'editText_Ad', type: 'EditText', text: 'Ayşe' }, { id: 'button_1', type: 'Button', text: 'Yaz', onClick: 'yaz' }, { id: 'textView_1', type: 'TextView', text: '-' }];
+    const code = `import android.os.Bundle;
+import android.view.View;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+    }
+
+    public void yaz(View view) {
+        EditText ad = findViewById(R.id.editText_Ad);
+        TextView sonuc = findViewById(R.id.textView_1);
+        sonuc.setText("Merhaba " + ad.getText());
+    }
+}
+`;
+    for (const source of [
+        { mode: 'activity', title: 'Selam', widgets, code },
+        { mode: 'snippet', title: 'Selam', widgets, code: 'textView_1.setText("Merhaba " + editText_Ad.getText());\n' }
+    ]) {
+        const { id } = await call('create', { template: 'example', appName: 'Selam ' + source.mode, packageName: 'com.ornek.selam' + source.mode, source });
+        const { files } = await call('load', { id });
+        const main = files.find(f => f.path.endsWith('MainActivity.java'));
+        assert.match(main.text, /"Merhaba " \+/);
+        assert.deepEqual((await call('lang', { id, op: 'check', path: main.path })).result.diagnostics.filter(d => d.severity === 'error'), []);
+        let run = await call('run', { id });
+        assert.equal(run.ok, true, JSON.stringify(run.diagnostics));
+        const button = find(run.screen.tree, n => n.idName === 'button_1');
+        run = await call('dispatch', { id, event: { type: 'click', key: button.key } });
+        assert.equal(find(run.screen.tree, n => n.idName === 'textView_1').attrs['android:text'], 'Merhaba Ayşe');
+    }
+});
+
 test('preferences survive a restart until the data is cleared', async () => {
     const { id } = await call('create', { template: 'login', appName: 'Kayit', packageName: 'com.ornek.kayit', minSdk: 24 });
     const launch = async () => (await call('run', { id })).screen;

@@ -182,7 +182,7 @@ function scaffoldProject(targetDir, opts = {}) {
     const stringsXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">${appName}</string>
-    <string name="welcome_text">VS Code ile gelistirilen Android uygulamasi hazir!</string>
+    <string name="welcome_text">VS Code ile geliştirilen Android uygulaması hazır!</string>
 </resources>
 `;
     fs.writeFileSync(path.join(valuesDir, 'strings.xml'), stringsXml, 'utf8');
@@ -269,7 +269,7 @@ function scaffoldProject(targetDir, opts = {}) {
         android:id="@+id/button_Geri"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Geri Don"
+        android:text="Geri Dön"
         android:onClick="geriDon" />
 
 </LinearLayout>
@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences("not_defteri", MODE_PRIVATE);
         String kayitli = prefs.getString("son_not", "");
         notlar.add("1. VS Code eklentisi kuruldu");
-        notlar.add("2. Yerel APK derleyici hazir");
+        notlar.add("2. Yerel APK derleyici hazır");
         if (!kayitli.isEmpty()) notlar.add(kayitli);
 
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, notlar);
@@ -593,7 +593,7 @@ function addActivityToProject(project, rawName) {
         android:id="@+id/textView_${className}"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="${className} hazir"
+        android:text="${className} hazır"
         android:textSize="18sp"
         android:layout_marginBottom="14dp" />
 
@@ -601,7 +601,7 @@ function addActivityToProject(project, rawName) {
         android:id="@+id/button_Kapat"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Geri Don"
+        android:text="Geri Dön"
         android:onClick="geriDon" />
 
 </LinearLayout>

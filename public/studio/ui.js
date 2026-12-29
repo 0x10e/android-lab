@@ -43,7 +43,7 @@
   function menu(x, y, items, { anchor } = {}) {
     closeMenu();
     const root = document.createElement('div');
-    root.className = 'st-menu-layer';
+    root.className = 'st-menu-layer st-body';
     const build = (list, px, py, level) => {
       const m = document.createElement('div');
       m.className = 'st-menu';
@@ -90,7 +90,7 @@
    */
   function dialog({ title, body, actions = [], wide = false, onOpen, onClose, cls = '' }) {
     const d = document.createElement('dialog');
-    d.className = `st-dialog${wide ? ' st-wide' : ''} ${cls}`;
+    d.className = `st-dialog st-body${wide ? ' st-wide' : ''} ${cls}`;
     d.innerHTML = `<form method="dialog"><header><h2>${esc(title)}</h2><button type="button" class="st-ib" data-x aria-label="Kapat / Close">${icon('close')}</button></header><div class="st-dbody"></div>${actions.length ? '<footer></footer>' : ''}</form>`;
     const b = d.querySelector('.st-dbody');
     if (typeof body === 'string') b.innerHTML = body; else if (body) b.appendChild(body);
@@ -143,7 +143,7 @@
 
   function toast(text, kind = '', action) {
     let host = document.querySelector('.st-toasts');
-    if (!host) { host = el('<div class="st-toasts" role="status" aria-live="polite"></div>'); document.body.appendChild(host); }
+    if (!host) { host = el('<div class="st-toasts st-body" role="status" aria-live="polite"></div>'); document.body.appendChild(host); }
     const t = el(`<div class="st-toast ${kind ? 'st-' + kind : ''}"><span>${esc(text)}</span></div>`);
     if (action) { const b = el(`<button type="button">${esc(action.label)}</button>`); b.addEventListener('click', () => { t.remove(); action.run(); }); t.appendChild(b); }
     host.appendChild(t);
@@ -154,7 +154,7 @@
   function popover(anchor, node, cls = '') {
     document.querySelectorAll('.st-popover').forEach(p => p.close());
     const p = document.createElement('div');
-    p.className = 'st-popover ' + cls;
+    p.className = 'st-popover st-body ' + cls;
     p.appendChild(node);
     document.body.appendChild(p);
     const r = anchor.getBoundingClientRect();
@@ -168,5 +168,19 @@
     return p;
   }
 
-  window.StudioUI = { icon, el, menu, closeMenu, dialog, prompt, confirm, toast, popover, esc };
+  /** Uses one of the named accent colours or any "#rrggbb". */
+  function paintAccent(accent) {
+    const h = document.documentElement;
+    const custom = /^#[0-9a-f]{6}$/i.test(accent);
+    h.dataset.accent = custom ? 'custom' : accent;
+    for (const k of ['--accent', '--accent-hover', '--accent-ink', '--accent-soft']) h.style.removeProperty(k);
+    if (!custom) return;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16));
+    h.style.setProperty('--accent', accent);
+    h.style.setProperty('--accent-hover', `color-mix(in srgb, ${accent} 85%, white)`);
+    h.style.setProperty('--accent-ink', r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#0b0f14' : '#ffffff');
+    h.style.setProperty('--accent-soft', `rgba(${r},${g},${b},.16)`);
+  }
+
+  window.StudioUI = { paintAccent, icon, el, menu, closeMenu, dialog, prompt, confirm, toast, popover, esc };
 })();

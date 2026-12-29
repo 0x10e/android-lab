@@ -293,6 +293,8 @@
     let min = Infinity;
     lines.slice(1).forEach(l => { if (l.trim()) min = Math.min(min, /^[ \t]*/.exec(l)[0].length); });
     if (!isFinite(min)) min = 0;
+    // Without a closing tag of its own line, the least indented lines are attributes, one step inside the element.
+    if (!/^\s*(<\/|\/?>)/.test(lines[lines.length - 1])) min = Math.max(0, min - 4);
     return lines.map((l, i) => (i === 0 ? indent + l.trimStart() : (l.trim() ? indent + l.slice(min) : ''))).join('\n');
   }
 
@@ -388,7 +390,8 @@
       const raw = attrs.map(a => text.slice(a.start, a.end).replace(/\s*=\s*/, '='));
       const inline = singleLine.test(nd.tag) && raw.join(' ').length < 90 || raw.length <= 1;
       let open = pad + '<' + nd.tag;
-      if (raw.length) open += inline ? ' ' + raw.join(' ') : '\n' + raw.map(r => pad + '    ' + r).join('\n');
+      // The first xmlns stays on the line of the tag, as in Android Studio.
+      if (raw.length) open += inline ? ' ' + raw.join(' ') : (raw[0].startsWith('xmlns') ? ' ' + raw.shift() + '\n' : '\n') + raw.map(r => pad + '    ' + r).join('\n');
       if (nd.selfClosing) { out.push(open + ' />'); return; }
       if (!nd.children.length) {
         const inner = text.slice(nd.openEnd, nd.closeStart);

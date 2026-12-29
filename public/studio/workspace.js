@@ -20,7 +20,8 @@
     phone: { device: 'medium', dark: false, fontScale: 1, zoom: 'fit', landscape: false },
     session: {}, recent: []
   };
-  const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (_) { return {}; } };
+  const STORE = window.STUDIO_STORE; // preferences kept by the VS Code extension instead of the browser
+  const readJson = (k) => { if (STORE) return { ...(STORE[k] || {}) }; try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (_) { return {}; } };
   function loadPrefs() {
     const saved = readJson(KEY);
     const lesson = readJson(LESSON_KEY);
@@ -31,9 +32,15 @@
   }
   const prefs = loadPrefs();
   function savePrefs() {
-    localStorage.setItem(KEY, JSON.stringify(prefs));
     const lesson = readJson(LESSON_KEY);
     for (const k of ['lang', 'theme', 'accent', 'corners']) lesson[k] = prefs[k];
+    if (STORE) {
+      STORE[KEY] = prefs;
+      STORE[LESSON_KEY] = lesson;
+      fetch('/api/host/prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(STORE), keepalive: true }).catch(() => {});
+      return;
+    }
+    localStorage.setItem(KEY, JSON.stringify(prefs));
     localStorage.setItem(LESSON_KEY, JSON.stringify(lesson));
   }
   const L = (tr, en) => (prefs.lang === 'en' ? en : tr);
@@ -94,6 +101,9 @@
   /* ---------- workspace ---------- */
   class Workspace {
     constructor() {
+      this.hosted = false; // true when VS Code owns the documents and their saving
+      this.javaChecks = true; // false when only the designer or the phone is shown
+      this.client = Math.random().toString(36).slice(2, 8);
       this.files = new Map();
       this.dirs = [];
       this.project = null;
@@ -179,7 +189,7 @@
       this.bump();
       this.emit('text', { path, source });
       this.schedule(path.endsWith('.java') ? 'java' : 'xml');
-      if (prefs.autosave) { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveAll({ auto: true }).catch(() => {}), 1200); }
+      if (prefs.autosave && !this.hosted) { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveAll({ auto: true }).catch(() => {}), 1200); }
     }
 
     async save(path, { auto = false } = {}) {
@@ -282,12 +292,12 @@
       this.emit('diags', {});
     }
     async checkJava() {
-      if (!this.project) return;
+      if (!this.project || !this.javaChecks) return;
       const run = this.javaRun = (this.javaRun || 0) + 1;
       const texts = new Map(this.javaFiles().map(f => [f.path, f.text]));
       this.emit('checking', { on: true });
       let r;
-      try { r = await this.lang('check'); this.javaError = null; } catch (e) { r = null; this.javaError = e; }
+      try { r = await this.lang('check', { client: this.client }); this.javaError = null; } catch (e) { r = null; this.javaError = e; }
       if (run !== this.javaRun) return;
       this.emit('checking', { on: false });
       if (!r || r.superseded) { this.emit('diags', {}); return; }
@@ -353,5 +363,10 @@
     return (o) => { let a = 0; let b = ls.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (ls[m] <= o) a = m; else b = m - 1; } return { line: a + 1, col: o - ls[a] + 1 }; };
   }
 
-  window.StudioCore = { prefs, savePrefs, DEFAULTS, L, api, errorText, Workspace, lineIndex, explainJava };
+  const bridge = window.StudioBridge;
+  const openUrl = (url) => { if (bridge) bridge.post('external', { url }); else window.open(url, '_blank', 'noopener'); };
+  /** kind: "apk" or "zip". */
+  const download = (kind, id) => { if (bridge) bridge.post('download', { kind, project: id }); else location.href = `/api/studio/${kind}?id=${id}`; };
+
+  window.StudioCore = { openUrl, download, prefs, savePrefs, DEFAULTS, L, api, errorText, Workspace, lineIndex, explainJava };
 })();

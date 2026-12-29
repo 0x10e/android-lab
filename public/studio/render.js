@@ -212,6 +212,8 @@
   const CHECK_TAGS = { CheckBox: 'check', RadioButton: 'radio', Switch: 'switch', SwitchCompat: 'switch', SwitchMaterial: 'switch', ToggleButton: 'toggle', MaterialCheckBox: 'check', MaterialSwitch: 'switch' };
   const FLEX = new Set(['LinearLayout', 'RadioGroup', 'AppBarLayout', 'TextInputLayout', 'ChipGroup', 'BottomNavigationView']);
   const REL = new Set(['RelativeLayout', 'ConstraintLayout']);
+  /** Width in whole pixels, rounded up as Android does: offsetWidth can round down, and then the text wraps. */
+  const wide = (el) => { const w = parseFloat(getComputedStyle(el).width); return el.offsetWidth && w ? Math.max(el.offsetWidth, Math.ceil(w - 0.01)) : el.offsetWidth; };
   const has = (g, k) => (g || '').split('|').some(x => x.trim() === k);
   const hAlign = (g) => (has(g, 'center') || has(g, 'center_horizontal') ? 'center' : has(g, 'end') || has(g, 'right') ? 'end' : has(g, 'start') || has(g, 'left') ? 'start' : '');
   const vAlign = (g) => (has(g, 'center') || has(g, 'center_vertical') ? 'center' : has(g, 'bottom') ? 'end' : has(g, 'top') ? 'start' : '');
@@ -668,7 +670,7 @@
       const place = constraint ? this.constrain : this.relate;
       if (wrapW) {
         W = 0;
-        for (const k of kids) W = Math.max(W, k.el.offsetWidth + k.m.l + k.m.r);
+        for (const k of kids) W = Math.max(W, wide(k.el) + k.m.l + k.m.r);
         place.call(this, kids, ref, 'x', W);
         W = Math.max(W, ...kids.map(k => k.x1 + k.m.r));
         el.style.width = W + pl + pr + 'px';
@@ -707,7 +709,7 @@
           const bf = ref(val(k, r.before)); if (bf) b = bf[s] - bf.m[ms] - k.m[me];
           const as = ref(val(k, r.as)); if (as) a = as[s] + k.m[ms];
           const ae = ref(val(k, r.ae)); if (ae) b = ae[e] - k.m[me];
-          const natural = X_ ? k.el.offsetWidth : k.el.offsetHeight;
+          const natural = X_ ? wide(k.el) : k.el.offsetHeight;
           const n = k.n[dim];
           const len = typeof n === 'number' ? n : (X_ && k.nat == null ? (k.nat = natural) : X_ ? k.nat : natural);
           if (n === 'match') { a = a == null ? k.m[ms] : a; b = b == null ? size - k.m[me] : b; k[s] = a; k[e] = Math.max(a, b); } else if (a != null && b != null && typeof n !== 'number') { k[s] = a; k[e] = Math.max(a, b); } else if (a != null) { k[s] = a; k[e] = a + len; } else if (b != null) { k[e] = b; k[s] = b - len; } else if (val(k, r.c)) { k[s] = (size - len) / 2; k[e] = k[s] + len; } else { k[s] = k.m[ms]; k[e] = k[s] + len; }
@@ -732,7 +734,7 @@
         k.E = find(k, 'E');
         k.gone = k.el.classList.contains('av-gone');
         const n = k.n[dim];
-        k.len = k.gone ? 0 : typeof n === 'number' && n > 0 ? n : X_ ? k.el.offsetWidth : k.el.offsetHeight;
+        k.len = k.gone ? 0 : typeof n === 'number' && n > 0 ? n : X_ ? wide(k.el) : k.el.offsetHeight;
         const ratio = /^(?:[WH],)?([\d.]+):([\d.]+)$/.exec(k.n.attrs['app:layout_constraintDimensionRatio'] || '');
         if (ratio && !X_ && n === 0) k.len = (k.x1 - k.x0) * (ratio[2] / ratio[1]);
         k.ratio = Boolean(ratio) && !X_ && n === 0;

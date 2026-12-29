@@ -7,14 +7,11 @@ const { AndroidRunner, inferWidgetsFromCode } = require('./lib/androidRunner');
 const { getPhoneWebviewHtml } = require('./lib/phoneHtml');
 const { locateToolchain, formatDoctorReport } = require('./lib/sdkLocator');
 const { parseLayoutXml, appendWidgetToXml, removeWidgetFromXml } = require('./lib/xmlLayout');
-const {
-    detectAndroidProject,
-    scaffoldProject,
-    addActivityToProject,
-    addLayoutToProject,
-    addJavaClassToProject
-} = require('./lib/projectManager');
-const { buildProjectApk } = require('./lib/apkBuilder');
+const { detectAndroidProject } = require('./lib/projectManager');
+const { textDiff } = require('./lib/studioEngine');
+const { StudioLanguage, ranger, docText, keyOf } = require('./lib/studioLanguage');
+const { StudioPanels } = require('./lib/studioPanels');
+
 const {
     listDevices,
     listAvds,
@@ -118,7 +115,7 @@ class ProjectTreeProvider {
         if (!proj) {
             if (el) return [];
             const createItem = new vscode.TreeItem('Yeni Android Projesi Oluştur', vscode.TreeItemCollapsibleState.None);
-            createItem.description = 'Zero-Gradle · 2 sn APK';
+            createItem.description = 'Gradle gerekmez';
             createItem.iconPath = new vscode.ThemeIcon('folder-library');
             createItem.command = { command: 'mobilLab.newAndroidProject', title: 'Yeni Android Projesi Oluştur' };
 
@@ -193,6 +190,8 @@ class ProjectTreeProvider {
             return proj.layouts.map(l => {
                 const item = new vscode.TreeItem(l.fileName, vscode.TreeItemCollapsibleState.None);
                 item.description = `R.layout.${l.name}`;
+                item.contextValue = 'layout';
+                item.layoutPath = l.fullPath;
                 item.iconPath = new vscode.ThemeIcon('layout');
                 item.command = { command: 'vscode.open', title: 'Layout Aç', arguments: [vscode.Uri.file(l.fullPath)] };
                 return item;
@@ -315,60 +314,110 @@ class WidgetsTreeProvider {
 
 function activate(context) {
     const desktopLabDir = path.join(os.homedir(), 'Desktop', 'MobilUygulamalarLab');
-    const getSdkSrcDir = () => {
-        const bundled = path.join(context.extensionPath, 'bundled', 'android-sdk', 'src');
-        if (fs.existsSync(bundled)) return bundled;
-        return path.join(desktopLabDir, 'android-sdk', 'src');
-    };
+    // Started from the repository (F5) the extension uses its files; the packaged one carries a copy in bundled/.
+    const repoDir = path.join(context.extensionPath, '..');
+    const baseDir = fs.existsSync(path.join(repoDir, 'studio', 'api.js')) ? repoDir : path.join(context.extensionPath, 'bundled');
+    const publicDir = path.join(baseDir, 'public');
     const getExamplesDir = () => {
         const desktopEx = path.join(desktopLabDir, 'ornekler');
         if (fs.existsSync(path.join(desktopEx, 'index.json'))) return desktopEx;
-        return path.join(context.extensionPath, 'bundled', 'ornekler');
+        return path.join(baseDir, 'ornekler');
     };
+    const config = () => vscode.workspace.getConfiguration('mobilLab');
+    const toolPaths = () => ({ jdkPath: config().get('jdkPath', ''), androidSdkPath: config().get('androidSdkPath', '') });
+    const getToolchain = () => locateToolchain(toolPaths());
 
-    const getToolchain = () => {
-        const cfg = vscode.workspace.getConfiguration('mobilLab');
-        return locateToolchain({
-            jdkPath: cfg.get('jdkPath', ''),
-            androidSdkPath: cfg.get('androidSdkPath', '')
-        });
-    };
-
-    const initialCfg = vscode.workspace.getConfiguration('mobilLab');
-    const runner = new AndroidRunner(getSdkSrcDir(), initialCfg.get('jdkPath', ''));
+    const runner = new AndroidRunner(path.join(baseDir, 'android-sdk', 'src'), config().get('jdkPath', ''));
     const diagnostics = vscode.languages.createDiagnosticCollection('mobil-lab');
+    const buildDiagnostics = vscode.languages.createDiagnosticCollection('mobil-lab-build');
     const outputChannel = vscode.window.createOutputChannel('Android Studio (Build & Logcat)');
-    context.subscriptions.push(diagnostics, outputChannel);
+    context.subscriptions.push(diagnostics, buildDiagnostics, outputChannel);
+
+    const examplesProvider = new ExamplesTreeProvider(getExamplesDir);
+
+    /* ---------- the studio that the site uses too ---------- */
+    // The site keeps its projects in projeler/; both show the same list when it is installed.
+    const projectsDir = config().get('projectsDir', '') || (fs.existsSync(path.join(desktopLabDir, 'studio')) ? path.join(desktopLabDir, 'projeler') : path.join(os.homedir(), 'MobilLabProjeleri'));
+    const { createStudioApi } = require(path.join(baseDir, 'studio', 'api'));
+    const api = createStudioApi({
+        root: baseDir, sdkBuildDir: runner.sdkBuildDir, projectsDir, cacheRoot: path.join(context.globalStorageUri.fsPath, 'studio'),
+        toolchain: toolPaths, prepareSdk: () => runner.prepareSdk(), loadExamples: () => { examplesProvider.load(); return examplesProvider.examples; }
+    });
+    const LOOK = 'mobil11_lab_prefs_v4';
+    const store = {
+        get: () => context.globalState.get('studioPrefs') || { [LOOK]: { theme: vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.Light ? 'paper' : 'graphite' } },
+        set: (v) => context.globalState.update('studioPrefs', v)
+    };
+    let hostPromise = null;
+    const getHost = () => {
+        if (!hostPromise) {
+            const { startHost } = require(path.join(baseDir, 'studio', 'host'));
+            hostPromise = startHost({ publicDir, api, store });
+            hostPromise.catch(() => { hostPromise = null; });
+        }
+        return hostPromise;
+    };
+    context.subscriptions.push({ dispose: () => { if (hostPromise) hostPromise.then(h => h.dispose(), () => {}); api.dispose(); } });
+
+    const language = new StudioLanguage({
+        api, publicDir, diagnostics, lang: () => (store.get()[LOOK] || {}).lang || 'tr', loose: looseSource,
+        showInDesign: async (link, rel, nodePath) => {
+            const p = await panels.show('design', link.root, rel);
+            const { xml, ws } = link.engine;
+            const node = nodePath && xml.nodeAt(xml.parse(ws.text(rel)).root, nodePath);
+            if (node) panels.whenReady(p, () => panels.send(p, 'select', { offset: node.nameStart }));
+        },
+        changed: () => projectProvider.refresh()
+    });
+    const panels = new StudioPanels({ api, output: outputChannel, getHost, icon: vscode.Uri.file(path.join(context.extensionPath, 'media', 'tab-icon.svg')), rootOf: (f) => language.rootOf(f), run: (root) => runProject(root) });
+    panels.register(context);
 
     const widgetsByKey = new Map();
-    const prefsByProject = new Map();
-    let navStack = [];
-    let currentExtras = {};
+    const prefsByFile = new Map();
     let activeJavaDoc = null;
-    let activeXmlDoc = null;
     let phonePanel = null;
+    let lessonDoc = null; // what the lesson phone shows
     let liveModeEnabled = false;
     let liveDebounceTimer = null;
     let activeLogcat = null;
 
+    const projectOf = (doc) => (doc && doc.uri.scheme === 'file' ? detectAndroidProject(doc.uri.fsPath) : null);
+
     function getActiveProject() {
         const editor = vscode.window.activeTextEditor;
-        if (editor && editor.document && editor.document.uri.scheme === 'file') {
-            const p = detectAndroidProject(editor.document.uri.fsPath);
-            if (p) return p;
-        }
-        if (activeJavaDoc && activeJavaDoc.uri.scheme === 'file') {
-            const p = detectAndroidProject(activeJavaDoc.uri.fsPath);
-            if (p) return p;
-        }
+        const p = projectOf(editor && editor.document) || projectOf(activeJavaDoc);
+        if (p) return p;
         for (const folder of (vscode.workspace.workspaceFolders || [])) {
-            const p = detectAndroidProject(folder.uri.fsPath);
-            if (p) return p;
+            const found = detectAndroidProject(folder.uri.fsPath);
+            if (found) return found;
         }
         return null;
     }
 
-    const examplesProvider = new ExamplesTreeProvider(getExamplesDir);
+    /** What "Run" means now: { project } or { doc } for a single lesson file. */
+    function runTarget() {
+        const editor = vscode.window.activeTextEditor;
+        const doc = editor && ['java', 'xml'].includes(editor.document.languageId) ? editor.document : null;
+        const own = projectOf(doc);
+        if (own) return { project: own };
+        const java = getTargetJavaDoc();
+        const project = java ? projectOf(java) : getActiveProject();
+        return project ? { project } : { doc: java };
+    }
+
+    /**
+     * Source files that make a single lesson file compile, for completion and live checks. shift is where the text
+     * starts in the wrapped file. Java files that have nothing to do with Android are left alone.
+     */
+    function looseSource(text, doc) {
+        if (doc.uri.scheme === 'file' && !/\bandroidx?\.|\bR\.(?:id|layout)\.|\bToast\b|\bLog\.[deiw]\(/.test(text)) return null;
+        // Same length, so that offsets stay valid.
+        const code = text.replace(/^([ \t]*)(package\s+[\w.]+\s*;)/m, (_, a, b) => a + ' '.repeat(b.length));
+        const prep = runner.prepareSources(code, widgetsOf(doc));
+        const main = prep.sources[1];
+        return { files: prep.sources.map(s => ({ path: s.relPath, text: s.content })), path: main.relPath, shift: prep.isSnippet ? main.content.lastIndexOf(code + '\n    }\n}\n') : 0, wrapped: prep.isSnippet };
+    }
+
     const projectProvider = new ProjectTreeProvider(getActiveProject);
     const devicesProvider = new DevicesTreeProvider(getToolchain);
 
@@ -401,16 +450,15 @@ function activate(context) {
 
     function getActiveLayoutXmlInfo() {
         const editor = vscode.window.activeTextEditor;
-        const proj = getActiveProject();
         if (editor && editor.document.languageId === 'xml') {
             const fp = editor.document.uri.fsPath || '';
             if (fp.toLowerCase().includes(`${path.sep}layout${path.sep}`)) {
-                activeXmlDoc = editor.document;
-                return { xmlPath: fp, xmlText: editor.document.getText(), project: proj, isXmlEditor: true };
+                return { xmlPath: fp, xmlText: editor.document.getText(), project: projectOf(editor.document), isXmlEditor: true };
             }
         }
         const javaDoc = getTargetJavaDoc();
-        if (javaDoc && proj) {
+        const proj = projectOf(javaDoc);
+        if (proj) {
             const layoutPath = findLayoutFileForJava(javaDoc, proj);
             if (layoutPath && fs.existsSync(layoutPath)) {
                 const openDoc = vscode.workspace.textDocuments.find(d => d.uri.fsPath && path.normalize(d.uri.fsPath).toLowerCase() === path.normalize(layoutPath).toLowerCase());
@@ -447,7 +495,11 @@ function activate(context) {
         }
 
         const doc = getTargetJavaDoc();
-        if (!doc) return [];
+        return doc ? widgetsOf(doc) : [];
+    }
+
+    /** Components of a single lesson file: from the lesson, or guessed from the code. */
+    function widgetsOf(doc) {
         const key = doc.uri.toString();
         if (!widgetsByKey.has(key)) {
             const matched = examplesProvider.getExamples().find(ex => path.normalize(ex.fullPath).toLowerCase() === path.normalize(doc.uri.fsPath || '').toLowerCase());
@@ -477,61 +529,22 @@ function activate(context) {
         phonePanel.webview.postMessage({ type: 'examples', examples: list });
     }
 
+    /** The lesson phone shows single files; projects have their own phone (studioPanels.js). */
     function pushStateToPhone() {
         if (!phonePanel) return;
-        const cfg = vscode.workspace.getConfiguration('mobilLab');
-        const proj = getActiveProject();
-        const xmlInfo = getActiveLayoutXmlInfo();
-        const projectPayload = proj ? { appName: proj.appName, packageName: proj.packageName, kind: proj.kind } : null;
-
-        if (xmlInfo && xmlInfo.isXmlEditor) {
-            const ws = parseLayoutXml(xmlInfo.xmlText, proj ? proj.strings : {});
-            phonePanel.webview.postMessage({
-                type: 'state',
-                fileName: path.basename(xmlInfo.xmlPath),
-                title: proj ? proj.appName : path.basename(xmlInfo.xmlPath),
-                mode: 'xml',
-                widgets: ws,
-                rawXml: xmlInfo.xmlText,
-                xmlFileName: path.basename(xmlInfo.xmlPath),
-                project: projectPayload,
-                canGoBack: navStack.length > 0,
-                phoneDark: cfg.get('phoneDark', false)
-            });
-            return;
-        }
-
+        const phoneDark = config().get('phoneDark', false);
         const doc = getTargetJavaDoc();
+        if (projectOf(doc)) return;
+        lessonDoc = doc;
         if (!doc) {
-            phonePanel.webview.postMessage({
-                type: 'state',
-                fileName: proj ? proj.appName : 'Java veya XML dosyası seçilmedi',
-                title: proj ? proj.appName : 'Android Studio (VS Code)',
-                mode: 'activity',
-                widgets: [],
-                rawXml: '',
-                xmlFileName: '',
-                project: projectPayload,
-                canGoBack: false,
-                phoneDark: cfg.get('phoneDark', false)
-            });
+            phonePanel.webview.postMessage({ type: 'state', fileName: 'Java dosyası seçilmedi', title: 'Android Studio (VS Code)', mode: 'activity', widgets: [], rawXml: '', xmlFileName: '', project: null, canGoBack: false, phoneDark });
             return;
         }
-        const code = doc.getText();
-        const isSnippet = !/\bclass\s+[A-Za-z_]/.test(code);
-        const ws = getCurrentWidgets();
         const matched = examplesProvider.getExamples().find(ex => path.normalize(ex.fullPath).toLowerCase() === path.normalize(doc.uri.fsPath || '').toLowerCase());
+        const name = path.basename(doc.fileName || 'MainActivity.java');
         phonePanel.webview.postMessage({
-            type: 'state',
-            fileName: path.basename(doc.fileName || 'MainActivity.java'),
-            title: matched ? matched.title : (proj ? proj.appName : path.basename(doc.fileName || 'MainActivity.java')),
-            mode: isSnippet ? 'snippet' : 'activity',
-            widgets: ws,
-            rawXml: xmlInfo ? xmlInfo.xmlText : '',
-            xmlFileName: xmlInfo ? path.basename(xmlInfo.xmlPath) : '',
-            project: projectPayload,
-            canGoBack: navStack.length > 0,
-            phoneDark: cfg.get('phoneDark', false)
+            type: 'state', fileName: name, title: matched ? matched.title : name, mode: /\bclass\s+[A-Za-z_]/.test(doc.getText()) ? 'activity' : 'snippet',
+            widgets: widgetsOf(doc), rawXml: '', xmlFileName: '', project: null, canGoBack: false, phoneDark
         });
     }
 
@@ -547,6 +560,11 @@ function activate(context) {
             { viewColumn: vscode.ViewColumn.Beside, preserveFocus },
             { enableScripts: true, retainContextWhenHidden: true }
         );
+        const keepWidgets = (list) => {
+            if (!lessonDoc || !Array.isArray(list)) return;
+            widgetsByKey.set(lessonDoc.uri.toString(), list);
+            widgetsProvider.refresh();
+        };
         const nonce = crypto.randomBytes(12).toString('hex');
         phonePanel.webview.html = getPhoneWebviewHtml(nonce);
         phonePanel.onDidDispose(() => { phonePanel = null; });
@@ -555,33 +573,19 @@ function activate(context) {
                 pushExamplesToPhone();
                 pushStateToPhone();
             } else if (msg.type === 'syncWidgets') {
-                const xmlInfo = getActiveLayoutXmlInfo();
-                const doc = getTargetJavaDoc();
-                const key = xmlInfo ? xmlInfo.xmlPath : (doc ? doc.uri.toString() : '');
-                if (key && Array.isArray(msg.widgets)) {
-                    widgetsByKey.set(key, msg.widgets);
-                    widgetsProvider.refresh();
-                }
+                keepWidgets(msg.widgets);
             } else if (msg.type === 'run') {
-                const xmlInfo = getActiveLayoutXmlInfo();
-                const doc = getTargetJavaDoc();
-                const key = xmlInfo ? xmlInfo.xmlPath : (doc ? doc.uri.toString() : '');
-                if (key && Array.isArray(msg.widgets)) {
-                    widgetsByKey.set(key, msg.widgets);
-                    widgetsProvider.refresh();
-                }
-                await runActiveJava(msg.action || 'RUN');
-            } else if (msg.type === 'navBack') {
-                await navigateBackInSimulator();
+                keepWidgets(msg.widgets);
+                await runLesson(lessonDoc, msg.action || 'RUN');
             } else if (msg.type === 'buildApk') {
                 await vscode.commands.executeCommand('mobilLab.buildApk');
             } else if (msg.type === 'buildAndDeploy') {
                 await vscode.commands.executeCommand('mobilLab.buildAndDeploy');
             } else if (msg.type === 'setLiveMode') {
                 liveModeEnabled = Boolean(msg.enabled);
-                if (liveModeEnabled) await runActiveJava('RUN');
+                if (liveModeEnabled) await runLesson(lessonDoc);
             } else if (msg.type === 'applyCode' && typeof msg.code === 'string') {
-                const doc = getTargetJavaDoc();
+                const doc = lessonDoc;
                 if (doc) {
                     const edit = new vscode.WorkspaceEdit();
                     const fullRange = new vscode.Range(0, 0, doc.lineCount, 0);
@@ -601,69 +605,48 @@ function activate(context) {
         return phonePanel;
     }
 
-    async function navigateBackInSimulator() {
-        if (navStack.length === 0) return;
-        const prev = navStack.pop();
-        currentExtras = prev.extras || {};
-        if (prev.filePath && fs.existsSync(prev.filePath)) {
-            const doc = await vscode.workspace.openTextDocument(prev.filePath);
-            activeJavaDoc = doc;
-            await vscode.window.showTextDocument(doc, vscode.ViewColumn.One, true);
-            widgetsProvider.refresh();
-            pushStateToPhone();
-            await runActiveJava('RUN');
-        }
+    /** Starts the app of a project on the virtual phone. activity: full class name, or nothing for the launcher. */
+    async function runProject(root, activity) {
+        const p = await panels.show('phone', root);
+        panels.whenReady(p, () => panels.send(p, 'run', { activity }));
     }
 
-    async function runActiveJava(action = 'RUN') {
-        const proj = getActiveProject();
-        let doc = getTargetJavaDoc();
+    async function runActive() {
+        const { project, doc } = runTarget();
+        if (project) await runProject(path.resolve(project.rootDir));
+        else await runLesson(doc);
+    }
 
-        // If user is on an XML file inside a project, run the launcher Activity automatically!
-        if (!doc && proj && proj.javaFiles.length > 0) {
-            const launcherSimple = proj.launcherActivity.split('.').pop() + '.java';
-            const launcherFile = proj.javaFiles.find(f => path.basename(f) === launcherSimple) || proj.javaFiles[0];
-            doc = await vscode.workspace.openTextDocument(launcherFile);
-            activeJavaDoc = doc;
-        }
-
+    async function runLesson(doc, action = 'RUN') {
         if (!doc) {
             vscode.window.showWarningMessage('Çalıştırmak için önce bir Java dosyası veya Android projesi aç.');
             return;
         }
 
+        lessonDoc = doc;
         ensurePhonePanel(true);
-        const ws = getCurrentWidgets();
+        const ws = widgetsOf(doc);
         phonePanel.webview.postMessage({ type: 'running', label: 'Derleniyor...' });
 
-        const prefKey = proj ? proj.rootDir : doc.uri.toString();
-        const savedPrefs = prefsByProject.get(prefKey) || {};
+        const prefKey = doc.uri.toString();
+        const res = await runner.run(doc.getText(), ws, action, { activeFilePath: doc.uri.fsPath || '', extras: {}, prefs: prefsByFile.get(prefKey) || {} });
 
-        const code = doc.getText();
-        const res = await runner.run(code, ws, action, {
-            project: proj,
-            activeFilePath: doc.uri.fsPath || '',
-            extras: currentExtras,
-            prefs: savedPrefs
-        });
-
-        // Update VS Code Diagnostics
-        const diagList = [];
-        for (const err of (res.compileErrors || [])) {
-            const lineIdx = Math.max(0, Math.min(doc.lineCount - 1, (err.line || 1) - 1));
-            const lineRange = doc.lineAt(lineIdx).range;
-            const text = err.hint ? `${err.message} — İpucu: ${err.hint}` : err.message;
-            diagList.push(new vscode.Diagnostic(lineRange, text, vscode.DiagnosticSeverity.Error));
+        // The live checks already show most problems; add only what they did not find.
+        const live = language.enabled();
+        if (!live || (res.compileErrors || []).length) {
+            const known = live && (diagnostics.get(doc.uri) || []).some(d => d.severity === vscode.DiagnosticSeverity.Error);
+            if (!known) {
+                const diagList = (res.compileErrors || []).map((err) => {
+                    const lineIdx = Math.max(0, Math.min(doc.lineCount - 1, (err.line || 1) - 1));
+                    return new vscode.Diagnostic(doc.lineAt(lineIdx).range, err.hint ? `${err.message} — İpucu: ${err.hint}` : err.message, vscode.DiagnosticSeverity.Error);
+                });
+                if (!live) for (const warn of (res.warnings || [])) diagList.push(new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), warn, vscode.DiagnosticSeverity.Warning));
+                diagnostics.set(doc.uri, diagList);
+            }
         }
-        for (const warn of (res.warnings || [])) {
-            diagList.push(new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), warn, vscode.DiagnosticSeverity.Warning));
-        }
-        diagnostics.set(doc.uri, diagList);
 
         // Save SharedPreferences updates in session
-        if (res.prefs && typeof res.prefs === 'object' && Object.keys(res.prefs).length > 0) {
-            prefsByProject.set(prefKey, res.prefs);
-        }
+        if (res.prefs && typeof res.prefs === 'object' && Object.keys(res.prefs).length > 0) prefsByFile.set(prefKey, res.prefs);
 
         // Sync updated widget state back
         if (Array.isArray(res.views) && res.views.length > 0) {
@@ -693,30 +676,9 @@ function activate(context) {
         if (phonePanel) {
             phonePanel.webview.postMessage({ type: 'result', result: res });
         }
-
-        // Multi-Screen Activity Navigation via Intent!
-        if (res.ok && res.navigation && res.navigation.targetClass && proj) {
-            const simple = res.navigation.targetClass.split('.').pop();
-            const targetFile = proj.javaFiles.find(f => path.basename(f, '.java') === simple);
-            if (targetFile && fs.existsSync(targetFile)) {
-                navStack.push({ filePath: doc.uri.fsPath, extras: { ...currentExtras } });
-                currentExtras = res.navigation.extras || {};
-                const nextDoc = await vscode.workspace.openTextDocument(targetFile);
-                activeJavaDoc = nextDoc;
-                await vscode.window.showTextDocument(nextDoc, vscode.ViewColumn.One, true);
-                widgetsProvider.refresh();
-                pushStateToPhone();
-                await runActiveJava('RUN');
-                return;
-            }
-        }
-
-        // Handle finish() -> navigate back on virtual phone
-        if (res.ok && res.finished && navStack.length > 0) {
-            await navigateBackInSimulator();
-        }
     }
 
+    /** Builds the APK like the site does. Resolves with what a deployment needs, or null. */
     async function runBuildApk(showNotify = true) {
         const proj = getActiveProject();
         if (!proj) {
@@ -729,68 +691,44 @@ function activate(context) {
         }
 
         await vscode.workspace.saveAll(false);
-        const tc = getToolchain();
         outputChannel.show(true);
         outputChannel.appendLine(`\n=== APK Build: ${proj.appName} (${proj.packageName}) ===`);
-        if (phonePanel) phonePanel.webview.postMessage({ type: 'running', label: 'APK Derleniyor...' });
-
-        const result = await vscode.window.withProgress({
-            location: vscode.ProgressLocation.Notification,
-            title: `APK Derleniyor: ${proj.appName}`,
-            cancellable: false
-        }, async (progress) => {
-            return buildProjectApk(proj, tc, (line) => {
-                outputChannel.appendLine(line);
-                progress.report({ message: line });
-            });
+        const { id } = await api.actions.open({ dir: proj.rootDir });
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `APK Derleniyor: ${proj.appName}`, cancellable: false }, async (progress) => {
+            const leave = api.subscribe(id, (m) => { if (m.type === 'build') { outputChannel.appendLine(m.line); progress.report({ message: m.line }); } });
+            try { return await api.actions.build({ id }); } catch (e) { return { ok: false, stage: 'start', error: e.message, diagnostics: [], resourceErrors: [] }; } finally { leave(); }
         });
 
-        diagnostics.clear();
+        buildDiagnostics.clear();
         if (!result.ok) {
-            // Map javac compile errors to exact project files
             const byFile = new Map();
-            for (const err of (result.compileErrors || [])) {
-                if (!err.filePath || !fs.existsSync(err.filePath)) continue;
-                const uri = vscode.Uri.file(err.filePath);
-                const list = byFile.get(uri.toString()) || { uri, items: [] };
-                const lineIdx = Math.max(0, (err.line || 1) - 1);
-                list.items.push(new vscode.Diagnostic(
-                    new vscode.Range(lineIdx, 0, lineIdx, 120),
-                    err.message,
-                    err.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error
-                ));
-                byFile.set(uri.toString(), list);
+            for (const e of [...result.diagnostics, ...result.resourceErrors]) {
+                const uri = vscode.Uri.file(path.join(proj.rootDir, e.path));
+                // The live checks usually show the same error already.
+                if (!fs.existsSync(uri.fsPath) || (diagnostics.get(uri) || []).some(d => d.severity === vscode.DiagnosticSeverity.Error)) continue;
+                const line = Math.max(0, (e.line || 1) - 1);
+                const list = byFile.get(uri.fsPath) || { uri, items: [] };
+                list.items.push(new vscode.Diagnostic(new vscode.Range(line, 0, line, 120), e.message, e.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error));
+                byFile.set(uri.fsPath, list);
             }
-            for (const entry of byFile.values()) {
-                diagnostics.set(entry.uri, entry.items);
-            }
+            for (const { uri, items } of byFile.values()) buildDiagnostics.set(uri, items);
             outputChannel.appendLine(`BUILD FAILED [${result.stage}]:\n${result.error}`);
-            if (phonePanel) phonePanel.webview.postMessage({ type: 'status', error: true, text: `APK Hatası (${result.stage})` });
             vscode.window.showErrorMessage(`APK derleme hatası (${result.stage}). Detaylar "Android Studio (Build & Logcat)" panelinde.`);
-            return result;
+            return null;
         }
 
         projectProvider.refresh();
-        if (phonePanel) {
-            phonePanel.webview.postMessage({
-                type: 'status',
-                error: false,
-                text: `APK Hazır · ${(result.sizeBytes / 1024).toFixed(1)} KB (${result.durationMs} ms)`
-            });
-        }
+        const built = { apkPath: proj.apkPath, packageName: proj.packageName, launcherActivity: proj.launcherActivity };
         if (showNotify) {
             const pick = await vscode.window.showInformationMessage(
-                `APK derlendi: build/app-debug.apk (${(result.sizeBytes / 1024).toFixed(1)} KB · ${result.durationMs} ms)`,
+                `APK derlendi: build/app-debug.apk (${(result.size / 1024).toFixed(1)} KB · ${result.ms} ms)`,
                 'Cihaza Kur & Çalıştır',
                 'APK Klasörünü Aç'
             );
-            if (pick === 'Cihaza Kur & Çalıştır') {
-                await runDeployToDevice(null, result);
-            } else if (pick === 'APK Klasörünü Aç') {
-                vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(result.apkPath));
-            }
+            if (pick === 'Cihaza Kur & Çalıştır') await runDeployToDevice(null, built);
+            else if (pick === 'APK Klasörünü Aç') vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(proj.apkPath));
         }
-        return result;
+        return built;
     }
 
     async function pickOnlineDevice(tc, itemArg) {
@@ -833,7 +771,7 @@ function activate(context) {
         if (!device) return;
 
         const buildRes = prebuiltResult || await runBuildApk(false);
-        if (!buildRes || !buildRes.ok) return;
+        if (!buildRes) return;
 
         outputChannel.show(true);
         const deployRes = await vscode.window.withProgress({
@@ -859,16 +797,13 @@ function activate(context) {
             vscode.window.showErrorMessage(`Kurulum hatası: ${deployRes.error}`);
             return;
         }
-        if (phonePanel) {
-            phonePanel.webview.postMessage({ type: 'status', error: false, text: `${device.model} üzerinde çalışıyor` });
-        }
         vscode.window.showInformationMessage(`Uygulama ${device.model} cihazında başlatıldı!`);
     }
 
     // Status Bar Controls
     const statusRunBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 102);
     statusRunBtn.text = '$(play) Sanal Çalıştır';
-    statusRunBtn.tooltip = 'Aktif Java dosyasını Sanal Android Telefonda çalıştır (Ctrl+Alt+R)';
+    statusRunBtn.tooltip = 'Projeyi veya aktif Java dosyasını Sanal Telefonda çalıştır (Ctrl+Alt+R)';
     statusRunBtn.command = 'mobilLab.runActiveFile';
     statusRunBtn.show();
 
@@ -887,101 +822,88 @@ function activate(context) {
     context.subscriptions.push(statusRunBtn, statusBuildBtn, statusDeployBtn);
 
     // Commands
+    /** Changes a layout through its document, so unsaved text and undo survive. */
+    async function replaceDocument(file, text) {
+        const doc = await vscode.workspace.openTextDocument(file);
+        const old = docText(doc);
+        const d = textDiff(old, text.replace(/\r\n/g, '\n'));
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(doc.uri, ranger(old)(d.start, d.end), d.text);
+        await vscode.workspace.applyEdit(edit);
+        await doc.save();
+    }
+
+    async function createInProject(kind) {
+        const proj = getActiveProject();
+        if (!proj) {
+            vscode.window.showWarningMessage('Önce bir Android projesi aç (veya Yeni Android Projesi Oluştur).');
+            return;
+        }
+        await (await language.link(path.resolve(proj.rootDir))).create(kind);
+    }
+
+    /** { root, rel } of the layout that belongs to the active editor, or null. */
+    async function activeLayout(item) {
+        let file = item && (item.layoutPath || item.fsPath);
+        const editor = vscode.window.activeTextEditor;
+        if (!file && editor && projectOf(editor.document)) file = editor.document.uri.fsPath;
+        const root = file && language.rootOf(file);
+        if (!root) return null;
+        const { ws } = (await language.link(root)).engine;
+        const rel = path.relative(root, file).split(path.sep).join('/');
+        if (ws.kind(rel) === 'layout') return { root, rel, ws };
+        const m = /R\.layout\.(\w+)/.exec(ws.text(rel) || '');
+        const where = m && ws.res.where.get('layout/' + m[1]);
+        return where ? { root, rel: where.path, ws } : null;
+    }
+
     context.subscriptions.push(
+        vscode.commands.registerCommand('mobilLab.openStudio', async () => {
+            const proj = getActiveProject();
+            if (proj) await panels.saveAll(path.resolve(proj.rootDir));
+            await panels.show('full', proj ? path.resolve(proj.rootDir) : '', '', { column: vscode.ViewColumn.Active, focus: true });
+        }),
+        vscode.commands.registerCommand('mobilLab.openDesign', async (item) => {
+            const l = await activeLayout(item);
+            if (l) await panels.show('design', l.root, l.rel);
+            else vscode.window.showInformationMessage('Tasarım için bir Android projesindeki layout XML veya Activity dosyasını aç.');
+        }),
+        vscode.commands.registerCommand('mobilLab.runCurrentActivity', async () => {
+            const editor = vscode.window.activeTextEditor;
+            const root = editor && language.rootOf(editor.document.uri.fsPath);
+            if (!root) { await runActive(); return; }
+            const { ws } = (await language.link(root)).engine;
+            let rel = path.relative(root, editor.document.uri.fsPath).split(path.sep).join('/');
+            if (ws.kind(rel) === 'layout') rel = ws.layoutOwner(rel);
+            if (!/Activity\.java$/.test(rel || '')) { vscode.window.showInformationMessage('Önce bir Activity veya layout dosyası aç.'); return; }
+            await runProject(root, rel.slice(ws.project.srcPrefix.length).replace(/\.java$/, '').split('/').join('.'));
+        }),
         vscode.commands.registerCommand('mobilLab.newAndroidProject', async () => {
-            const appName = await vscode.window.showInputBox({
-                prompt: 'Uygulama Adı (App Name)',
-                value: 'MyAndroidApp'
-            });
+            const appName = await vscode.window.showInputBox({ prompt: 'Uygulama Adı (App Name)', value: 'Uygulamam', ignoreFocusOut: true });
             if (!appName) return;
 
-            const safeSlug = appName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'myapp';
-            const packageName = await vscode.window.showInputBox({
-                prompt: 'Paket Adı (Package ID)',
-                value: `com.example.${safeSlug}`
-            });
+            const safeSlug = appName.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^\d+/, '') || 'uygulama';
+            const packageName = await vscode.window.showInputBox({ prompt: 'Paket Adı (Package ID)', value: `com.ornek.${safeSlug}`, ignoreFocusOut: true, validateInput: (v) => (/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(v) ? undefined : 'Paket adı com.ornek.uygulama biçiminde olmalı') });
             if (!packageName) return;
 
-            const tplPick = await vscode.window.showQuickPick([
-                { label: 'Boş Uygulama (Empty Activity)', description: 'Zero-Gradle · EditText + Button + Toast · ~2 sn APK', id: 'native-empty' },
-                { label: 'Çok Ekranlı Uygulama (Multi-Screen)', description: 'MainActivity -> DetailActivity + Intent veri aktarımı', id: 'native-multiscreen' },
-                { label: 'Not Defteri / Liste (ListView + SharedPreferences)', description: 'Gerçek kalıcı kayıtlı dinamik liste uygulaması', id: 'native-notes' }
-            ], { placeHolder: 'Başlangıç şablonunu seç' });
+            const { templates } = await api.actions.state();
+            const tplPick = await vscode.window.showQuickPick(templates.map(t => ({ label: t.tr[0], description: t.tr[1], id: t.id })), { placeHolder: 'Başlangıç şablonunu seç' });
             if (!tplPick) return;
 
-            const parentPick = await vscode.window.showOpenDialog({
-                canSelectFiles: false,
-                canSelectFolders: true,
-                canSelectMany: false,
-                openLabel: 'Projeyi Buraya Oluştur'
-            });
+            fs.mkdirSync(projectsDir, { recursive: true });
+            const parentPick = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: 'Projeyi Buraya Oluştur', defaultUri: vscode.Uri.file(projectsDir) });
             if (!parentPick || !parentPick[0]) return;
 
-            const projectDir = path.join(parentPick[0].fsPath, appName.replace(/[^A-Za-z0-9_-]/g, ''));
-            const tc = getToolchain();
-            const proj = scaffoldProject(projectDir, {
-                appName,
-                packageName,
-                template: tplPick.id,
-                minSdk: 24,
-                targetSdk: Math.min(35, tc.sdk.targetApi || 35)
-            });
-
-            const openAction = await vscode.window.showInformationMessage(
-                `Android projesi oluşturuldu: ${proj.rootDir}`,
-                'Bu Pencerede Aç',
-                'Yeni Pencerede Aç'
-            );
-            if (openAction === 'Bu Pencerede Aç') {
-                await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(proj.rootDir), false);
-            } else if (openAction === 'Yeni Pencerede Aç') {
-                await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(proj.rootDir), true);
-            }
+            const { dir } = await api.actions.create({ appName, packageName, template: tplPick.id, minSdk: 24 }, { parent: parentPick[0].fsPath });
+            language.forget();
+            const openAction = await vscode.window.showInformationMessage(`Android projesi oluşturuldu: ${dir}`, 'Bu Pencerede Aç', 'Yeni Pencerede Aç');
+            if (openAction) await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir), openAction === 'Yeni Pencerede Aç');
         }),
 
-        vscode.commands.registerCommand('mobilLab.addProjectActivity', async () => {
-            const proj = getActiveProject();
-            if (!proj) {
-                vscode.window.showWarningMessage('Önce bir Android projesi aç (veya Yeni Android Projesi Oluştur).');
-                return;
-            }
-            const name = await vscode.window.showInputBox({ prompt: 'Yeni Activity sınıf adı', value: 'SecondActivity' });
-            if (!name) return;
-            const created = addActivityToProject(proj, name);
-            projectProvider.refresh();
-            const doc = await vscode.workspace.openTextDocument(created.javaPath);
-            activeJavaDoc = doc;
-            await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
-            vscode.window.showInformationMessage(`${created.className}, ${created.layoutName}.xml ve AndroidManifest kaydı oluşturuldu.`);
-        }),
+        vscode.commands.registerCommand('mobilLab.addProjectActivity', () => createInProject('activity')),
+        vscode.commands.registerCommand('mobilLab.addProjectLayout', () => createInProject('layout')),
+        vscode.commands.registerCommand('mobilLab.addProjectClass', () => createInProject('class')),
 
-        vscode.commands.registerCommand('mobilLab.addProjectLayout', async () => {
-            const proj = getActiveProject();
-            if (!proj) {
-                vscode.window.showWarningMessage('Önce bir Android projesi aç.');
-                return;
-            }
-            const name = await vscode.window.showInputBox({ prompt: 'Yeni Layout dosya adı (.xml hariç)', value: 'activity_ayarlar' });
-            if (!name) return;
-            const created = addLayoutToProject(proj, name);
-            projectProvider.refresh();
-            const doc = await vscode.workspace.openTextDocument(created.fullPath);
-            await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
-        }),
-
-        vscode.commands.registerCommand('mobilLab.addProjectClass', async () => {
-            const proj = getActiveProject();
-            if (!proj) {
-                vscode.window.showWarningMessage('Önce bir Android projesi aç.');
-                return;
-            }
-            const name = await vscode.window.showInputBox({ prompt: 'Yeni Java sınıf adı', value: 'Ogrenci' });
-            if (!name) return;
-            const created = addJavaClassToProject(proj, name);
-            projectProvider.refresh();
-            const doc = await vscode.workspace.openTextDocument(created.fullPath);
-            await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
-        }),
 
         vscode.commands.registerCommand('mobilLab.buildApk', () => runBuildApk(true)),
         vscode.commands.registerCommand('mobilLab.buildAndDeploy', (item) => runDeployToDevice(item, null)),
@@ -1044,15 +966,6 @@ function activate(context) {
                 proj ? proj.packageName : '',
                 (line) => {
                     outputChannel.appendLine(line);
-                    if (phonePanel) {
-                        const m = line.match(/^([VDIWEF])\/([^(]+)\(\s*\d+\):\s*(.*)$/);
-                        phonePanel.webview.postMessage({
-                            type: 'deviceLog',
-                            level: m ? m[1] : 'I',
-                            tag: m ? m[2].trim() : 'ADB',
-                            message: m ? m[3] : line
-                        });
-                    }
                 },
                 () => { activeLogcat = null; }
             );
@@ -1111,7 +1024,11 @@ function activate(context) {
         vscode.commands.registerCommand('mobilLab.refreshProject', () => projectProvider.refresh()),
         vscode.commands.registerCommand('mobilLab.refreshDevices', () => devicesProvider.refresh()),
 
-        vscode.commands.registerCommand('mobilLab.openPhone', () => ensurePhonePanel(true)),
+        vscode.commands.registerCommand('mobilLab.openPhone', async () => {
+            const { project } = runTarget();
+            if (project) await panels.show('phone', path.resolve(project.rootDir));
+            else ensurePhonePanel(true);
+        }),
         vscode.commands.registerCommand('mobilLab.openCodePreview', () => {
             ensurePhonePanel(true);
             pushExamplesToPhone();
@@ -1125,7 +1042,7 @@ function activate(context) {
                 phonePanel.webview.postMessage({ type: 'openPreview', exampleId: ex ? ex.id : undefined });
             }
         }),
-        vscode.commands.registerCommand('mobilLab.runActiveFile', () => runActiveJava('RUN')),
+        vscode.commands.registerCommand('mobilLab.runActiveFile', runActive),
         vscode.commands.registerCommand('mobilLab.refreshExamples', () => {
             examplesProvider.refresh();
             pushExamplesToPhone();
@@ -1134,8 +1051,6 @@ function activate(context) {
             if (!example || !fs.existsSync(example.fullPath)) return;
             const doc = await vscode.workspace.openTextDocument(example.fullPath);
             activeJavaDoc = doc;
-            navStack = [];
-            currentExtras = {};
             widgetsByKey.set(doc.uri.toString(), JSON.parse(JSON.stringify(example.widgets || [])));
             await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
             widgetsProvider.refresh();
@@ -1188,7 +1103,7 @@ function activate(context) {
             const syncXml = vscode.workspace.getConfiguration('mobilLab').get('syncWidgetsToXml', true);
             if (xmlInfo && syncXml && fs.existsSync(xmlInfo.xmlPath)) {
                 const updatedXml = appendWidgetToXml(xmlInfo.xmlText, newWidget);
-                fs.writeFileSync(xmlInfo.xmlPath, updatedXml, 'utf8');
+                await replaceDocument(xmlInfo.xmlPath, updatedXml);
                 widgetsByKey.delete(xmlInfo.xmlPath);
             } else {
                 ws.push(newWidget);
@@ -1202,13 +1117,13 @@ function activate(context) {
             const w = item.widget;
             editor.insertSnippet(new vscode.SnippetString(`${w.type} ${w.id} = findViewById(R.id.${w.id});\n`));
         }),
-        vscode.commands.registerCommand('mobilLab.deleteWidget', (item) => {
+        vscode.commands.registerCommand('mobilLab.deleteWidget', async (item) => {
             if (!item || typeof item.widgetIndex !== 'number') return;
             const xmlInfo = getActiveLayoutXmlInfo();
             const syncXml = vscode.workspace.getConfiguration('mobilLab').get('syncWidgetsToXml', true);
             if (xmlInfo && syncXml && item.widget && fs.existsSync(xmlInfo.xmlPath)) {
                 const updatedXml = removeWidgetFromXml(xmlInfo.xmlText, item.widget.id);
-                fs.writeFileSync(xmlInfo.xmlPath, updatedXml, 'utf8');
+                await replaceDocument(xmlInfo.xmlPath, updatedXml);
                 widgetsByKey.delete(xmlInfo.xmlPath);
             } else {
                 const ws = getCurrentWidgets();
@@ -1219,149 +1134,45 @@ function activate(context) {
         })
     );
 
-    // Java Android IntelliSense (R.id.*, R.layout.*, R.string.*, Toast.*, Log.*, View.*, Intent.*, AlertDialog.*)
+    language.register(context);
+
+    // Sync active Java/XML editors, config reload, & run-on-save
     context.subscriptions.push(
-        vscode.languages.registerCompletionItemProvider('java', {
-            provideCompletionItems(document, position) {
-                const lineText = document.lineAt(position).text.slice(0, position.character);
-                const items = [];
-                const proj = getActiveProject();
-
-                if (lineText.endsWith('R.id.')) {
-                    for (const w of getCurrentWidgets()) {
-                        const ci = new vscode.CompletionItem(w.id, vscode.CompletionItemKind.Field);
-                        ci.detail = `Android ${w.type}`;
-                        items.push(ci);
-                    }
-                } else if (lineText.endsWith('R.layout.') && proj) {
-                    for (const l of proj.layouts) {
-                        const ci = new vscode.CompletionItem(l.name, vscode.CompletionItemKind.Field);
-                        ci.detail = l.fileName;
-                        items.push(ci);
-                    }
-                } else if (lineText.endsWith('R.string.') && proj) {
-                    for (const [k, v] of Object.entries(proj.strings || {})) {
-                        const ci = new vscode.CompletionItem(k, vscode.CompletionItemKind.Field);
-                        ci.detail = `"${v}"`;
-                        items.push(ci);
-                    }
-                } else if (lineText.endsWith('Toast.')) {
-                    const mk = new vscode.CompletionItem('makeText(...).show()', vscode.CompletionItemKind.Method);
-                    mk.insertText = new vscode.SnippetString('makeText(${1:this}, "${2:Mesaj}", Toast.LENGTH_SHORT).show();');
-                    mk.detail = 'Android Toast mesajı (.show() dahil)';
-                    items.push(mk);
-                    items.push(new vscode.CompletionItem('LENGTH_SHORT', vscode.CompletionItemKind.Constant));
-                    items.push(new vscode.CompletionItem('LENGTH_LONG', vscode.CompletionItemKind.Constant));
-                } else if (lineText.endsWith('Log.')) {
-                    for (const lvl of ['i', 'd', 'w', 'e']) {
-                        const ci = new vscode.CompletionItem(`${lvl}(tag, msg)`, vscode.CompletionItemKind.Method);
-                        ci.insertText = new vscode.SnippetString(`${lvl}("\${1:Etiket}", "\${2:Mesaj}");`);
-                        items.push(ci);
-                    }
-                } else if (lineText.endsWith('View.')) {
-                    items.push(new vscode.CompletionItem('VISIBLE', vscode.CompletionItemKind.Constant));
-                    items.push(new vscode.CompletionItem('GONE', vscode.CompletionItemKind.Constant));
-                    items.push(new vscode.CompletionItem('INVISIBLE', vscode.CompletionItemKind.Constant));
-                } else if (lineText.endsWith('AlertDialog.')) {
-                    const b = new vscode.CompletionItem('Builder(this)...show()', vscode.CompletionItemKind.Snippet);
-                    b.insertText = new vscode.SnippetString('Builder(${1:this})\n    .setTitle("${2:Başlık}")\n    .setMessage("${3:Mesaj}")\n    .setPositiveButton("Tamam", null)\n    .show();');
-                    items.push(b);
-                }
-                return items;
-            }
-        }, '.'),
-
-        // XML Android Layout IntelliSense
-        vscode.languages.registerCompletionItemProvider('xml', {
-            provideCompletionItems(document, position) {
-                const lineText = document.lineAt(position).text.slice(0, position.character);
-                const items = [];
-                if (lineText.endsWith('android:')) {
-                    const attrs = [
-                        ['id', 'id="@+id/${1:view_1}"'],
-                        ['layout_width', 'layout_width="${1|match_parent,wrap_content|}"'],
-                        ['layout_height', 'layout_height="${1|wrap_content,match_parent|}"'],
-                        ['text', 'text="${1:Metin}"'],
-                        ['hint', 'hint="${1:İpucu}"'],
-                        ['onClick', 'onClick="${1:metotAdi}"'],
-                        ['orientation', 'orientation="${1|vertical,horizontal|}"'],
-                        ['padding', 'padding="${1:16dp}"'],
-                        ['layout_marginBottom', 'layout_marginBottom="${1:12dp}"'],
-                        ['textSize', 'textSize="${1:16sp}"'],
-                        ['visibility', 'visibility="${1|visible,invisible,gone|}"'],
-                        ['checked', 'checked="${1|true,false|}"']
-                    ];
-                    for (const [label, snip] of attrs) {
-                        const ci = new vscode.CompletionItem(label, vscode.CompletionItemKind.Property);
-                        ci.insertText = new vscode.SnippetString(snip);
-                        items.push(ci);
-                    }
-                } else if (lineText.endsWith('<')) {
-                    for (const tag of ['EditText', 'Button', 'TextView', 'Switch', 'CheckBox', 'ListView', 'ProgressBar', 'SeekBar', 'ImageView', 'LinearLayout']) {
-                        const ci = new vscode.CompletionItem(tag, vscode.CompletionItemKind.Class);
-                        ci.insertText = new vscode.SnippetString(`${tag}\n    android:id="@+id/${tag.charAt(0).toLowerCase() + tag.slice(1)}_\${1:1}"\n    android:layout_width="match_parent"\n    android:layout_height="wrap_content"\n    android:layout_marginBottom="12dp" />`);
-                        items.push(ci);
-                    }
-                }
-                return items;
-            }
-        }, ':', '<')
-    );
-
-    // Sync active Java/XML editors, live XML preview, config reload, & run-on-save
-    context.subscriptions.push(
-        vscode.workspace.onDidChangeConfiguration((ev) => {
-            if (ev.affectsConfiguration('mobilLab.jdkPath')) {
-                runner.refreshJdk(vscode.workspace.getConfiguration('mobilLab').get('jdkPath', ''));
-            }
+        vscode.workspace.onDidChangeConfiguration(async (ev) => {
             if (ev.affectsConfiguration('mobilLab.androidSdkPath') || ev.affectsConfiguration('mobilLab.jdkPath')) {
+                runner.refreshJdk(config().get('jdkPath', ''));
                 devicesProvider.refresh();
                 projectProvider.refresh();
+                await language.restart();
             }
+            if (ev.affectsConfiguration('mobilLab.languageFeatures')) language.toggled();
         }),
         vscode.window.onDidChangeActiveTextEditor((editor) => {
             if (!editor) return;
             if (editor.document.languageId === 'java') {
                 activeJavaDoc = editor.document;
-                widgetsProvider.refresh();
                 projectProvider.refresh();
-                pushStateToPhone();
-            } else if (editor.document.languageId === 'xml') {
-                activeXmlDoc = editor.document;
-                widgetsProvider.refresh();
-                pushStateToPhone();
-            }
+            } else if (editor.document.languageId !== 'xml') return;
+            widgetsProvider.refresh();
+            pushStateToPhone();
         }),
         vscode.workspace.onDidSaveTextDocument((doc) => {
-            if (doc.languageId === 'xml') {
-                widgetsProvider.refresh();
-                projectProvider.refresh();
-                pushStateToPhone();
-            } else if (doc.languageId === 'java') {
-                projectProvider.refresh();
-                if (vscode.workspace.getConfiguration('mobilLab').get('runOnSave', false)) {
-                    activeJavaDoc = doc;
-                    runActiveJava('RUN');
-                }
-            }
+            if (doc.languageId !== 'xml' && doc.languageId !== 'java') return;
+            projectProvider.refresh();
+            if (doc.languageId === 'xml') widgetsProvider.refresh();
+            const project = projectOf(doc);
+            if (!config().get('runOnSave', false)) return;
+            // A project restarts only while its phone is open.
+            if (project) { if (panels.get('phone', path.resolve(project.rootDir))) runProject(path.resolve(project.rootDir)); } else if (doc.languageId === 'java') runLesson(doc);
         }),
         vscode.workspace.onDidChangeTextDocument((ev) => {
-            if (ev.document.languageId === 'xml' && phonePanel) {
-                const fp = ev.document.uri.fsPath || '';
-                if (fp.toLowerCase().includes(`${path.sep}layout${path.sep}`)) {
-                    pushStateToPhone();
-                    widgetsProvider.refresh();
-                }
-                return;
-            }
-            if (!liveModeEnabled || ev.document.languageId !== 'java' || !phonePanel) return;
+            if (!liveModeEnabled || ev.document.languageId !== 'java' || !phonePanel || !ev.contentChanges.length || projectOf(ev.document)) return;
             activeJavaDoc = ev.document;
             clearTimeout(liveDebounceTimer);
-            liveDebounceTimer = setTimeout(() => {
-                runActiveJava('RUN');
-            }, 700);
+            liveDebounceTimer = setTimeout(() => runLesson(ev.document), 700);
         })
     );
+    return { api, language, panels };
 }
 
 function deactivate() {}

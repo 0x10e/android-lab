@@ -137,12 +137,20 @@
         s.addEventListener('pointermove', move);
         s.addEventListener('pointerup', () => { s.removeEventListener('pointermove', move); this.api.savePrefs(); this.fit(); }, { once: true });
       }));
-      this.resize = new ResizeObserver(() => { if (p.zoom === 'fit') this.applyZoom(); this.overlay(); });
+      this.resize = new ResizeObserver(() => {
+        // Views measured while the tab was hidden have no size yet.
+        if (this.unmeasured && this.canvas.clientWidth) this.renderCanvas();
+        if (p.zoom === 'fit') this.applyZoom();
+        this.overlay();
+      });
       this.resize.observe(this.canvas);
+      // Text gets another width when its font arrives.
+      this.fontsDone = () => { if (this.frames && !this.drag) this.renderCanvas(); };
+      document.fonts.addEventListener('loadingdone', this.fontsDone);
       this.applyPrefs();
       this.renderPalette();
     }
-    destroy() { this.resize.disconnect(); }
+    destroy() { this.resize.disconnect(); document.fonts.removeEventListener('loadingdone', this.fontsDone); }
 
     applyPrefs() {
       const p = this.prefs;
@@ -303,6 +311,7 @@
         this.frames.push({ frame, renderer: r, screen: frame.querySelector('.ds-screen'), over: frame.querySelector('.ds-over') });
       }
       this.applyZoom();
+      this.unmeasured = !this.canvas.clientWidth;
       for (const f of this.frames) f.renderer.solve(f.frame.querySelector('.av-root'));
       this.overlay();
     }

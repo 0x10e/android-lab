@@ -20,7 +20,7 @@ class LangClient {
     /**
      * @param {{java: string, javac: string, cacheDir: string, classpaths: Object<string, string[]>, timeout?: number}} options
      */
-    constructor({ java, javac, cacheDir, classpaths, timeout = 15000 }) {
+    constructor({ java, javac, cacheDir, classpaths, timeout = 60000 }) {
         this.java = java;
         this.javac = javac;
         this.cacheDir = cacheDir;
@@ -35,14 +35,15 @@ class LangClient {
         this.stderr = '';
     }
 
-    check({ files, cp = 'android' }) {
+    /** key: who asks. Different projects or windows do not replace each other's checks. */
+    check({ files, cp = 'android', key = '' }) {
         // only the newest state matters: older checks that did not start yet are answered right away
         this.queue = this.queue.filter((job) => {
-            if (job.method !== 'check' || job.params.cp !== cp) return true;
+            if (job.method !== 'check' || job.params.cp !== cp || job.key !== key) return true;
             job.resolve({ superseded: true, diagnostics: [], ms: 0 });
             return false;
         });
-        return this._request('check', { files, cp });
+        return this._request('check', { files, cp }, key);
     }
 
     complete({ files, cp = 'android', path: file, offset }) {
@@ -95,10 +96,10 @@ class LangClient {
 
     // ------------------------------------------------------------------ queue
 
-    _request(method, params) {
+    _request(method, params, key) {
         if (this.disposed) return Promise.reject(new Error('Language engine was disposed'));
         return new Promise((resolve, reject) => {
-            this.queue.push({ method, params, resolve, reject, attempts: 0 });
+            this.queue.push({ method, params, key, resolve, reject, attempts: 0 });
             this._pump();
         });
     }

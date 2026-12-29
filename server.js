@@ -2,8 +2,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFile, execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 const { createStudioApi } = require('./studio/api');
+const { createLessonLang } = require('./studio/lesson');
+const { isTrustedRequest, serveFile } = require('./studio/host');
+const { compileSdkSync } = require('./vscode-extension/lib/sdkCompiler');
 
 const ROOT = __dirname;
 const SDK_SRC = path.join(ROOT, 'android-sdk', 'src');
@@ -41,41 +44,9 @@ function findJdk() {
 
 const JDK = findJdk();
 
-function walkJavaFiles(dir, out = []) {
-    if (!fs.existsSync(dir)) return out;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walkJavaFiles(full, out);
-        else if (entry.name.endsWith('.java')) out.push(full);
-    }
-    return out;
-}
-
 function ensureSdkCompiled() {
-    fs.mkdirSync(SDK_BUILD, { recursive: true });
     fs.mkdirSync(CACHE_DIR, { recursive: true });
-    const srcFiles = walkJavaFiles(SDK_SRC);
-    const runnerClass = path.join(SDK_BUILD, 'com', 'lab', 'LabRunner.class');
-
-    let needsBuild = !fs.existsSync(runnerClass);
-    if (!needsBuild) {
-        const buildMtime = fs.statSync(runnerClass).mtimeMs;
-        for (const f of srcFiles) {
-            if (fs.statSync(f).mtimeMs > buildMtime) {
-                needsBuild = true;
-                break;
-            }
-        }
-    }
-
-    if (needsBuild) {
-        console.log('[SDK] Compiling Android compatibility SDK...');
-        execFileSync(JDK.javac, ['-encoding', 'UTF-8', '-d', SDK_BUILD, ...srcFiles], {
-            stdio: 'pipe',
-            windowsHide: true
-        });
-        console.log('[SDK] Compiled successfully.');
-    }
+    if (compileSdkSync(JDK.javac, SDK_SRC, SDK_BUILD)) console.log('[SDK] Android compatibility SDK compiled.');
 }
 
 function inferWidgetType(idName, code) {
@@ -480,16 +451,6 @@ function loadExamples() {
     });
 }
 
-const MIME = {
-    '.html': 'text/html; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.js': 'application/javascript; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.svg': 'image/svg+xml',
-    '.png': 'image/png',
-    '.ico': 'image/x-icon'
-};
-
 function readJsonBody(req) {
     return new Promise((resolve, reject) => {
         let data = '';
@@ -523,47 +484,20 @@ function sendJson(res, status, obj) {
 ensureSdkCompiled();
 const studio = createStudioApi({ root: ROOT, sdkBuildDir: SDK_BUILD, loadExamples });
 
-/** Only this site may call the API: blocks other websites (CSRF) and DNS rebinding. */
-function isTrustedRequest(req) {
-    const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
-    if (!hosts.includes(String(req.headers.host || '').toLowerCase())) return false;
-    const origin = req.headers.origin;
-    if (origin && !hosts.some(h => origin === `http://${h}`)) return false;
-    const site = req.headers['sec-fetch-site'];
-    if (site && !['same-origin', 'none'].includes(site)) return false;
-    return req.method !== 'POST' || /^application\/json\b/.test(req.headers['content-type'] || '');
-}
-
-/** Live diagnostics for the lesson editor, using the same wrapping rules as a real run. */
-async function checkLessonCode(body) {
-    const code = String(body.code || '');
-    const prep = prepareSources(code, body.mode === 'snippet' ? 'snippet' : 'activity', body.widgets || []);
-    const lang = await studio.getLang();
-    const res = await lang.check({
-        cp: 'sim',
-        files: [{ path: 'R.java', text: prep.rSource }, { path: prep.mainFileName, text: prep.finalJavaSource }]
-    });
-    const lineCount = code.split('\n').length;
-    return res.diagnostics
-        .filter(d => d.path === prep.mainFileName)
-        .map(d => ({
-            line: d.line - prep.lineOffset, col: d.col, endLine: d.endLine - prep.lineOffset, endCol: d.endCol,
-            severity: d.severity, code: d.code, message: d.message, hint: turkishHintForError(d.message)
-        }))
-        .filter(d => d.line >= 1 && d.line <= lineCount);
-}
+/** Completion, live errors and the rest of the studio's code help for the lesson editor. */
+const lessonLang = createLessonLang({ getLang: studio.getLang, prepareSources });
 
 const server = http.createServer(async (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (urlPath.startsWith('/api/')) {
-        if (!isTrustedRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
+        if (!isTrustedRequest(req, PORT)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
         if (await studio.handle(req, res)) return;
     }
 
-    if (req.method === 'POST' && urlPath === '/api/check') {
+    if (req.method === 'POST' && urlPath.startsWith('/api/lesson/')) {
         try {
-            return sendJson(res, 200, { ok: true, diagnostics: await checkLessonCode(await readJsonBody(req)) });
+            return sendJson(res, 200, { ok: true, result: await lessonLang(urlPath.slice('/api/lesson/'.length), await readJsonBody(req)) });
         } catch (err) {
             return sendJson(res, 400, { ok: false, error: err.message });
         }
@@ -685,19 +619,8 @@ const server = http.createServer(async (req, res) => {
 
     // Serve static files from public/
     const rel = urlPath === '/' ? 'index.html' : (urlPath === '/studio' ? 'studio.html' : urlPath.replace(/^\/+/, ''));
-    const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
-    if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Not found');
-        return;
-    }
-
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-        'Content-Type': MIME[ext] || 'application/octet-stream',
-        'Cache-Control': 'no-store'
-    });
-    fs.createReadStream(filePath).pipe(res);
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    serveFile(res, PUBLIC_DIR, rel);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

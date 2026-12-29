@@ -45,7 +45,7 @@
       });
     },
 
-    wizard(app, { template = 'empty', exampleId = '', name = '' } = {}) {
+    wizard(app, { template = 'empty', exampleId = '', name = '', source = null } = {}) {
       const pkg = (n) => 'com.' + (prefs.company || 'ornek') + '.' + (slug(n) || 'uygulamam');
       const first = name || L('Uygulamam', 'My App');
       const body = el(`<div class="wz">${exampleId ? '' : `<div class="wl-tpl" role="radiogroup" aria-label="${L('Şablon', 'Template')}">${app.templates.map(t => card(t, t.id === template)).join('')}</div>`}
@@ -62,7 +62,7 @@
         actions: [{ label: L('Vazgeç', 'Cancel') }, { label: L('Oluştur', 'Create'), primary: true, run: async (d) => {
           try {
             const packageName = k('pkg').value.trim();
-            const r = await api('create', { appName: k('name').value, packageName, minSdk: Number(k('min').value), template: exampleId ? 'example' : template, exampleId: exampleId || undefined });
+            const r = await api('create', { appName: k('name').value, packageName, minSdk: Number(k('min').value), template: exampleId ? 'example' : template, exampleId: exampleId || undefined, source: source || undefined });
             const m = /^com\.([a-z][a-z0-9_]*)\./.exec(packageName);
             if (m) { prefs.company = m[1]; savePrefs(); }
             await app.refreshState();
@@ -80,9 +80,9 @@
     },
     async examples(app) {
       let list;
-      try { const r = await fetch('/api/examples'); list = (await r.json()).examples; } catch (_) { toast(L('Örnekler alınamadı', 'Could not load the examples'), 'error'); return; }
+      try { list = (await api('examples')).examples; } catch (_) { toast(L('Örnekler alınamadı', 'Could not load the examples'), 'error'); return; }
       const body = el(`<div class="rp"><input type="search" placeholder="${L('Örnek ara', 'Search examples')}" autofocus><div class="rp-list"></div></div>`);
-      const draw = () => { const q = body.querySelector('input').value.toLocaleLowerCase('tr'); body.querySelector('.rp-list').innerHTML = list.filter(e => (e.title + (e.category || '')).toLocaleLowerCase('tr').includes(q)).map(e => `<button type="button" data-v="${esc(e.id)}"><b>${esc(e.title)}</b><small>${esc(e.category || '')}</small></button>`).join('') || `<p class="tw-empty">${L('Sonuç yok', 'No results')}</p>`; };
+      const draw = () => { const q = body.querySelector('input').value.toLocaleLowerCase('tr'); body.querySelector('.rp-list').innerHTML = list.filter(e => (e.title + e.unit).toLocaleLowerCase('tr').includes(q)).map(e => `<button type="button" data-v="${esc(e.id)}"><b>${esc(e.title)}</b><small>${esc(e.unit)}</small></button>`).join('') || `<p class="tw-empty">${L('Sonuç yok', 'No results')}</p>`; };
       body.querySelector('input').addEventListener('input', draw);
       draw();
       const d = dialog({ title: L('Ders örneğinden başla', 'Start from a lesson example'), body, wide: true });
