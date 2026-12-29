@@ -2,6 +2,15 @@
 
 ## 2026-12-29
 
+- Upgraded the VS Code extension to **v3.1.0** with the same breakpoint debugger, shown in VS Code's own debug windows:
+  - Click left of a line number for a breakpoint and press `F5` (no `launch.json` needed), use the bug button above the editor or on the phone, or `Ctrl+Alt+F5`.
+  - Continue, step over, into and out, pause, restart, stop, run to cursor, conditional breakpoints, call stack, variables, watches, debug console, changing values, values under the mouse and at the ends of the lines.
+  - Pauses on the line that would crash the app, or on every exception. Log messages and crashes also appear in the debug console.
+  - "Run on save" does not restart an app that is being debugged.
+  - The VS Code test now covers the debugger.
+- Fixed a breakpoint on a line typed after the app was started: it jumped to the start of the class. It now stays and is marked as not active until the next start.
+- Fixed a crash being written to Logcat twice.
+
 - Project Studio has a breakpoint debugger:
   - Click a line number to add or remove a breakpoint; right-click it for a condition, to disable it or to run to that line. Breakpoints are kept per project and stay on their line while the code changes.
   - Start with the bug button or `Shift+F9`. `F9` continues, `F8` steps over, `F7` steps into, `Shift+F8` steps out, `Alt+F9` runs to the cursor, `Ctrl+F2` stops.

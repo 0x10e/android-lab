@@ -233,7 +233,8 @@
       ws.save = () => ws.saveAll();
       this.dock.show = (id) => { if (id === 'problems') bridge.post('problems'); };
       bridge.on('text', ({ path, text }) => { if (ws.project) ws.setText(path, text, 'host'); });
-      bridge.on('run', ({ activity, debug }) => { if (ws.project) this.phone.run(activity, { debug }); });
+      bridge.on('run', async ({ activity, debug, id }) => { const ok = ws.project ? await this.phone.run(activity, { debug }) : false; bridge.post('ran', { id, ok }); });
+      bridge.on('stopped', () => { this.phone.setRunning(false); this.phone.idle(); });
       bridge.on('select', ({ offset }) => { const t = this.active; const n = t && t.design && t.design.tree && X.nodeAtOffset(t.design.tree, offset); if (n) { this.fromCode = true; t.design.select(X.pathOf(n)); this.fromCode = false; } });
       if (solo === 'phone') {
         const box = el('<div class="solo-phone"><header></header></div>');

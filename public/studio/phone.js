@@ -102,23 +102,28 @@
 
     setRunning(on) { this.running = on; this.actions.querySelector('[data-a=run] .ic').outerHTML = icon(on ? 'refresh' : 'run'); this.actions.querySelector('[data-a=stop]').disabled = !on; this.onState(on); }
 
+    /** Resolves with whether the app started. A debug run waits for a start that is under way. */
     async run(activity, { debug = false } = {}) {
-      if (this.starting || !this.ws.project) return;
-      this.starting = true;
+      while (debug && this.starting) await this.starting;
+      if (this.starting || !this.ws.project) return false;
+      this.starting = this.start(activity, debug);
+      try { return await this.starting; } finally { this.starting = null; }
+    }
+    async start(activity, debug) {
       this.mode = debug;
       const id = this.ws.project.id;
       this.message(`<i class="av-spinner"></i><p>${L('Derleniyor ve başlatılıyor…', 'Compiling and starting…')}</p>`);
       try {
-        if (!(await this.beforeRun())) { this.idle(); return; }
+        if (!(await this.beforeRun())) { this.idle(); return false; }
         const r = await api('run', { id, activity, debug });
-        if (!this.ws.project || this.ws.project.id !== id) return;
+        if (!this.ws.project || this.ws.project.id !== id) return false;
         if (!r.ok) {
           this.setRunning(false);
           const n = r.diagnostics.filter(d => d.severity === 'error').length;
           this.message(`<b class="ph-bad">${L(`${n} derleme hatası`, `${n} compile error${n === 1 ? '' : 's'}`)}</b><p>${esc(r.diagnostics[0] ? r.diagnostics[0].message : '')}</p><button type="button" class="st-btn" data-p>${L('Hatalara git', 'Show problems')}</button>`);
           this.layer.querySelector('[data-p]').addEventListener('click', () => this.onCompileError(r.diagnostics));
           this.onCompileError(r.diagnostics);
-          return;
+          return false;
         }
         this.pending.clear();
         this.sent.clear();
@@ -126,10 +131,12 @@
         this.setRunning(true);
         this.onLogs([{ level: 'I', tag: 'Studio', message: (debug ? L('Hata ayıklama ile başlatıldı', 'Started in the debugger') : L('Başlatıldı', 'Started')) + ` (${r.ms} ms)`, time: Date.now() }], true);
         this.apply(r.screen);
+        return true;
       } catch (e) {
         this.setRunning(false);
         this.message(`<b class="ph-bad">${L('Başlatılamadı', 'Could not start')}</b><p>${esc(errorText(e))}</p>`);
-      } finally { this.starting = false; }
+        return false;
+      }
     }
     async stop() { if (!this.running) return; this.setRunning(false); this.idle(); await api('stop', { id: this.ws.project.id }).catch(() => {}); }
     /** Follows the debugger: a paused app shows where it is paused and takes no touches. */
@@ -272,7 +279,9 @@
     }
     /** Toasts, logs and warnings are delivered once, so they are handled even for an old screen. */
     side(screen) {
-      const logs = (screen.logs || []).slice();
+      const c = screen.crashed;
+      const logs = (screen.logs || []).map(l => (c && l.tag === 'AndroidRuntime' ? { ...l, file: c.file, line: c.line } : l));
+      if (c && !logs.some(l => l.level === 'E' && /^(AndroidRuntime|ActivityManager)$/.test(l.tag))) logs.push({ level: 'E', tag: 'AndroidRuntime', message: 'FATAL EXCEPTION: main\n' + (c.stack || c.message), time: Date.now(), file: c.file, line: c.line });
       for (const w of screen.warnings || []) logs.push({ level: 'W', tag: 'Studio', message: w, time: Date.now() });
       if (screen.external) { this.toast(L('Dış uygulama açılırdı: ', 'Would open another app: ') + [screen.external.action, screen.external.data].filter(Boolean).join(' '), 3500); logs.push({ level: 'I', tag: 'Intent', message: `${screen.external.action} ${screen.external.data || ''}`, time: Date.now() }); }
       if (logs.length) this.onLogs(logs);
@@ -288,7 +297,6 @@
     crash(screen) {
       const c = screen.crashed;
       this.setRunning(false);
-      this.onLogs([{ level: 'E', tag: 'AndroidRuntime', message: 'FATAL EXCEPTION: main\n' + (c.stack || c.message), time: Date.now(), file: c.file, line: c.line }]);
       this.message(`<b class="ph-bad">${L(`${esc(this.ws.project.name)} durdu`, `${esc(this.ws.project.name)} has stopped`)}</b><p class="ph-ex">${esc(c.message)}</p>${c.file ? `<button type="button" class="st-btn st-primary" data-g>${esc(c.file.split('/').pop())}:${c.line}</button>` : ''}<button type="button" class="st-btn" data-r>${L('Yeniden başlat', 'Restart')}</button>`);
       const g = this.layer.querySelector('[data-g]');
       if (g) g.addEventListener('click', () => this.goTo(c.file, c.line));

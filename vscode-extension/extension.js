@@ -11,6 +11,7 @@ const { detectAndroidProject } = require('./lib/projectManager');
 const { textDiff } = require('./lib/studioEngine');
 const { StudioLanguage, ranger, docText, keyOf } = require('./lib/studioLanguage');
 const { StudioPanels } = require('./lib/studioPanels');
+const { StudioDebug } = require('./lib/debugAdapter');
 
 const {
     listDevices,
@@ -369,8 +370,10 @@ function activate(context) {
         },
         changed: () => projectProvider.refresh()
     });
-    const panels = new StudioPanels({ api, output: outputChannel, getHost, icon: vscode.Uri.file(path.join(context.extensionPath, 'media', 'tab-icon.svg')), rootOf: (f) => language.rootOf(f), run: (root) => runProject(root) });
+    const panels = new StudioPanels({ api, output: outputChannel, getHost, icon: vscode.Uri.file(path.join(context.extensionPath, 'media', 'tab-icon.svg')), rootOf: (f) => language.rootOf(f), run: (root) => runProject(root), debug: (root) => debug.start(root) });
     panels.register(context);
+    const debug = new StudioDebug({ api, language, panels, lang: () => (store.get()[LOOK] || {}).lang || 'tr', projectRoot: () => { const p = getActiveProject(); return p ? path.resolve(p.rootDir) : ''; } });
+    debug.register(context);
 
     const widgetsByKey = new Map();
     const prefsByFile = new Map();
@@ -607,8 +610,7 @@ function activate(context) {
 
     /** Starts the app of a project on the virtual phone. activity: full class name, or nothing for the launcher. */
     async function runProject(root, activity) {
-        const p = await panels.show('phone', root);
-        panels.whenReady(p, () => panels.send(p, 'run', { activity }));
+        await panels.runPhone(root, { activity });
     }
 
     async function runActive() {
@@ -877,6 +879,11 @@ function activate(context) {
             if (ws.kind(rel) === 'layout') rel = ws.layoutOwner(rel);
             if (!/Activity\.java$/.test(rel || '')) { vscode.window.showInformationMessage('Önce bir Activity veya layout dosyası aç.'); return; }
             await runProject(root, rel.slice(ws.project.srcPrefix.length).replace(/\.java$/, '').split('/').join('.'));
+        }),
+        vscode.commands.registerCommand('mobilLab.debugApp', async () => {
+            const { project } = runTarget();
+            if (project) await debug.start(path.resolve(project.rootDir));
+            else vscode.window.showWarningMessage('Hata ayıklamak için bir Android projesinin dosyasını aç. Tek dosyalık ders örneklerinde hata ayıklama yok.');
         }),
         vscode.commands.registerCommand('mobilLab.newAndroidProject', async () => {
             const appName = await vscode.window.showInputBox({ prompt: 'Uygulama Adı (App Name)', value: 'Uygulamam', ignoreFocusOut: true });
@@ -1162,8 +1169,8 @@ function activate(context) {
             if (doc.languageId === 'xml') widgetsProvider.refresh();
             const project = projectOf(doc);
             if (!config().get('runOnSave', false)) return;
-            // A project restarts only while its phone is open.
-            if (project) { if (panels.get('phone', path.resolve(project.rootDir))) runProject(path.resolve(project.rootDir)); } else if (doc.languageId === 'java') runLesson(doc);
+            // A project restarts only while its phone is open, and never in the middle of debugging.
+            if (project) { const root = path.resolve(project.rootDir); if (panels.get('phone', root) && !debug.active(root)) runProject(root); } else if (doc.languageId === 'java') runLesson(doc);
         }),
         vscode.workspace.onDidChangeTextDocument((ev) => {
             if (!liveModeEnabled || ev.document.languageId !== 'java' || !phonePanel || !ev.contentChanges.length || projectOf(ev.document)) return;
@@ -1172,7 +1179,7 @@ function activate(context) {
             liveDebounceTimer = setTimeout(() => runLesson(ev.document), 700);
         })
     );
-    return { api, language, panels };
+    return { api, language, panels, debug };
 }
 
 function deactivate() {}

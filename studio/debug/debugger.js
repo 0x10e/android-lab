@@ -60,8 +60,9 @@ class Debugger {
     _look(job) { return this._run(() => { if (!this.paused) throw new Error('not-paused'); return job(); }); }
 
     /* ---------- breakpoints ---------- */
-    /** The line where a breakpoint can stop: the line itself or the next one with code. 0 when there is none. */
+    /** The line where a breakpoint can stop: the line itself or the next one with code. 0 when there is none, also for a line (0) that the running app does not have. */
     lineFor(path, line) {
+        if (!line) return 0;
         let best = 0;
         for (const c of this.classes.values()) if (c.path === path) for (const m of c.methods) for (const l of m.stops.keys()) if (l >= line && (!best || l < best)) best = l;
         return best;

@@ -14,7 +14,7 @@ const { docText, toOffset, ranger, keyOf } = require('./studioLanguage');
 const TITLES = { full: 'Android Stüdyo', phone: 'Sanal Telefon' };
 const isPhysicalFile = (d) => d.uri.scheme === 'file' && !d.isClosed;
 
-/** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root) } */
+/** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root), debug(root) }. onLogs(root, lines) may be set later. */
 class StudioPanels {
     constructor(options) {
         Object.assign(this, options);
@@ -54,9 +54,9 @@ class StudioPanels {
 
     async attach(panel, mode, root, rel) {
         const key = this.key(mode, root, rel);
-        const p = { mode, root, rel, panel, ready: false, waiting: [], own: 0 };
+        const p = { mode, root, rel, panel, ready: false, waiting: [], runs: new Map(), own: 0 };
         this.panels.set(key, p);
-        panel.onDidDispose(() => { this.panels.delete(key); });
+        panel.onDidDispose(() => { this.panels.delete(key); for (const done of p.runs.values()) done(false); });
         panel.webview.options = { enableScripts: true };
         panel.iconPath = this.icon;
         const host = await this.getHost();
@@ -68,6 +68,16 @@ class StudioPanels {
     send(p, type, data = {}) { p.panel.webview.postMessage({ type, ...data }); }
     /** Runs a job once the page has loaded its project. */
     whenReady(p, job) { if (p.ready) job(); else p.waiting.push(job); }
+
+    /** Runs the app on the phone; resolves with whether it started. data: { activity, debug } */
+    async runPhone(root, data) {
+        const p = await this.show('phone', root);
+        return new Promise((resolve) => {
+            const id = crypto.randomUUID();
+            p.runs.set(id, resolve);
+            this.whenReady(p, () => this.send(p, 'run', { ...data, id }));
+        });
+    }
 
     /* ---------- documents ---------- */
     documents(root) { return vscode.workspace.textDocuments.filter(d => isPhysicalFile(d) && this.rootOf(d.uri.fsPath) === root); }
@@ -129,8 +139,10 @@ class StudioPanels {
             break;
         }
         case 'run': await this.run(p.root); break;
+        case 'debug': await this.debug(p.root); break;
+        case 'ran': if (p.runs.has(m.id)) { p.runs.get(m.id)(m.ok); p.runs.delete(m.id); } break;
         case 'problems': await vscode.commands.executeCommand('workbench.actions.view.problems'); break;
-        case 'logs': for (const l of m.lines) this.output.appendLine(`${l.level}/${l.tag}: ${l.message}`); break;
+        case 'logs': for (const l of m.lines) this.output.appendLine(`${l.level}/${l.tag}: ${l.message}`); if (this.onLogs) this.onLogs(p.root, m.lines); break;
         case 'external': if (/^https?:/.test(m.url)) await vscode.env.openExternal(vscode.Uri.parse(m.url)); break;
         case 'folder': await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(m.dir), { forceNewWindow: Boolean(vscode.workspace.workspaceFolders) }); break;
         case 'download': {

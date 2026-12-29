@@ -1,7 +1,7 @@
 /*
  * node vscode-extension/test/run.js
  * Builds the .vsix, installs it into a separate VS Code profile in the temp folder and runs host/test.js there.
- * Your own VS Code, its settings and extensions are not touched. --keep leaves the window open for a look
+ * Your own VS Code, its settings and extensions are not touched. --keep leaves the window open for a look, with an app paused in the debugger
  * (create a file named "stop" in the printed out folder to end) and opens the debugging port 9337.
  */
 const fs = require('fs');

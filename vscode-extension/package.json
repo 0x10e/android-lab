@@ -1,8 +1,8 @@
 {
   "name": "mobil-uygulamalar-lab",
   "displayName": "Mobil Android Studio — VS Code Android IDE",
-  "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: gercek android.jar ile kod tamamlama, canli hata denetimi ve hizli duzeltmeler, surukle-birak tasarim editoru, sanal telefon, imzali APK derleme, ADB cihaz/emulator, Logcat ve 27 MEB ornegi.",
-  "version": "3.0.0",
+  "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: gercek android.jar ile kod tamamlama, canli hata denetimi ve hizli duzeltmeler, surukle-birak tasarim editoru, sanal telefon, kesme noktali hata ayiklama, imzali APK derleme, ADB cihaz/emulator, Logcat ve 27 MEB ornegi.",
+  "version": "3.1.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"
@@ -23,11 +23,15 @@
     "toast",
     "meb",
     "mobil uygulamalar",
-    "simulator"
+    "simulator",
+    "debugger"
   ],
   "activationEvents": [
     "onLanguage:java",
     "onLanguage:xml",
+    "onDebugResolve:mobilLab",
+    "onDebugInitialConfigurations",
+    "onDebugDynamicConfigurations:mobilLab",
     "onWebviewPanel:mobilLab.full",
     "onWebviewPanel:mobilLab.design",
     "onWebviewPanel:mobilLab.phone",
@@ -64,6 +68,41 @@
         }
       ]
     },
+    "breakpoints": [
+      {
+        "language": "java"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "mobilLab",
+        "label": "Mobil Lab (Sanal Telefon)",
+        "languages": [
+          "java"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "project": {
+                "type": "string",
+                "description": "Android projesinin klasörü. Boş bırakılırsa açık dosyanın projesi kullanılır."
+              },
+              "activity": {
+                "type": "string",
+                "description": "Açılacak ekranın tam sınıf adı (com.ornek.uygulama.IkinciActivity). Boş bırakılırsa uygulamanın ilk ekranı açılır."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "mobilLab",
+            "request": "launch",
+            "name": "Uygulamada Hata Ayıkla (Sanal Telefon)"
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "mobilLab.newAndroidProject",
@@ -174,6 +213,12 @@
         "icon": "$(play)"
       },
       {
+        "command": "mobilLab.debugApp",
+        "title": "Uygulamada Hata Ayıkla (Kesme Noktaları)",
+        "category": "Mobil Lab",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "mobilLab.runCurrentActivity",
         "title": "Açık Ekranı Çalıştır",
         "category": "Mobil Lab",
@@ -269,6 +314,11 @@
           "command": "mobilLab.runActiveFile",
           "when": "resourceLangId == java || resourcePath =~ /[\\\\/]res[\\\\/]/",
           "group": "navigation@1"
+        },
+        {
+          "command": "mobilLab.debugApp",
+          "when": "resourceLangId == java || resourcePath =~ /[\\\\/]res[\\\\/]/",
+          "group": "navigation@1.5"
         },
         {
           "command": "mobilLab.openDesign",
@@ -483,6 +533,11 @@
         "command": "mobilLab.runActiveFile",
         "key": "ctrl+alt+r",
         "when": "editorTextFocus && (editorLangId == java || editorLangId == xml)"
+      },
+      {
+        "command": "mobilLab.debugApp",
+        "key": "ctrl+alt+f5",
+        "when": "!inDebugMode"
       },
       {
         "command": "mobilLab.runCurrentActivity",

@@ -353,7 +353,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         if (b.op === 'breakpoints') {
             const list = Array.isArray(b.breakpoints) ? b.breakpoints : [];
             const setup = {
-                breakpoints: list.map(x => ({ id: String(x.id), path: String(x.path), line: Number(x.line) || 1, condition: String(x.condition || '').trim() })),
+                breakpoints: list.map(x => ({ id: String(x.id), path: String(x.path), line: Number(x.line) || 0, condition: String(x.condition || '').trim() })),
                 exceptions: ['uncaught', 'all'].includes(b.exceptions) ? b.exceptions : 'none', muted: Boolean(b.muted), lang: b.lang === 'en' ? 'en' : 'tr'
             };
             debugSetup.set(id, setup);

@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILES = ['xml', 'syntax', 'editor', 'android', 'render', 'workspace', 'intel'];
+const FILES = ['xml', 'syntax', 'editor', 'android', 'render', 'workspace', 'intel', 'debug'];
 const scripts = new Map();
 
 function loadScript(publicDir, name) {
@@ -32,6 +32,7 @@ function createWorld({ publicDir, api = null, lang = 'tr', host = {} }) {
             esc: (s) => String(s == null ? '' : s), el: () => null, dialog: () => {}, prompt: (o) => host.prompt(o), confirm: (o) => host.confirm(o),
             menu: (_x, _y, items) => host.menu(items.filter(i => i && i !== '-')), toast: (text, kind, action) => host.toast(text, kind, action)
         },
+        StudioTools: {},
         fetch: async (url, options) => {
             const action = String(url).replace(/^\/api\/studio\//, '');
             try {
@@ -82,6 +83,7 @@ class StudioEngine {
             moveFile: (from, to) => host.moveFile(from, to),
             removePath: (file, uses) => host.removePath(file, uses),
             showInDesign: (file, nodePath) => host.showInDesign(file, nodePath),
+            debug: { hover: async () => null }, // VS Code shows the values of a paused app itself
             dock: { show() {} }, find: { show: (title, items) => host.showUses(title, items) }
         };
         this.intel = new world.StudioIntel(this.app);

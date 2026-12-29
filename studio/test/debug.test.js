@@ -313,8 +313,8 @@ test('conditions, loops, chained calls, changes while the app runs, and muting',
     await debug('resume');
     assert.equal(text((await screen()).screen), 'ab', 'a call over several lines stops once');
 
-    const news = await breakpoints([{ line: lineOf('DONGU') - 1 }, { line: 9999 }]);
-    assert.deepEqual(news.breakpoints.map(b => b.verified), [true, false]);
+    const news = await breakpoints([{ line: lineOf('DONGU') - 1 }, { line: 9999 }, { line: 0 }]);
+    assert.deepEqual(news.breakpoints.map(b => b.verified), [true, false, false], 'line 0: typed after the app was started');
     await menu(1);
     p = await paused();
     assert.equal(where(p), 'onOptionsItemSelected:' + (lineOf('DONGU') - 1));
