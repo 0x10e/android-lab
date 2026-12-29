@@ -1,38 +1,28 @@
 package android.widget;
 
-import java.util.ArrayList;
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.util.AttributeSet;
+import com.lab.LabFormat;
+
 import java.util.List;
 
-public class ListView extends AdapterView<ArrayAdapter<?>> {
-    private ArrayAdapter<?> adapter;
-    private AdapterView.OnItemClickListener itemClickListener;
+public class ListView extends AbsListView {
+    public ListView() { super(); }
+    public ListView(Context context) { super(context); }
+    public ListView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public ListView(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
-    public void setAdapter(ArrayAdapter<?> adapter) {
-        this.adapter = adapter;
-    }
+    public void setDivider(Drawable divider) { labAttr("android:divider", divider == null ? "@null" : divider.labXml()); }
+    public void setDividerHeight(int height) { labAttr("android:dividerHeight", LabFormat.dp(height)); }
 
-    public ArrayAdapter<?> getAdapter() {
-        return this.adapter;
-    }
-
-    @Override
-    public Object getItemAtPosition(int position) {
-        if (adapter == null || position < 0 || position >= adapter.getCount()) return null;
-        return adapter.getItem(position);
-    }
+    /* LabRunner */
 
     public List<String> getItems() {
-        if (adapter == null) return new ArrayList<>();
-        return adapter.getStringItems();
-    }
-
-    public void setOnItemClickListener(AdapterView.OnItemClickListener listener) {
-        this.itemClickListener = listener;
+        return labTexts(getAdapter());
     }
 
     public void performItemClick(int position) {
-        if (itemClickListener != null && adapter != null && position >= 0 && position < adapter.getCount()) {
-            itemClickListener.onItemClick(this, this, position, position);
-        }
+        labItemClick(position);
     }
 }

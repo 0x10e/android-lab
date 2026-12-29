@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFile, execFileSync } = require('child_process');
+const { createStudioApi } = require('./studio/api');
 
 const ROOT = __dirname;
 const SDK_SRC = path.join(ROOT, 'android-sdk', 'src');
@@ -520,9 +521,53 @@ function sendJson(res, status, obj) {
 }
 
 ensureSdkCompiled();
+const studio = createStudioApi({ root: ROOT, sdkBuildDir: SDK_BUILD, loadExamples });
+
+/** Only this site may call the API: blocks other websites (CSRF) and DNS rebinding. */
+function isTrustedRequest(req) {
+    const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+    if (!hosts.includes(String(req.headers.host || '').toLowerCase())) return false;
+    const origin = req.headers.origin;
+    if (origin && !hosts.some(h => origin === `http://${h}`)) return false;
+    const site = req.headers['sec-fetch-site'];
+    if (site && !['same-origin', 'none'].includes(site)) return false;
+    return req.method !== 'POST' || /^application\/json\b/.test(req.headers['content-type'] || '');
+}
+
+/** Live diagnostics for the lesson editor, using the same wrapping rules as a real run. */
+async function checkLessonCode(body) {
+    const code = String(body.code || '');
+    const prep = prepareSources(code, body.mode === 'snippet' ? 'snippet' : 'activity', body.widgets || []);
+    const lang = await studio.getLang();
+    const res = await lang.check({
+        cp: 'sim',
+        files: [{ path: 'R.java', text: prep.rSource }, { path: prep.mainFileName, text: prep.finalJavaSource }]
+    });
+    const lineCount = code.split('\n').length;
+    return res.diagnostics
+        .filter(d => d.path === prep.mainFileName)
+        .map(d => ({
+            line: d.line - prep.lineOffset, col: d.col, endLine: d.endLine - prep.lineOffset, endCol: d.endCol,
+            severity: d.severity, code: d.code, message: d.message, hint: turkishHintForError(d.message)
+        }))
+        .filter(d => d.line >= 1 && d.line <= lineCount);
+}
 
 const server = http.createServer(async (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
+
+    if (urlPath.startsWith('/api/')) {
+        if (!isTrustedRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
+        if (await studio.handle(req, res)) return;
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/check') {
+        try {
+            return sendJson(res, 200, { ok: true, diagnostics: await checkLessonCode(await readJsonBody(req)) });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, error: err.message });
+        }
+    }
 
     if (req.method === 'GET' && urlPath === '/api/health') {
         return sendJson(res, 200, { ok: true, jdkBin: JDK.binDir });
@@ -639,7 +684,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Serve static files from public/
-    const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    const rel = urlPath === '/' ? 'index.html' : (urlPath === '/studio' ? 'studio.html' : urlPath.replace(/^\/+/, ''));
     const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
     if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -662,3 +707,6 @@ server.listen(PORT, '127.0.0.1', () => {
     console.log(`  JDK  : ${JDK.binDir}`);
     console.log(`=======================================================\n`);
 });
+
+process.on('exit', () => studio.dispose());
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));

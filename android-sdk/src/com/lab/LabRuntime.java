@@ -1,0 +1,548 @@
+package com.lab;
+
+import android.app.Activity;
+import android.app.Application;
+import android.app.Dialog;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
+
+import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Process-wide state of a LabSession: activity stack, dialogs, resources and pending output.
+ * Everything except the output queues belongs to the UI thread.
+ */
+public final class LabRuntime {
+    /** One entry of the back stack. */
+    public static final class ActivityRecord {
+        static final int CREATED = 1, STARTED = 2, RESUMED = 3, PAUSED = 4, STOPPED = 5, DESTROYED = 6;
+
+        public final String className;
+        public Intent intent;
+        public Activity activity;
+        public boolean finishing;
+        public int resultCode = Activity.RESULT_CANCELED;
+        public Intent resultData;
+        int state;
+        ActivityRecord caller;
+        int requestCode = -1;
+        final List<Object[]> results = new ArrayList<>();
+
+        ActivityRecord(String className, Intent intent) {
+            this.className = className;
+            this.intent = intent;
+        }
+
+        public boolean isResumed() { return state == RESUMED; }
+        public boolean isDestroyed() { return state == DESTROYED; }
+    }
+
+    /** True only inside LabSession; LabRunner keeps the flat widget model. */
+    public static volatile boolean active;
+    public static volatile Thread uiThread;
+    public static final LabResources res = new LabResources();
+    public static String packageName = "";
+    public static String appName = "";
+    public static boolean landscape;
+    public static boolean background;
+    static String launcher = "";
+
+    static final List<ActivityRecord> stack = new ArrayList<>();
+    static final List<Dialog> dialogs = new ArrayList<>();
+    private static final Map<String, String> labels = new LinkedHashMap<>();
+    private static final ArrayDeque<Runnable> ops = new ArrayDeque<>();
+    private static Handler handler;
+    private static Application application;
+
+    private static final Object outLock = new Object();
+    private static final int MAX_LOGS = 1000;
+    private static final int MAX_STDOUT = 200_000;
+    private static List<Object> toasts = new ArrayList<>();
+    private static List<Object> logs = new ArrayList<>();
+    private static List<Object> warnings = new ArrayList<>();
+    private static StringBuilder stdout = new StringBuilder();
+    private static final Set<String> warned = new HashSet<>();
+    private static final List<Toast> unshown = new ArrayList<>();
+    private static Map<String, Object> external;
+    private static int droppedLogs;
+    private static volatile boolean waking;
+    static Runnable snackbarAction;
+
+    private static final Map<String, Map<String, Object>> prefs = new LinkedHashMap<>();
+    private static boolean prefsChanged = true;
+
+    private LabRuntime() {}
+
+    static void init(Map<String, Object> spec, Map<String, Object> savedPrefs) {
+        active = true;
+        uiThread = Thread.currentThread();
+        packageName = LabJson.str(spec.get("packageName"));
+        appName = LabJson.str(spec.get("appName"));
+        launcher = LabJson.str(spec.get("launcherActivity"));
+        for (Object a : LabJson.list(spec.get("activities"))) {
+            Map<String, Object> m = LabJson.map(a);
+            labels.put(LabJson.str(m.get("fqName")), LabJson.str(m.get("label")));
+        }
+        res.load(spec);
+        loadPrefs(savedPrefs);
+    }
+
+    public static Application application() {
+        if (application == null) application = new Application();
+        return application;
+    }
+
+    public static Handler handler() {
+        if (handler == null) handler = new Handler(Looper.getMainLooper());
+        return handler;
+    }
+
+    /* ---------- output ---------- */
+
+    public static void warn(String text) {
+        synchronized (outLock) {
+            if (warned.add(text)) warnings.add(text);
+        }
+    }
+
+    public static void toast(String text, boolean isLong, String action, Runnable onAction) {
+        Map<String, Object> t = new LinkedHashMap<>();
+        t.put("text", text);
+        t.put("duration", isLong ? "long" : "short");
+        if (action != null) t.put("action", action);
+        synchronized (outLock) {
+            if (toasts.size() < 100) toasts.add(t);
+        }
+        if (action != null) snackbarAction = onAction;
+    }
+
+    public static void toastCreated(Toast t) {
+        synchronized (outLock) {
+            if (unshown.size() < 100) unshown.add(t);
+        }
+    }
+
+    public static void log(String level, String tag, String message) {
+        Map<String, Object> l = new LinkedHashMap<>();
+        l.put("level", level);
+        l.put("tag", tag == null ? "" : tag);
+        l.put("message", message == null ? "null" : message.length() > 8000 ? message.substring(0, 8000) + "..." : message);
+        l.put("time", System.currentTimeMillis());
+        synchronized (outLock) {
+            if (logs.size() < MAX_LOGS) logs.add(l);
+            else droppedLogs++;
+        }
+        wake();
+    }
+
+    /** Makes output or progress of a background thread visible without waiting for the next event. */
+    public static void wake() {
+        if (!active || waking || Thread.currentThread() == uiThread) return;
+        waking = true;
+        handler().post(() -> waking = false);
+    }
+
+    static void print(String text) {
+        synchronized (outLock) {
+            if (stdout.length() < MAX_STDOUT) stdout.append(text);
+        }
+    }
+
+    static boolean hasOutput() {
+        synchronized (outLock) {
+            return !toasts.isEmpty() || !logs.isEmpty() || !warnings.isEmpty() || stdout.length() > 0 || external != null;
+        }
+    }
+
+    /** Moves everything collected since the last call into one JSON-ready map. */
+    static Map<String, Object> takeOutput() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        synchronized (outLock) {
+            for (Toast t : unshown) {
+                if (!t.isShown()) warnings.add("Toast.makeText(\"" + t.getText() + "\") oluşturuldu ama .show() çağrılmadı.");
+            }
+            unshown.clear();
+            if (droppedLogs > 0) warnings.add(droppedLogs + " log satırı gösterilmedi: çok fazla log yazılıyor.");
+            droppedLogs = 0;
+            out.put("toasts", toasts);
+            out.put("logs", logs);
+            out.put("stdout", stdout.toString());
+            out.put("warnings", warnings);
+            out.put("external", external);
+            toasts = new ArrayList<>();
+            logs = new ArrayList<>();
+            warnings = new ArrayList<>();
+            stdout = new StringBuilder();
+            external = null;
+        }
+        return out;
+    }
+
+    /* ---------- SharedPreferences ---------- */
+
+    private static void loadPrefs(Map<String, Object> saved) {
+        for (Map.Entry<String, Object> file : saved.entrySet()) {
+            Map<String, Object> store = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> e : LabJson.map(file.getValue()).entrySet()) {
+                Map<String, Object> m = LabJson.map(e.getValue());
+                Object v = m.get("value");
+                String s = LabJson.str(v);
+                try {
+                    switch (LabJson.str(m.get("type"))) {
+                        case "int": store.put(e.getKey(), (int) Double.parseDouble(s)); break;
+                        case "long": store.put(e.getKey(), v instanceof Number ? ((Number) v).longValue() : Long.parseLong(s)); break;
+                        case "float": store.put(e.getKey(), Float.parseFloat(s)); break;
+                        case "boolean": store.put(e.getKey(), Boolean.parseBoolean(s)); break;
+                        case "string": store.put(e.getKey(), s); break;
+                        case "stringSet":
+                            Set<String> set = new LinkedHashSet<>();
+                            for (Object x : LabJson.list(v)) set.add(LabJson.str(x));
+                            store.put(e.getKey(), set);
+                            break;
+                        default: break;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // A damaged entry is dropped.
+                }
+            }
+            prefs.put(file.getKey(), store);
+        }
+    }
+
+    public static Map<String, Object> prefStore(String name) {
+        synchronized (prefs) {
+            return prefs.computeIfAbsent(name, k -> new LinkedHashMap<>());
+        }
+    }
+
+    public static void prefsChanged() {
+        synchronized (prefs) {
+            prefsChanged = true;
+        }
+    }
+
+    /** All files as typed JSON, or null when nothing changed since the last call. */
+    static String takePrefs() {
+        synchronized (prefs) {
+            if (!prefsChanged) return null;
+            prefsChanged = false;
+            StringBuilder sb = new StringBuilder("{");
+            for (Map.Entry<String, Map<String, Object>> f : prefs.entrySet()) {
+                LabJson.key(sb, f.getKey()).append('{');
+                synchronized (f.getValue()) {
+                    for (Map.Entry<String, Object> e : f.getValue().entrySet()) {
+                        Object v = e.getValue();
+                        String type = v instanceof Integer ? "int" : v instanceof Long ? "long" : v instanceof Float ? "float"
+                            : v instanceof Boolean ? "boolean" : v instanceof Set ? "stringSet" : "string";
+                        LabJson.key(sb, e.getKey()).append("{\"type\":\"").append(type).append("\",\"value\":");
+                        LabJson.write(sb, v).append('}');
+                    }
+                }
+                sb.append('}');
+            }
+            return sb.append('}').toString();
+        }
+    }
+
+    /* ---------- activities ---------- */
+
+    public static ActivityRecord top() {
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+    }
+
+    public static Activity topActivity() {
+        ActivityRecord r = top();
+        return r == null ? null : r.activity;
+    }
+
+    public static boolean isRoot(ActivityRecord r) {
+        return !stack.isEmpty() && stack.get(0) == r;
+    }
+
+    public static String label(String className) {
+        String l = labels.get(className);
+        return l == null || l.isEmpty() ? appName : l;
+    }
+
+    public static void op(Runnable r) {
+        ops.add(r);
+    }
+
+    /** Runs queued activity transitions; Android runs them right after the current callback too. */
+    static void runOps() {
+        int n = 0;
+        while (!ops.isEmpty()) {
+            if (++n > 200) throw new IllegalStateException("Activity'ler birbirini durmadan başlatıyor (startActivity döngüsü)");
+            ops.poll().run();
+        }
+    }
+
+    /** startActivity(): explicit intents open an activity, the rest is reported as "external". */
+    public static void startActivity(Intent intent, final Activity caller, final int requestCode) {
+        if (intent == null) throw new NullPointerException("Attempt to invoke virtual method on a null Intent reference");
+        final Intent copy = new Intent(intent);
+        final ActivityRecord from = caller == null ? null : caller.labRecord;
+        String cls = copy.getTargetClassName();
+        if (cls.isEmpty()) {
+            external = describe(copy);
+            log("I", "ActivityTaskManager", "START " + copy);
+            if (requestCode >= 0 && from != null) op(() -> deliver(from, requestCode, Activity.RESULT_CANCELED, null));
+            return;
+        }
+        if (!labels.isEmpty() && !labels.containsKey(cls))
+            throw new ActivityNotFoundException("Unable to find explicit activity class {" + packageName + "/" + cls
+                + "}; have you declared this activity in your AndroidManifest.xml?");
+        copy.labCopyExtras();
+        op(() -> launch(copy, from, requestCode));
+    }
+
+    private static Map<String, Object> describe(Intent i) {
+        Intent target = i;
+        if (Intent.ACTION_CHOOSER.equals(i.getAction())) {
+            Object inner = i.getExtrasMap().get(Intent.EXTRA_INTENT);
+            if (inner instanceof Intent) target = (Intent) inner;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        Map<String, Object> extras = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : target.getExtrasMap().entrySet()) extras.put(e.getKey(), LabJson.str(e.getValue()));
+        m.put("action", target.getAction());
+        m.put("data", target.getDataString());
+        m.put("type", target.getType());
+        m.put("extras", extras);
+        return m;
+    }
+
+    static void launch(Intent intent, ActivityRecord caller, int requestCode) {
+        String cls = intent.getTargetClassName();
+        int flags = intent.getFlags();
+        ActivityRecord prev = top();
+        List<ActivityRecord> closing = new ArrayList<>();
+        if ((flags & Intent.FLAG_ACTIVITY_CLEAR_TASK) != 0) closing.addAll(stack);
+        boolean single = (flags & Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0;
+        if ((flags & Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0) {
+            ActivityRecord found = null;
+            for (ActivityRecord r : stack) if (r.className.equals(cls) && !r.finishing) found = r;
+            if (found != null) {
+                if (prev != found) pause(prev);
+                List<ActivityRecord> above = new ArrayList<>(stack.subList(stack.indexOf(found) + (single ? 1 : 0), stack.size()));
+                if (single) {
+                    stack.removeAll(above);
+                    newIntent(found, intent);
+                    for (ActivityRecord r : above) destroy(r);
+                    return;
+                }
+                closing.addAll(above);
+            }
+        } else if (single && prev != null && prev.className.equals(cls) && !prev.finishing) {
+            newIntent(prev, intent);
+            return;
+        }
+        if (prev != null) pause(prev);
+        ActivityRecord r = new ActivityRecord(cls, intent);
+        r.caller = caller;
+        r.requestCode = requestCode;
+        stack.removeAll(closing);
+        stack.add(r);
+        create(r, null);
+        if (!r.finishing && !background) {
+            start(r);
+            resume(r);
+        }
+        for (ActivityRecord c : closing) destroy(c);
+        if (prev != null && !closing.contains(prev) && !prev.finishing && prev.state == ActivityRecord.PAUSED) stop(prev);
+    }
+
+    private static void newIntent(ActivityRecord r, Intent intent) {
+        pause(r);
+        r.intent = intent;
+        if (r.state == ActivityRecord.STOPPED) {
+            r.activity.labCall("onRestart", null);
+            start(r);
+        }
+        r.activity.labNewIntent(intent);
+        resume(r);
+    }
+
+    static void create(ActivityRecord r, Bundle saved) {
+        Object o;
+        try {
+            o = Class.forName(r.className).getDeclaredConstructor().newInstance();
+        } catch (InvocationTargetException e) {
+            throw LabRuntime.<RuntimeException>sneaky(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Unable to instantiate activity ComponentInfo{" + packageName + "/" + r.className + "}: " + e, e);
+        }
+        if (!(o instanceof Activity)) throw new ClassCastException(r.className + " bir Activity sınıfı değil (extends AppCompatActivity eksik)");
+        r.activity = (Activity) o;
+        r.activity.labAttach(r);
+        r.state = ActivityRecord.CREATED;
+        r.activity.labCall("onCreate", saved);
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T extends Throwable> T sneaky(Throwable t) throws T {
+        throw (T) t;
+    }
+
+    private static void start(ActivityRecord r) {
+        r.state = ActivityRecord.STARTED;
+        r.activity.labCall("onStart", null);
+    }
+
+    private static void resume(ActivityRecord r) {
+        if (r.finishing) return;
+        List<Object[]> results = new ArrayList<>(r.results);
+        r.results.clear();
+        for (Object[] x : results) r.activity.labResult((Integer) x[0], (Integer) x[1], (Intent) x[2]);
+        if (r.finishing) return;
+        r.state = ActivityRecord.RESUMED;
+        r.activity.labCall("onResume", null);
+    }
+
+    private static void pause(ActivityRecord r) {
+        if (r.state != ActivityRecord.RESUMED) return;
+        r.state = ActivityRecord.PAUSED;
+        r.activity.labCall("onPause", null);
+    }
+
+    private static void stop(ActivityRecord r) {
+        if (r.state != ActivityRecord.PAUSED && r.state != ActivityRecord.STARTED) return;
+        r.state = ActivityRecord.STOPPED;
+        r.activity.labCall("onStop", null);
+        if (!r.finishing) r.activity.labSave(new Bundle());
+    }
+
+    private static void destroy(ActivityRecord r) {
+        r.finishing = true;
+        if (r.state == ActivityRecord.DESTROYED) return;
+        pause(r);
+        stop(r);
+        dismissOwned(r.activity);
+        r.state = ActivityRecord.DESTROYED;
+        r.activity.labCall("onDestroy", null);
+    }
+
+    private static void deliver(ActivityRecord to, int requestCode, int resultCode, Intent data) {
+        if (to.isDestroyed()) return;
+        if (to.state == ActivityRecord.RESUMED) to.activity.labResult(requestCode, resultCode, data);
+        else to.results.add(new Object[]{requestCode, resultCode, data});
+    }
+
+    public static void finish(final ActivityRecord r) {
+        if (r == null || r.finishing) return;
+        r.finishing = true;
+        op(() -> finishNow(r));
+    }
+
+    public static void finishAll() {
+        for (ActivityRecord r : new ArrayList<>(stack)) finish(r);
+    }
+
+    private static void finishNow(ActivityRecord r) {
+        int at = stack.indexOf(r);
+        if (at < 0) return;
+        boolean wasTop = at == stack.size() - 1;
+        pause(r);
+        stack.remove(r);
+        if (r.caller != null && r.requestCode >= 0) deliver(r.caller, r.requestCode, r.resultCode, r.resultData);
+        ActivityRecord next = top();
+        if (wasTop && next != null && !next.finishing && !background) bringUp(next);
+        destroy(r);
+    }
+
+    private static void bringUp(ActivityRecord r) {
+        if (r.state == ActivityRecord.STOPPED) r.activity.labCall("onRestart", null);
+        if (r.state == ActivityRecord.STOPPED || r.state == ActivityRecord.CREATED) start(r);
+        if (r.state != ActivityRecord.RESUMED) resume(r);
+    }
+
+    static void goHome() {
+        if (background) return;
+        background = true;
+        ActivityRecord r = top();
+        if (r == null) return;
+        pause(r);
+        stop(r);
+    }
+
+    static void comeBack() {
+        if (!background) return;
+        background = false;
+        ActivityRecord r = top();
+        if (r != null) bringUp(r);
+    }
+
+    public static void moveToBack() {
+        op(LabRuntime::goHome);
+    }
+
+    public static void recreate(final ActivityRecord r) {
+        op(() -> {
+            if (r.finishing || r.isDestroyed()) return;
+            boolean front = r == top() && !background;
+            pause(r);
+            if (r.state != ActivityRecord.STOPPED) stop(r);
+            Bundle saved = r.activity.labSaved();
+            dismissOwned(r.activity);
+            r.state = ActivityRecord.DESTROYED;
+            r.activity.labCall("onDestroy", null);
+            create(r, saved);
+            if (r.finishing) return;
+            start(r);
+            r.activity.labRestore(saved);
+            if (front) resume(r);
+            else stop(r);
+        });
+    }
+
+    public static void setLandscape(boolean on) {
+        if (landscape == on) return;
+        landscape = on;
+        if (top() != null) recreate(top());
+    }
+
+    /* ---------- dialogs ---------- */
+
+    public static Dialog topDialog() {
+        return dialogs.isEmpty() ? null : dialogs.get(dialogs.size() - 1);
+    }
+
+    public static void dialogShown(Dialog d) {
+        dialogs.remove(d);
+        dialogs.add(d);
+    }
+
+    public static void dialogClosed(Dialog d) {
+        dialogs.remove(d);
+    }
+
+    private static void dismissOwned(Activity a) {
+        for (Dialog d : new ArrayList<>(dialogs)) {
+            if (d.getOwnerActivity() != a) continue;
+            dialogs.remove(d);
+            log("E", "WindowManager", "Activity " + a.getClass().getName() + " has leaked window: dialog was still open in onDestroy()");
+        }
+    }
+
+    /** The activity behind a view or dialog context. */
+    public static Activity activityOf(Context c) {
+        for (Context x = c; x != null; x = x instanceof ContextWrapper ? ((ContextWrapper) x).getBaseContext() : null) {
+            if (x instanceof Activity) return (Activity) x;
+        }
+        return null;
+    }
+}

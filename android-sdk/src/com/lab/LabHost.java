@@ -115,6 +115,12 @@ public class LabHost {
         return s != null ? s : ("@string/" + id);
     }
 
+    /** setText(int) and friends: a known string resource, otherwise the number itself. */
+    public static String labText(int id) {
+        String s = stringResources.get(id);
+        return s != null ? s : String.valueOf(id);
+    }
+
     public static SharedPreferences getSharedPreferences(String name) {
         String key = (name == null || name.isEmpty()) ? "default" : name;
         Map<String, Object> store = prefStores.computeIfAbsent(key, k -> new LinkedHashMap<>());
@@ -240,7 +246,10 @@ public class LabHost {
                 case '\r': sb.append("\\r"); break;
                 case '\t': sb.append("\\t"); break;
                 default:
-                    if (c < 0x20 || c > 0x7E) sb.append(String.format("\\u%04x", (int) c));
+                    if (c < 0x20 || c > 0x7E) {
+                        sb.append("\\u");
+                        for (int shift = 12; shift >= 0; shift -= 4) sb.append(Character.forDigit((c >> shift) & 0xF, 16));
+                    }
                     else sb.append(c);
             }
         }
@@ -342,7 +351,8 @@ public class LabHost {
             View v = entry.getValue();
             String type = viewTypeName(v);
             String text = (v instanceof TextView) ? ((TextView) v).getText().toString() : "";
-            String hint = (v instanceof TextView) ? ((TextView) v).getHint() : "";
+            CharSequence h = (v instanceof TextView) ? ((TextView) v).getHint() : null;
+            String hint = h == null ? "" : h.toString();
             boolean checked = (v instanceof CompoundButton) && ((CompoundButton) v).isChecked();
             String onClick = (v instanceof Button) ? ((Button) v).getOnClickMethod() : "";
             int progress = (v instanceof ProgressBar) ? ((ProgressBar) v).getProgress() : 0;

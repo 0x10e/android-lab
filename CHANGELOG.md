@@ -2,6 +2,15 @@
 
 ## 2026-12-29
 
+- Added **Project Studio** (`/studio`): a full Android project workspace in the browser that replaces Android Studio for everyday work.
+  - Java editor with completion, signatures, hover, go to definition, find usages, rename, format, organise imports, generate, quick fixes and live errors. The language engine (`studio/lang`) compiles against the real `android.jar` of the installed Android SDK.
+  - Layout designer: component palette, drag and drop, resize handles, component tree, attribute panel, blueprint, device sizes, and Code / Split / Design modes that stay in sync with the XML.
+  - Virtual phone that keeps the app running between clicks (activities, dialogs, menus, lists, preferences), signed APK builds, device manager, Logcat, resource manager, local history, TODO and find in files.
+  - Dockable tool windows, layout presets, themes, editor colours, toolbar and shortcuts can all be customised.
+  - Projects live in `projeler/` (not tracked by git); any existing Android folder can be opened too.
+- Extended the Android compatibility SDK (`android-sdk/src`) with a persistent app session, `android.content.res`, dialogs, pickers, handlers, timers, adapters and layouts.
+- The server now rejects API calls from other websites and offers live diagnostics at `/api/check`.
+
 - Added one-click Windows VS Code extension installer script (`VSCODE_EKLENTI_KUR.bat`) with automatic VS Code CLI path discovery for portable/school PCs.
 - Upgraded the VS Code extension to **v2.0.0** (`0x10e.mobil-uygulamalar-lab@2.0.0`) as a full Android Studio-free VS Code Android IDE:
   - Added interactive **New Android Project Wizard** (`native-empty`, `native-multiscreen`, `native-notes`) plus **Add Activity** (auto-registers in `AndroidManifest.xml`), **Add Layout XML**, and **Add Java Class** commands (`vscode-extension/lib/projectManager.js`).

@@ -1,38 +1,23 @@
 package android.text;
 
-public class Editable implements CharSequence {
-    private final StringBuilder sb;
+public interface Editable extends Spanned, Appendable {
+    Editable replace(int st, int en, CharSequence text);
+    Editable insert(int where, CharSequence text);
+    Editable delete(int st, int en);
+    Editable append(CharSequence text);
+    Editable append(CharSequence text, int start, int end);
+    Editable append(char text);
+    void clear();
 
-    public Editable(String text) {
-        this.sb = new StringBuilder(text == null ? "" : text);
-    }
+    class Factory {
+        private static final Factory INSTANCE = new Factory();
 
-    public void clear() {
-        sb.setLength(0);
-    }
+        public static Factory getInstance() {
+            return INSTANCE;
+        }
 
-    public Editable append(CharSequence text) {
-        sb.append(text);
-        return this;
-    }
-
-    @Override
-    public int length() {
-        return sb.length();
-    }
-
-    @Override
-    public char charAt(int index) {
-        return sb.charAt(index);
-    }
-
-    @Override
-    public CharSequence subSequence(int start, int end) {
-        return sb.subSequence(start, end);
-    }
-
-    @Override
-    public String toString() {
-        return sb.toString();
+        public Editable newEditable(CharSequence source) {
+            return new SpannableStringBuilder(source);
+        }
     }
 }

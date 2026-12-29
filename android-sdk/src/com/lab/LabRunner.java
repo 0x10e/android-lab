@@ -3,6 +3,8 @@ package com.lab;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Looper;
+import android.os.Message;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
@@ -16,11 +18,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.stream.Stream;
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
 
 public class LabRunner {
     private static String decodeB64(String b64) {
@@ -38,7 +48,9 @@ public class LabRunner {
         String mainClassName = args[1];
         String action = args[2]; // "RUN" | "CLICK:<id>" | "TOGGLE:<id>" | "ITEMCLICK:<id>:<pos>" | "PROGRESS:<id>:<val>" | "SELECT:<id>:<pos>"
 
+        recompileStale(mainClassName);
         LabHost.reset();
+        Looper.labPrepareMain();
         Intent incomingIntent = new Intent();
         List<String> lines = Files.readAllLines(Paths.get(stateFile), StandardCharsets.UTF_8);
         for (String line : lines) {
@@ -178,6 +190,10 @@ public class LabRunner {
                         }
                     }
                 }
+
+                // handler.post() and view.post() without a delay belong to this run.
+                Message m;
+                for (int i = 0; i < 1000 && (m = Looper.getMainLooper().labNextDue()) != null; i++) m.labRun();
             } else {
                 Method mainMethod = clazz.getMethod("main", String[].class);
                 mainMethod.invoke(null, (Object) new String[0]);
@@ -194,6 +210,34 @@ public class LabRunner {
 
         String stdoutText = capturedOut.toString(StandardCharsets.UTF_8);
         origOut.println("__LAB_RESULT_JSON__" + LabHost.toResultJson(stdoutText, runtimeError));
+    }
+
+    /**
+     * Callers cache compiled user classes by source only. Classes older than this SDK build may be linked
+     * against members that have changed since, so they are compiled again from the sources beside them.
+     */
+    private static void recompileStale(String mainClass) {
+        try {
+            String rel = mainClass.replace('.', '/') + ".class";
+            URL user = LabRunner.class.getClassLoader().getResource(rel);
+            URL sdk = LabRunner.class.getResource("LabRunner.class");
+            if (user == null || sdk == null || !"file".equals(user.getProtocol()) || !"file".equals(sdk.getProtocol())) return;
+            Path userClass = Paths.get(user.toURI());
+            FileTime built = Files.getLastModifiedTime(Paths.get(sdk.toURI()));
+            if (Files.getLastModifiedTime(userClass).compareTo(built) >= 0) return;
+            Path classes = userClass;
+            for (int i = rel.split("/").length; i > 0; i--) classes = classes.getParent();
+            JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+            if (javac == null || !classes.endsWith("classes")) return;
+            List<String> args = new ArrayList<>(Arrays.asList("-encoding", "UTF-8", "-nowarn", "-cp", System.getProperty("java.class.path"), "-d", classes.toString()));
+            int options = args.size();
+            try (Stream<Path> files = Files.walk(classes.getParent())) {
+                files.filter(f -> f.toString().endsWith(".java")).forEach(f -> args.add(f.toString()));
+            }
+            if (args.size() > options) javac.run(null, new ByteArrayOutputStream(), new ByteArrayOutputStream(), args.toArray(new String[0]));
+        } catch (Exception ignored) {
+            // The cached classes are used as they are.
+        }
     }
 
     private static void invokeButtonClick(Class<?> clazz, Object instance, String targetId) throws Exception {

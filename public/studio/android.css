@@ -1,0 +1,120 @@
+/* Android views drawn as HTML (1dp = 1px) and the device around them. Shared by the designer and the virtual phone. */
+.dev { --an-bg: #fafafa; --an-text: rgba(0,0,0,.87); --an-text2: rgba(0,0,0,.54); --an-hint: rgba(0,0,0,.38); --an-line: rgba(0,0,0,.42); --an-div: rgba(0,0,0,.12); --an-btn: #d6d7d7; --an-surface: #fff; --accent-a: #009688;
+  position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--an-bg); color: var(--an-text); font-family: Roboto, "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.17; color-scheme: light; user-select: none; -webkit-user-select: none; }
+.dev-dark { --an-bg: #303030; --an-text: #fff; --an-text2: rgba(255,255,255,.7); --an-hint: rgba(255,255,255,.5); --an-line: rgba(255,255,255,.7); --an-div: rgba(255,255,255,.16); --an-btn: #5a595b; --an-surface: #424242; color-scheme: dark; }
+.dev-status { flex: 0 0 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; color: #fff; font-size: 13px; font-weight: 500; }
+.dev-bar { flex: 0 0 56px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; color: #fff; font-size: 20px; font-weight: 500; box-shadow: 0 2px 5px rgba(0,0,0,.28); z-index: 2; white-space: nowrap; }
+.dev-bar[hidden] { display: none; }
+.dev-bar button { border: 0; background: none; color: inherit; font: 500 14px Roboto, sans-serif; min-width: 40px; height: 40px; border-radius: 20px; cursor: pointer; text-transform: uppercase; }
+.dev-bar button:active { background: rgba(255,255,255,.2); }
+.dev-content { flex: 1 1 0; min-height: 0; position: relative; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); overflow: hidden; }
+.dev-nav { flex: 0 0 28px; display: flex; align-items: center; justify-content: center; }
+.dev-nav > i { width: 120px; height: 4px; border-radius: 4px; background: var(--an-text2); }
+
+.av { position: relative; min-width: 0; transition: none; }
+.av-root { justify-self: start; align-self: start; }
+.av-gone { display: none !important; }
+.av-invisible { visibility: hidden; }
+.av-disabled { opacity: .5; }
+.av-text { display: block; white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; }
+.av-hint { color: var(--an-hint); }
+.av-icon { display: inline-flex; flex: none; }
+.av-icon img, .av-icon svg { display: block; max-width: 48px; max-height: 48px; }
+.av-rel { min-height: 0; }
+
+.av-TextView, .av-Chronometer, .av-TextClock, .av-CheckedTextView, .av-MaterialTextView, .av-AppCompatTextView { display: flex; align-items: flex-start; color: var(--an-text2); font-size: 14px; }
+.av-Chronometer { color: var(--an-text2); }
+
+.av-Button, .av-MaterialButton, .av-AppCompatButton, .av-ToggleButton { --btn: var(--an-btn); display: flex; align-items: center; justify-content: center; min-width: 88px; min-height: 48px; padding: 10px 12px; color: var(--an-text); font-size: 14px; font-weight: 500; text-align: center; text-transform: uppercase; isolation: isolate; cursor: default; }
+.av-Button::before, .av-MaterialButton::before, .av-AppCompatButton::before, .av-ToggleButton::before { content: ""; position: absolute; inset: 6px 4px; border-radius: 2px; background: var(--btn); box-shadow: 0 1px 3px rgba(0,0,0,.3); z-index: -1; }
+.av-MaterialButton { --btn: var(--accent-a); color: #fff; text-transform: none; }
+.av-MaterialButton::before { border-radius: 20px; box-shadow: none; }
+.av-bg::before { display: none; }
+.av-bg.av-Button, .av-bg.av-AppCompatButton { box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+
+.av-EditText, .av-AutoCompleteTextView, .av-TextInputEditText, .av-AppCompatEditText, .av-MultiAutoCompleteTextView { display: flex; flex-direction: column; justify-content: center; min-height: 45px; min-width: 60px; padding: 10px 4px 11px; color: var(--an-text); font-size: 18px; }
+.av-EditText::after, .av-AutoCompleteTextView::after, .av-TextInputEditText::after, .av-AppCompatEditText::after, .av-MultiAutoCompleteTextView::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 7px; height: 1px; background: var(--an-line); pointer-events: none; }
+.av-EditText:focus-within::after, .av-TextInputEditText:focus-within::after, .av-AutoCompleteTextView:focus-within::after { height: 2px; background: var(--accent-a); }
+.av-bg.av-EditText::after, .av-bg.av-AutoCompleteTextView::after, .av-TextInputLayout .av::after { display: none; }
+.av-field { all: unset; box-sizing: border-box; display: block; width: 100%; flex: 1 1 auto; font: inherit; color: inherit; text-align: inherit; letter-spacing: inherit; min-width: 0; white-space: pre-wrap; caret-color: var(--accent-a); user-select: text; -webkit-user-select: text; }
+input.av-field { white-space: pre; }
+.av-field::placeholder { color: var(--hint, var(--an-hint)); opacity: 1; }
+.ds-screen .av-field { pointer-events: none; }
+.av-error { position: absolute; right: 4px; top: 100%; margin-top: -4px; padding: 6px 10px; max-width: 240px; background: var(--an-surface); color: #d32f2f; border-bottom: 2px solid #d32f2f; box-shadow: 0 2px 8px rgba(0,0,0,.35); font-size: 13px; z-index: 6; }
+.av-TextInputLayout { border: 1px solid var(--an-line); border-radius: 4px; padding: 2px 12px; }
+
+.av-checkable { --tint: var(--accent-a); display: flex; align-items: center; gap: 4px; min-height: 32px; color: var(--an-text); font-size: 14px; }
+.av-Switch, .av-SwitchCompat, .av-SwitchMaterial { justify-content: space-between; min-height: 27px; gap: 12px; }
+.av-Switch .av-text, .av-SwitchCompat .av-text { flex: 1 1 auto; }
+.av-check, .av-radio { flex: none; position: relative; width: 32px; height: 32px; }
+.av-check::before, .av-radio::before { content: ""; position: absolute; inset: 7px; border: 2px solid var(--an-text2); border-radius: 2px; }
+.av-radio::before { border-radius: 50%; inset: 6px; }
+.av-on > .av-check::before, .av-check.av-on::before { background: var(--tint, var(--accent-a)); border-color: var(--tint, var(--accent-a)); }
+.av-on > .av-check::after, .av-check.av-on::after { content: ""; position: absolute; left: 13px; top: 9px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.av-on > .av-radio::before, .av-radio.av-on::before { border-color: var(--tint, var(--accent-a)); }
+.av-on > .av-radio::after, .av-radio.av-on::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: var(--tint, var(--accent-a)); }
+.av-sw { flex: none; position: relative; width: 47px; height: 27px; }
+.av-sw::before { content: ""; position: absolute; left: 6px; right: 6px; top: 7px; height: 14px; border-radius: 7px; background: var(--an-hint); }
+.av-sw::after { content: ""; position: absolute; left: 3px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: #f5f5f5; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .12s; }
+.av-on > .av-sw::before { background: var(--tint); opacity: .45; }
+.av-on > .av-sw::after { background: var(--tint); transform: translateX(20px); }
+.av-ToggleButton { flex-direction: column; gap: 0; min-height: 48px; }
+.av-bar { position: absolute; left: 12px; right: 12px; bottom: 9px; height: 2px; background: var(--an-hint); }
+.av-on > .av-bar { background: var(--tint); }
+
+.av-ImageView, .av-ImageButton, .av-AppCompatImageView, .av-ShapeableImageView { display: grid; place-items: center; overflow: hidden; color: var(--an-text2); }
+.av-ImageButton { min-width: 48px; min-height: 48px; padding: 10px 14px; background: var(--an-btn); border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.av-FloatingActionButton { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-a); color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.av[data-scale] > img, .av[data-scale] > svg { display: block; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; }
+.av[data-scale=fitCenter] > img, .av[data-scale=fitCenter] > svg, .av[data-scale=centerInside] > img { width: 100%; height: 100%; object-fit: contain; }
+.av[data-scale=centerCrop] > img { width: 100%; height: 100%; object-fit: cover; }
+.av[data-scale=fitXY] > img { width: 100%; height: 100%; object-fit: fill; }
+.av[data-scale=fitStart] > img { width: 100%; height: 100%; object-fit: contain; object-position: 0 0; }
+.av[data-scale=fitEnd] > img { width: 100%; height: 100%; object-fit: contain; object-position: 100% 100%; }
+.av-fill { display: block; width: 100%; height: 100%; min-height: 1px; }
+.av-noimg { opacity: .35; display: grid; place-items: center; min-width: 24px; min-height: 24px; }
+
+.av-ProgressBar { --tint: var(--accent-a); display: flex; align-items: center; justify-content: center; min-width: 24px; min-height: 16px; }
+.av-circ { min-width: 48px; min-height: 48px; }
+.av-spinner { display: block; width: 36px; height: 36px; border-radius: 50%; border: 4px solid color-mix(in srgb, var(--tint, var(--accent)) 22%, transparent); border-top-color: var(--tint, var(--accent)); animation: av-spin .9s linear infinite; }
+@keyframes av-spin { to { transform: rotate(1turn); } }
+.av-track { display: block; width: 100%; height: 4px; background: color-mix(in srgb, var(--tint) 28%, transparent); }
+.av-track b { display: block; height: 100%; background: var(--tint); }
+.av-SeekBar { display: flex; align-items: center; min-height: 32px; min-width: 100px; padding: 0 16px; }
+.av-SeekBar input { width: 100%; margin: 0; accent-color: var(--accent-a); }
+.av-RatingBar { display: flex; flex-wrap: nowrap; align-items: center; min-height: 48px; }
+.av-star { flex: none; width: 48px; height: 48px; background: linear-gradient(90deg, var(--accent-a) var(--f), var(--an-hint) var(--f)); clip-path: path("M24 6l5.400 12 13 1.300-9.800 8.700 2.900 12.800L24 34l-11.500 6.800L15.400 28 5.600 19.300l13-1.300z"); }
+
+.av-Spinner { display: flex; align-items: center; min-height: 48px; min-width: 80px; }
+.av-Spinner select { width: 100%; height: 48px; padding: 0 28px 0 8px; border: 0; background: transparent; color: var(--an-text); font: 16px Roboto, sans-serif; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--an-text2) 50%), linear-gradient(-45deg, transparent 50%, var(--an-text2) 50%); background-size: 5px 5px; background-position: calc(100% - 15px) 22px, calc(100% - 10px) 22px; background-repeat: no-repeat; }
+.av-Spinner option { background: var(--an-surface); color: var(--an-text); }
+.ds-screen select, .ds-screen input, .ds-screen textarea { pointer-events: none; }
+
+.av-scroll { overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.av-scroll::-webkit-scrollbar { display: none; }
+.av-list { color: var(--an-text); min-height: 48px; }
+.av-row { position: relative; min-width: 0; }
+.av-ListView > .av-row { border-bottom: 1px solid var(--an-div); }
+.av-row-text { display: flex; align-items: center; min-height: 48px; padding: 8px 16px; font-size: 16px; }
+.av-GridView > .av-row-text { justify-content: center; }
+.av-row[data-list], .av-click, .av-checkable { cursor: pointer; }
+.av-row-on { background: color-mix(in srgb, var(--accent-a) 20%, transparent); }
+.av-down::after, .av-row.av-down::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .12; pointer-events: none; height: auto; }
+.av-Button.av-down::after { inset: 6px 4px; border-radius: 2px; }
+
+.av-web { display: grid; place-items: center; width: 100%; height: 100%; min-height: 48px; padding: 8px; color: var(--an-text2); font-size: 12px; text-align: center; background: repeating-linear-gradient(45deg, transparent 0 8px, var(--an-div) 8px 9px); }
+.av-picker { padding: 12px; font-size: 18px; }
+.av-Space { visibility: hidden; }
+
+/* Designer: containers stay visible and can be dropped into while empty. */
+.ds-screen .av-LinearLayout:empty, .ds-screen .av-FrameLayout:empty, .ds-screen .av-RelativeLayout:empty, .ds-screen .av-ConstraintLayout:empty, .ds-screen .av-GridLayout:empty, .ds-screen .av-TableLayout:empty, .ds-screen .av-TableRow:empty, .ds-screen .av-ScrollView:empty, .ds-screen .av-HorizontalScrollView:empty, .ds-screen .av-CardView:empty, .ds-screen .av-RadioGroup:empty { min-height: 48px; min-width: 48px; outline: 1px dashed var(--an-hint); outline-offset: -1px; }
+.ds-screen .av-Space { visibility: visible; outline: 1px dashed var(--an-hint); min-width: 8px; min-height: 8px; }
+.ds-screen .av-invisible { visibility: visible; opacity: .25; }
+
+/* Blueprint */
+.ds-blueprint .ds-screen { background: #17395f; --an-bg: #17395f; }
+.ds-blueprint .dev-status, .ds-blueprint .dev-bar { background: #102b49 !important; color: #9cc4ee; box-shadow: none; }
+.ds-blueprint .av { background: none !important; color: #b7d6f5 !important; box-shadow: none !important; }
+.ds-blueprint .av::before, .ds-blueprint .av::after { opacity: 0; }
+.ds-blueprint .av i, .ds-blueprint .av svg, .ds-blueprint .av img, .ds-blueprint .av input, .ds-blueprint .av select { opacity: .5; }
+.ds-blueprint .ds-out { border-color: rgba(156,196,238,.6); }

@@ -129,7 +129,7 @@ async function buildNativeApk(project, tc, onLog = () => {}) {
 
     // 3) javac
     const genJava = walkFiles(genDir, '.java');
-    const srcJava = walkFiles(project.srcDir, '.java');
+    const srcJava = [...walkFiles(project.srcDir, '.java'), ...(project.extraJava || [])];
     const allJava = [...genJava, ...srcJava];
     if (allJava.length === 0) {
         return { ok: false, stage: 'javac', durationMs: Date.now() - startMs, error: 'No .java source files found in src/.', compileErrors: [], logs };

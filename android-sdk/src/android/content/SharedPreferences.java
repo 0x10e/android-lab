@@ -1,10 +1,20 @@
 package android.content;
 
+import android.os.Bundle;
+import com.lab.LabRuntime;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 public interface SharedPreferences {
     String getString(String key, String defValue);
+    Set<String> getStringSet(String key, Set<String> defValues);
     int getInt(String key, int defValue);
     boolean getBoolean(String key, boolean defValue);
     float getFloat(String key, float defValue);
@@ -12,9 +22,16 @@ public interface SharedPreferences {
     boolean contains(String key);
     Map<String, ?> getAll();
     Editor edit();
+    void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener);
+    void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener);
+
+    interface OnSharedPreferenceChangeListener {
+        void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key);
+    }
 
     interface Editor {
         Editor putString(String key, String value);
+        Editor putStringSet(String key, Set<String> values);
         Editor putInt(String key, int value);
         Editor putBoolean(String key, boolean value);
         Editor putFloat(String key, float value);
@@ -26,86 +43,109 @@ public interface SharedPreferences {
     }
 
     class InMemory implements SharedPreferences {
+        private static final Map<Map<String, Object>, Set<OnSharedPreferenceChangeListener>> LISTENERS = new IdentityHashMap<>();
         private final Map<String, Object> store;
 
         public InMemory(Map<String, Object> backingMap) {
             this.store = backingMap != null ? backingMap : new LinkedHashMap<>();
         }
 
-        @Override
-        public String getString(String key, String defValue) {
-            Object v = store.get(key);
-            return v == null ? defValue : String.valueOf(v);
-        }
-
-        @Override
-        public int getInt(String key, int defValue) {
-            Object v = store.get(key);
-            if (v instanceof Number) return ((Number) v).intValue();
-            if (v instanceof String) {
-                try { return Integer.parseInt((String) v); } catch (Exception ignored) {}
+        private Object value(String key) {
+            synchronized (store) {
+                return store.get(key);
             }
-            return defValue;
         }
 
-        @Override
-        public boolean getBoolean(String key, boolean defValue) {
-            Object v = store.get(key);
-            if (v instanceof Boolean) return (Boolean) v;
-            if (v instanceof String) return Boolean.parseBoolean((String) v);
-            return defValue;
+        /** A wrong type throws ClassCastException like Android; LabRunner stores everything as text. */
+        private <T> T typed(String key, Class<T> type, T def) {
+            Object v = value(key);
+            if (v == null) return def;
+            if (LabRuntime.active || type.isInstance(v)) return type.cast(v);
+            Bundle b = new Bundle();
+            b.labMap().put(key, v);
+            Object o = type == Integer.class ? (Object) b.getInt(key, (Integer) def) : type == Long.class ? (Object) b.getLong(key, (Long) def)
+                : type == Float.class ? (Object) b.getFloat(key, (Float) def) : type == Boolean.class ? (Object) b.getBoolean(key, (Boolean) def) : String.valueOf(v);
+            return type.cast(o);
         }
 
-        @Override
-        public float getFloat(String key, float defValue) {
-            Object v = store.get(key);
-            if (v instanceof Number) return ((Number) v).floatValue();
-            if (v instanceof String) {
-                try { return Float.parseFloat((String) v); } catch (Exception ignored) {}
-            }
-            return defValue;
-        }
+        @Override public String getString(String key, String defValue) { return typed(key, String.class, defValue); }
+        @Override public int getInt(String key, int defValue) { return typed(key, Integer.class, defValue); }
+        @Override public boolean getBoolean(String key, boolean defValue) { return typed(key, Boolean.class, defValue); }
+        @Override public float getFloat(String key, float defValue) { return typed(key, Float.class, defValue); }
+        @Override public long getLong(String key, long defValue) { return typed(key, Long.class, defValue); }
 
         @Override
-        public long getLong(String key, long defValue) {
-            Object v = store.get(key);
-            if (v instanceof Number) return ((Number) v).longValue();
-            if (v instanceof String) {
-                try { return Long.parseLong((String) v); } catch (Exception ignored) {}
-            }
-            return defValue;
+        @SuppressWarnings("unchecked")
+        public Set<String> getStringSet(String key, Set<String> defValues) {
+            Object v = value(key);
+            return v == null ? defValues : new LinkedHashSet<>((Set<String>) v);
         }
 
         @Override
         public boolean contains(String key) {
-            return store.containsKey(key);
+            return value(key) != null;
         }
 
         @Override
         public Map<String, ?> getAll() {
-            return new LinkedHashMap<>(store);
+            synchronized (store) {
+                return new LinkedHashMap<>(store);
+            }
+        }
+
+        @Override
+        public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
+            synchronized (LISTENERS) {
+                LISTENERS.computeIfAbsent(store, k -> new LinkedHashSet<>()).add(l);
+            }
+        }
+
+        @Override
+        public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
+            synchronized (LISTENERS) {
+                if (LISTENERS.containsKey(store)) LISTENERS.get(store).remove(l);
+            }
+        }
+
+        private void write(boolean clear, Map<String, Object> changes) {
+            List<String> changed = new ArrayList<>();
+            synchronized (store) {
+                if (clear) store.clear();
+                for (Map.Entry<String, Object> e : changes.entrySet()) {
+                    Object old = e.getValue() == null ? store.remove(e.getKey()) : store.put(e.getKey(), e.getValue());
+                    if (!Objects.equals(old, e.getValue())) changed.add(e.getKey());
+                }
+            }
+            LabRuntime.prefsChanged();
+            Set<OnSharedPreferenceChangeListener> ls;
+            synchronized (LISTENERS) {
+                ls = new LinkedHashSet<>(LISTENERS.getOrDefault(store, new LinkedHashSet<>()));
+            }
+            for (OnSharedPreferenceChangeListener l : ls) for (String k : changed) LabRuntime.handler().post(() -> l.onSharedPreferenceChanged(this, k));
         }
 
         @Override
         public Editor edit() {
             return new Editor() {
-                private final Map<String, Object> pending = new LinkedHashMap<>();
-                private final java.util.Set<String> removed = new java.util.HashSet<>();
-                private boolean clearAll = false;
+                /** null marks a removal. */
+                private final Map<String, Object> changes = new LinkedHashMap<>();
+                private boolean clear;
 
-                @Override public Editor putString(String key, String value) { pending.put(key, value); removed.remove(key); return this; }
-                @Override public Editor putInt(String key, int value) { pending.put(key, value); removed.remove(key); return this; }
-                @Override public Editor putBoolean(String key, boolean value) { pending.put(key, value); removed.remove(key); return this; }
-                @Override public Editor putFloat(String key, float value) { pending.put(key, value); removed.remove(key); return this; }
-                @Override public Editor putLong(String key, long value) { pending.put(key, value); removed.remove(key); return this; }
-                @Override public Editor remove(String key) { removed.add(key); pending.remove(key); return this; }
-                @Override public Editor clear() { clearAll = true; pending.clear(); removed.clear(); return this; }
+                private Editor put(String key, Object value) { changes.put(key, value); return this; }
+                @Override public Editor putString(String key, String value) { return put(key, value); }
+                @Override public Editor putStringSet(String key, Set<String> v) { return put(key, v == null ? null : new LinkedHashSet<>(v)); }
+                @Override public Editor putInt(String key, int value) { return put(key, value); }
+                @Override public Editor putBoolean(String key, boolean value) { return put(key, value); }
+                @Override public Editor putFloat(String key, float value) { return put(key, value); }
+                @Override public Editor putLong(String key, long value) { return put(key, value); }
+                @Override public Editor remove(String key) { return put(key, null); }
+                @Override public Editor clear() { clear = true; return this; }
 
                 @Override
                 public boolean commit() {
-                    if (clearAll) store.clear();
-                    for (String k : removed) store.remove(k);
-                    store.putAll(pending);
+                    write(clear, changes);
+                    clear = false;
+                    changes.clear();
                     return true;
                 }
 
