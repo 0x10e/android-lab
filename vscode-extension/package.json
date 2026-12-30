@@ -243,6 +243,12 @@
         "icon": "$(database)"
       },
       {
+        "command": "androidLab.openLibraries",
+        "title": "%command.openLibraries%",
+        "category": "Android Lab",
+        "icon": "$(library)"
+      },
+      {
         "command": "androidLab.newActivity",
         "title": "%command.newActivity%",
         "category": "Android Lab",
@@ -374,6 +380,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "androidLab.openLibraries",
+          "when": "view == androidLab.projectView",
+          "group": "navigation@6"
+        },
         {
           "command": "androidLab.openDatabase",
           "when": "view == androidLab.projectView",

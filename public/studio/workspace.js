@@ -57,6 +57,7 @@
     return data;
   }
   const ERRORS = {
+    library: ['Kütüphane', 'Library'],
     offline: ['Sunucuya ulaşılamıyor. START.bat ya da "node server.js" çalışıyor mu?', 'Cannot reach the server. Is "node server.js" running?'],
     'project-not-found': ['Proje bulunamadı', 'Project not found'], 'bad-path': ['Geçersiz dosya yolu', 'Invalid file path'], 'file-not-found': ['Dosya bulunamadı', 'File not found'],
     exists: ['Bu adla bir dosya zaten var', 'A file with this name already exists'], 'bad-extension': ['Bu dosya türü desteklenmiyor', 'This file type is not supported'], 'too-large': ['Dosya çok büyük', 'The file is too large'],

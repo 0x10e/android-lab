@@ -23,6 +23,7 @@
   "command.runCurrentActivity": "Açık Ekranı Çalıştır",
   "command.openPhone": "Sanal Telefonu Aç",
   "command.openDatabase": "Veritabanlarını Aç (SQLite)",
+  "command.openLibraries": "Kütüphaneler",
   "command.newActivity": "Hızlı Tek-Dosya Activity Aç",
   "command.newSnippet": "Hızlı Android Kod Dosyası Aç",
   "command.organizeImports": "Importları Düzenle",

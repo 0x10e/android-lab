@@ -281,6 +281,7 @@ public class TextView extends View {
 
     public final int getCurrentHintTextColor() { return hintColor; }
     public float getTextSize() { return textSize; }
+    @Override public int getBaseline() { return getPaddingTop() + Math.round(textSize * 1.055f); }
     public void setTextSize(float size) { setTextSize(TypedValue.COMPLEX_UNIT_SP, size); }
 
     public void setTextSize(int unit, float size) {

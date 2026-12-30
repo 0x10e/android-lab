@@ -5,6 +5,7 @@
  * mode "design": only the designer of one layout file. The text belongs to the VS Code document.
  * mode "phone":  only the virtual phone.
  * mode "data":   only the databases of the app on the virtual phone.
+ * mode "libs":   only the libraries of the project.
  */
 (function () {
   'use strict';

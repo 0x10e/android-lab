@@ -47,6 +47,10 @@ public abstract class CompoundButton extends Button {
         if (checkedChangeListener != null) checkedChangeListener.onCheckedChanged(this, checked);
     }
 
+    public android.graphics.drawable.Drawable getButtonDrawable() { return null; }
+
+    public void setButtonTintList(android.content.res.ColorStateList tint) { labAttr("android:buttonTint", tint == null ? null : com.lab.LabFormat.color(tint.getDefaultColor())); }
+
     public void toggle() {
         setChecked(!checked);
     }

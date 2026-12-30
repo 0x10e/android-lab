@@ -127,7 +127,7 @@ function buildResources(files, resPrefix, packageName, rootDir = '', libs = []) 
         if (f.type === 'menu') parsedMenus.set(name, Xml.parse(f.text).root);
     }
 
-    for (const l of libs) librarySymbols(l.symbols, add, styleables);
+    for (const l of libs) librarySymbols(l.symbols, table, add, styleables);
 
     const strings = Object.fromEntries(table.string);
     const str = (v) => {
@@ -225,15 +225,18 @@ function libraryFiles(dir, resPrefix) {
 }
 
 /** Names the code of a library uses although they belong to a library the virtual phone replaces. */
-function librarySymbols(file, add, styleables) {
+function librarySymbols(file, table, add, styleables) {
     if (!file) return;
     const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
     const missing = new Map();
+    // Names with dots ("Theme.App") are already there from the values files.
+    const named = new Map();
+    const has = (type, name) => { if (!named.has(type)) named.set(type, new Set([...table[type].keys()].map(fieldName))); return named.get(type).has(name); };
     for (const line of lines) {
         const m = /^int(\[\])? (\w+) (\w+) /.exec(line);
         if (!m) continue;
         if (m[1]) { if (!styleables.has(m[3])) missing.set(m[3], []); }
-        else if (m[2] !== 'styleable') { if (TYPE_BASE[m[2]]) add(m[2], m[3]); }
+        else if (m[2] !== 'styleable') { if (TYPE_BASE[m[2]] && !has(m[2], m[3])) { add(m[2], m[3]); named.get(m[2]).add(m[3]); } }
         else {
             const owner = [...missing.keys()].filter(k => m[3].startsWith(k + '_')).sort((a, b) => b.length - a.length)[0];
             if (owner) missing.get(owner)[Number(line.split(' ')[3])] = m[3].slice(owner.length + 1).replace(/^android_/, 'android:');

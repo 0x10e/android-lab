@@ -2,6 +2,14 @@
 
 ## 2026-12-30
 
+- New **Libraries** window (site: `Alt+Shift+L`, VS Code: "Android Lab: Libraries"):
+  - A list of about 40 common Android libraries by topic, with what each one is for and whether it runs on the virtual phone.
+  - Search in Google Maven and Maven Central, or paste a line such as `implementation 'group:name:1.0'`. Pick a version, add, change or remove.
+  - Libraries with a code generator (Room, Glide and others) get it in the same step.
+  - Works with simple projects (`android-project.json`) and Gradle projects: `build.gradle`, `build.gradle.kts` and version catalogs are read, and edits keep the rest of the file as it is.
+- More libraries run on the virtual phone, among them FlexboxLayout, Toasty and Dexter. `.9.png` pictures stretch the right way.
+- Code help and the virtual phone also know the libraries of Gradle projects.
+
 - The virtual phone has notifications, background work and real libraries (site and VS Code):
   - Notifications: status bar icons, banner, a shade that opens from the top, action buttons, reply fields, progress bars, long texts and pictures, swipe and "Clear all". Android 13 permission question included.
   - Started, foreground and bound services, `BroadcastReceiver`, `AlarmManager`; the app keeps running behind the home screen. "Send a system event" in the phone menu tells it about charging, flight mode, a restart and more.

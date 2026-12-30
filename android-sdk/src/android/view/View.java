@@ -256,7 +256,12 @@ public class View implements Drawable.Callback {
         contentDescription = a.get("android:contentDescription");
         tag = a.get("android:tag");
         background = Drawable.labParse(a.get("android:background"));
-        if (background != null) background.setCallback(this);
+        if (background != null) {
+            background.setCallback(this);
+            if (background.labXml() == null) labAttr("android:background", null);
+            android.graphics.Rect inner = new android.graphics.Rect();
+            if (a.get("android:padding") == null && (paddingLeft | paddingTop | paddingRight | paddingBottom) == 0 && background.getPadding(inner)) setPadding(inner.left, inner.top, inner.right, inner.bottom);
+        }
         if (a.has("android:onClick")) setOnClickListener(new XmlClick(a.get("android:onClick")));
     }
 
@@ -538,7 +543,15 @@ public class View implements Drawable.Callback {
         }
     }
 
-    protected final void setMeasuredDimension(int measuredWidth, int measuredHeight) { this.measuredWidth = Math.max(0, measuredWidth); this.measuredHeight = Math.max(0, measuredHeight); }
+    protected final void setMeasuredDimension(int measuredWidth, int measuredHeight) { this.measuredWidth = Math.max(0, measuredWidth) & MEASURED_SIZE_MASK; this.measuredHeight = Math.max(0, measuredHeight) & MEASURED_SIZE_MASK; }
+
+    public static final int MEASURED_SIZE_MASK = 0x00ffffff, MEASURED_STATE_MASK = 0xff000000, MEASURED_HEIGHT_STATE_SHIFT = 16, MEASURED_STATE_TOO_SMALL = 0x01000000;
+    /** Where the text stands, from the top; -1 without text. */
+    public int getBaseline() { return -1; }
+    public final int getMeasuredWidthAndState() { return measuredWidth; }
+    public final int getMeasuredHeightAndState() { return measuredHeight; }
+    public final int getMeasuredState() { return 0; }
+    public static int combineMeasuredStates(int curState, int newState) { return curState | newState; }
 
     public static int getDefaultSize(int size, int measureSpec) { return MeasureSpec.getMode(measureSpec) == MeasureSpec.UNSPECIFIED ? size : MeasureSpec.getSize(measureSpec); }
 
@@ -1014,6 +1027,8 @@ public class View implements Drawable.Callback {
         this.background = background;
         if (background != null) background.setCallback(this);
         labAttr("android:background", background == null ? null : background.labXml());
+        android.graphics.Rect inner = new android.graphics.Rect();
+        if (background != null && background.getPadding(inner)) setPadding(inner.left, inner.top, inner.right, inner.bottom);
         invalidate();
     }
 

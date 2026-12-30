@@ -81,11 +81,14 @@ function sourceFiles(project) {
 /** Libraries a project asks for. files: its sources when they are already at hand. */
 const wantedLibraries = (project, files = sourceFiles(project)) => libraries.wanted({ files, dependencies: project.dependencies, annotationProcessors: project.annotationProcessors });
 
+/** The folder with libs/: the module of a Gradle project. */
+const libsRoot = (project) => (project.kind === 'gradle' ? path.join(project.rootDir, 'app') : project.rootDir);
+
 /** The prepared libraries of a project without any work, or null when the first build still has to fetch them. */
-const preparedLibraries = (project, tc, want) => libraries.prepared({ roots: want.roots, rootDir: project.rootDir, minSdk: project.minSdk || 24, tc });
+const preparedLibraries = (project, tc, want) => libraries.prepared({ roots: want.roots, rootDir: libsRoot(project), minSdk: project.minSdk || 24, tc });
 
 /** Fetches and prepares the libraries of a project. Returns null when it uses none. */
-const prepareLibraries = (project, tc, want, log) => libraries.prepare({ roots: want.roots, rootDir: project.rootDir, minSdk: project.minSdk || 24, tc, run: runProc, log });
+const prepareLibraries = (project, tc, want, log) => libraries.prepare({ roots: want.roots, rootDir: libsRoot(project), minSdk: project.minSdk || 24, tc, run: runProc, log });
 
 async function buildNativeApk(project, tc, onLog = () => {}) {
     const startMs = Date.now();
@@ -350,4 +353,4 @@ async function buildProjectApk(project, tc, onLog) {
     return buildNativeApk(project, tc, onLog);
 }
 
-module.exports = { buildNativeApk, buildGradleApk, buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries, runProc };
+module.exports = { buildNativeApk, buildGradleApk, buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries, libsRoot, runProc };

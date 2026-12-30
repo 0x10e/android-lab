@@ -109,6 +109,7 @@
       this.devices = new T.Devices(this);
       this.debug = new window.StudioDebug(this);
       this.database = new window.StudioDatabase({ ws: this.ws, visible: () => solo === 'data' || this.dock.isOpen('database'), addClass: () => { if (solo) bridge.post('create', { kind: 'sqlite' }); else this.createItem('sqlite'); } });
+      if (solo === 'libs') this.libraries = new window.StudioLibraries({ ws: this.ws, onChange: () => bridge.post('libraries') });
       this.phone = new window.StudioPhone({
         ws: this.ws,
         beforeRun: () => this.ws.saveAll(),
@@ -244,7 +245,7 @@
       bridge.on('run', async ({ activity, debug, id }) => { const ok = ws.project ? await this.phone.run(activity, { debug }) : false; bridge.post('ran', { id, ok }); });
       bridge.on('stopped', () => { this.phone.setRunning(false); this.phone.idle(); });
       bridge.on('select', ({ offset }) => { const t = this.active; const n = t && t.design && t.design.tree && X.nodeAtOffset(t.design.tree, offset); if (n) { this.fromCode = true; t.design.select(X.pathOf(n)); this.fromCode = false; } });
-      const view = { phone: this.phone, data: this.database }[solo];
+      const view = { phone: this.phone, data: this.database, libs: this.libraries }[solo];
       if (view) {
         const box = el('<div class="solo-tool"><header></header></div>');
         box.firstElementChild.appendChild(view.actions);
@@ -306,6 +307,7 @@
         this.debug.reset();
         this.database.reset();
         if (this.database.visible()) this.database.refresh();
+        if (this.libraries) this.libraries.refresh();
         this.phone.attach(data.running, data.debug);
         if (solo) { if (solo === 'design' && this.ws.files.has(bridge.path)) this.open(bridge.path, { mode: 'design' }); bridge.post('ready', { project: id }); return; }
         const s = prefs.session[id] || {};
@@ -345,6 +347,7 @@
         { label: L('Yeni proje…', 'New project…'), icon: 'plus', run: () => this.newProject() },
         { label: L('Tüm projeler', 'All projects'), icon: 'home', run: () => this.goHome() },
         bridge && { label: L('Klasörü VS Code’da aç', 'Open the folder in VS Code'), icon: 'folder', run: () => bridge.post('folder', { dir: p.dir }) },
+        { label: L('Kütüphaneler…', 'Libraries…'), icon: 'library', run: () => window.StudioLibraries.open(this) },
         { label: L('Proje bilgisi', 'Project details'), run: () => dialog({ title: p.name, body: `<dl class="st-dl"><dt>${L('Paket', 'Package')}</dt><dd>${esc(p.packageName)}</dd><dt>${L('Klasör', 'Folder')}</dt><dd>${esc(p.dir)}</dd><dt>${L('Tür', 'Type')}</dt><dd>${p.kind === 'gradle' ? 'Gradle' : L('Gradle gerektirmez', 'No Gradle needed')}</dd><dt>minSdk / targetSdk</dt><dd>${p.minSdk} / ${p.targetSdk}</dd><dt>${L('Ekranlar', 'Activities')}</dt><dd>${p.activities.map(a => esc(a.name)).join(', ')}</dd></dl>` }) }
       ], { anchor });
     }
@@ -867,6 +870,7 @@
       add('file.close', 'file', 'Sekmeyi kapat', 'Close tab', 'Alt+W', 'close', () => this.close(this.activePath), () => Boolean(this.activePath));
       add('file.reopen', 'file', 'Kapatılan sekmeyi aç', 'Reopen closed tab', 'Alt+Shift+T', 'undo', () => { const p = (this.closed || []).find(x => this.ws.files.has(x)); if (p) { this.closed = this.closed.filter(x => x !== p); this.open(p); } }, proj);
       add('file.import', 'file', 'Resim / font / ses içe aktar…', 'Import images, fonts, sounds…', '', 'image', () => this.pickImages(), proj);
+      add('project.libraries', 'file', 'Kütüphaneler…', 'Libraries…', 'Alt+Shift+L', 'library', () => window.StudioLibraries.open(this), proj);
       add('file.history', 'file', 'Yerel geçmiş…', 'Local history…', '', 'history', () => this.history(this.activePath), inEd);
       add('file.zip', 'file', 'Projeyi ZIP olarak indir', 'Download project as ZIP', '', 'apk', async () => { await this.ws.saveAll(); try { await api('zip', { id: this.ws.project.id }); download('zip', this.ws.project.id); } catch (e) { toast(errorText(e), 'error'); } }, proj);
       add('settings.open', 'file', 'Ayarlar…', 'Settings…', 'Ctrl+Alt+S', 'settings', () => window.StudioSettings.open(this));

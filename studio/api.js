@@ -12,12 +12,13 @@ const lib = require('./libDir');
 const { locateToolchain } = require(path.join(lib, 'sdkLocator'));
 const pm = require(path.join(lib, 'projectManager'));
 const { generateLayoutXml } = require(path.join(lib, 'xmlLayout'));
-const { buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries } = require(path.join(lib, 'apkBuilder'));
+const { buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries, libsRoot } = require(path.join(lib, 'apkBuilder'));
 const adb = require(path.join(lib, 'adbManager'));
 const { buildResources } = require('./resources');
 const { manifestInfo } = require('./manifestInfo');
 const { generate } = require('./annotations');
 const androidLibs = require(path.join(lib, 'androidLibs'));
+const catalog = require(path.join(lib, 'libraryCatalog'));
 const templates = require('./templates');
 const { asciiPath } = require('./asciiPath');
 const databases = require('./databases');
@@ -280,15 +281,20 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
      * the classes of the virtual phone stand in for them.
      */
     const fetching = new Map(); // project id -> { key, timer, start, work, failed }
+    const lastSet = new Map(); // project id -> its libraries before the change that is being prepared
     function classpathOf(engine, project, files) {
-        if (project.kind === 'gradle') return 'gradle';
+        const plain = project.kind === 'gradle' ? 'gradle' : 'android';
         const want = wantedLibraries(project, files);
-        if (!want.roots.length && !isDir(path.join(project.rootDir, 'libs'))) { cancelFetch(project.id); return 'android'; }
+        if (!want.roots.length && !androidLibs.localLibs(libsRoot(project)).length) { cancelFetch(project.id); return plain; }
         if (!tc.canBuildApk) return 'gradle';
         const set = preparedLibraries(project, tc, want);
-        if (set) { cancelFetch(project.id); return engine.addClasspath('libraries-' + set.key, [tc.sdk.androidJar, ...set.jars]); }
+        if (set) {
+            cancelFetch(project.id);
+            lastSet.set(project.id, engine.addClasspath('libraries-' + set.key, [tc.sdk.androidJar, ...set.jars]));
+            return lastSet.get(project.id);
+        }
         fetchSoon(project, want);
-        return want.roots.length ? 'gradle' : 'android';
+        return lastSet.get(project.id) || (want.roots.length ? 'gradle' : plain);
     }
     function cancelFetch(id) { if (fetching.has(id)) { clearTimeout(fetching.get(id).timer); fetching.delete(id); } }
     /** Waits until the list of libraries stops changing: a half-typed import must not start a download. */
@@ -505,7 +511,11 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             onEvent: (screen) => { emit(project.id, 'screen', { screen }); checkData(project.id); },
             spec: {
                 ...manifest, packageName: project.packageName, appName: project.appName, launcherActivity: launcher,
-                activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources), ...(manifest.activities || {})[a.fqName] })),
+                activities: [
+                    ...project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources), ...(manifest.activities || {})[a.fqName] })),
+                    // Screens that come with a library.
+                    ...Object.entries(manifest.activities || {}).filter(([name]) => !project.activities.some(a => a.fqName === name)).map(([fqName, a]) => ({ fqName, label: project.appName, ...a }))
+                ],
                 ...resources.spec,
                 ...(body.display ? { display: { w: Number(body.display.w), h: Number(body.display.h) } } : {}),
                 ...(isDir(path.join(project.resDir, '..', 'assets')) ? { assets: path.join(project.resDir, '..', 'assets') } : {})
@@ -569,6 +579,25 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
     async function clearData(id) {
         await fs.promises.rm(dataDir(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
         checkData(id);
+    }
+
+    /* ---------- the "Libraries" window ---------- */
+    async function withLibraries(work) {
+        try { return await work(); } catch (e) {
+            if (e instanceof androidLibs.LibraryError) throw new ApiError('library', { detail: e.message });
+            throw e;
+        }
+    }
+    /** What a project uses: own = written in the project, found = seen in its code and layouts. */
+    function projectLibraries(id) {
+        const p = getProject(id);
+        const { file, dependencies, annotationProcessors } = catalog.declared(p);
+        const row = (coord, more) => ({ coord, device: androidLibs.needsDevice(coord), ...more });
+        const name = (c) => c.split(':').slice(0, 2).join(':');
+        const own = [...dependencies.map(c => row(c)), ...annotationProcessors.map(c => row(c, { processor: true, device: false }))];
+        const want = wantedLibraries(p);
+        const found = [...want.roots.map(c => row(c)), ...want.processors.map(c => row(c, { processor: true, device: false }))].filter(f => !own.some(o => name(o.coord) === name(f.coord)));
+        return { file, own, found };
     }
 
     /* ---------- POST actions ---------- */
@@ -682,6 +711,19 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             return { items: isDir(dir) ? fs.readdirSync(dir).filter(f => /^\d+\.txt$/.test(f)).map(f => ({ ts: parseInt(f, 10), size: fs.statSync(path.join(dir, f)).size })).sort((x, y) => y.ts - x.ts) : [] };
         },
         lang: async (b) => ({ result: await langOp(b) }),
+        libraries: async (b) => ({ ...projectLibraries(b.id), catalog: catalog.CATALOG, groups: catalog.GROUPS }),
+        librarySearch: async (b) => withLibraries(() => catalog.search(String(b.text || '').slice(0, 200))),
+        libraryVersions: async (b) => withLibraries(() => catalog.versions(String(b.name))),
+        libraryChange: async (b) => {
+            const p = getProject(b.id);
+            const names = (v) => (Array.isArray(v) ? v.map(String).slice(0, 20) : []);
+            const { file, before, text } = await withLibraries(() => catalog.change(p, { add: names(b.add), processors: names(b.processors), remove: names(b.remove) }));
+            if (text !== before) {
+                if (before) remember(p, path.relative(p.rootDir, file).split(path.sep).join('/'), before);
+                fs.writeFileSync(file, text, 'utf8');
+            }
+            return projectLibraries(p.id);
+        },
         run,
         dispatch: async (b) => {
             const s = sessions.get(b.id);

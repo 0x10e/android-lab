@@ -6,6 +6,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { Kit, FULL, WRAP, size } = require('./phoneKit');
+const { CATALOG } = require('../../vscode-extension/lib/libraryCatalog');
 
 const kit = new Kit();
 const open = [];
@@ -197,5 +198,39 @@ describe('libraries on the virtual phone', { concurrency: 3 }, () => {
         });
         await app.place({ anim: [0, 0, 262, 262] });
         assert.deepEqual(await said(app, 1), ['end 1.0']);
+    });
+
+    test('the other libraries of the "Libraries" window run together in one app', async () => {
+        const used = ['Toasty', 'FlexboxLayout', 'SDP', 'SSP', 'Shimmer', 'ZXing', 'Moshi', 'Jackson', 'jsoup', 'OkHttp', 'EventBus', 'RxJava', 'Dagger', 'Timber', 'Dexter', 'Joda-Time', 'Commons Lang', 'Guava'].map(n => CATALOG.find(c => c.name === n));
+        const app = await start({
+            glass: true,
+            manifest: '<uses-permission android:name="android.permission.INTERNET"/>',
+            files: { 'android-project.json': JSON.stringify({ dependencies: used.flatMap(c => c.libs), annotationProcessors: used.flatMap(c => c.processors) }) },
+            java: {
+                Tool: 'public class Tool { @javax.inject.Inject public Tool() { } String name() { return "tool"; } }',
+                Maker: '@dagger.Component public interface Maker { void into(MainActivity a); }',
+                MainActivity: activity('import com.karumi.dexter.*; import com.karumi.dexter.listener.*; import com.karumi.dexter.listener.single.*; import org.greenrobot.eventbus.*; import org.json.JSONObject;',
+                    '@javax.inject.Inject Tool tool; @Subscribe public void on(String s) { k("bus " + s); }',
+                    `es.dmoral.toasty.Toasty.success(this, "Saved").show();
+                    android.graphics.Rect r = new android.graphics.Rect(); android.graphics.drawable.Drawable frame = getDrawable(es.dmoral.toasty.R.drawable.toast_frame);
+                    k(frame.getPadding(r) + " " + (r.left > 0 && r.left * 2 < frame.getIntrinsicWidth())); findViewById(R.id.box).setBackground(frame);
+                    k(getResources().getDimension(com.intuit.sdp.R.dimen._16sdp) + " " + getResources().getDimension(com.intuit.ssp.R.dimen._16ssp));
+                    com.facebook.shimmer.ShimmerFrameLayout wait = findViewById(R.id.wait); wait.startShimmer(); k("" + wait.isShimmerStarted());
+                    k(new com.squareup.moshi.Moshi.Builder().build().adapter(Object.class).toJson(Arrays.asList(1.5, "a")));
+                    try { k(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Collections.singletonMap("a", 1)) + new com.google.zxing.qrcode.QRCodeWriter().encode("hello", com.google.zxing.BarcodeFormat.QR_CODE, 100, 100).getWidth()); } catch (Exception e) { k("" + e); }
+                    k(org.jsoup.Jsoup.parse("<p>Hi <b>you</b></p>").select("b").text() + okhttp3.HttpUrl.parse("https://a.b/c?d=e").queryParameter("d"));
+                    EventBus.getDefault().register(this); EventBus.getDefault().post("hey");
+                    DaggerMaker.create().into(this); k(tool.name());
+                    timber.log.Timber.plant(new timber.log.Timber.DebugTree()); timber.log.Timber.tag("K").d("timber %d", 5);
+                    k(org.joda.time.Days.daysBetween(new org.joda.time.LocalDate(2026, 1, 1), new org.joda.time.LocalDate(2026, 12, 30)).getDays() + org.apache.commons.lang3.StringUtils.capitalize("abc") + com.google.common.collect.ImmutableList.of(3, 1).reverse());
+                    io.reactivex.rxjava3.core.Observable.just(1, 2).map(x -> x * 2).subscribeOn(io.reactivex.rxjava3.schedulers.Schedulers.io()).observeOn(io.reactivex.rxjava3.android.schedulers.AndroidSchedulers.mainThread()).toList().subscribe(l -> { k("rx " + l + (Looper.myLooper() == Looper.getMainLooper()));
+                        Dexter.withContext(this).withPermission("android.permission.INTERNET").withListener(new BasePermissionListener() { @Override public void onPermissionGranted(PermissionGrantedResponse p) { k("granted"); } @Override public void onPermissionDenied(PermissionDeniedResponse p) { k("denied"); } }).check(); });`)
+            },
+            res: page([], `<com.google.android.flexbox.FlexboxLayout android:layout_width="match_parent" android:layout_height="wrap_content" app:flexWrap="wrap"><Button android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="a"/></com.google.android.flexbox.FlexboxLayout><com.facebook.shimmer.ShimmerFrameLayout android:id="@+id/wait" ${size('100dp', '20dp')}/><TextView android:id="@+id/box" android:layout_width="@dimen/_100sdp" android:layout_height="@dimen/_60sdp"/>`)
+        });
+        assert.deepEqual(await said(app, 12), ['true true', '42.0 42.0', 'true', '[1.5,"a"]', '{"a":1}100', 'youe', 'bus hey', 'tool', 'timber 5', '363Abc[1, 3]', 'rx [2, 4]true', 'granted']);
+        assert.deepEqual(app.toasts, ['Saved']);
+        await app.place({ box: [0, 0, 262, 158], wait: [0, 158, 262, 52] });
+        await app.until(a => ((a.view('box').back || {}).ops || []).length >= 9, 'the frame around the text is drawn in nine pieces');
     });
 });

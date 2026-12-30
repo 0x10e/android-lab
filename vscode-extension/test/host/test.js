@@ -216,6 +216,18 @@ exports.run = async () => {
         must(file.length === 1 && /SQLiteOpenHelper/.test(fs.readFileSync(path.join(dir, file[0]), 'utf8')), 'class, got ' + file);
         return databases[0].name + ' v' + databases[0].version + ', ' + file[0];
     });
+    await step('libraries panel', async () => {
+        const { dir: home, id } = await X.api.actions.create({ appName: 'Kitap', packageName: 'com.ornek.kitap', template: 'empty', minSdk: 24 });
+        X.language.forget();
+        const p = await X.panels.show('libs', home);
+        await until(() => p.ready, 20000, 'ready');
+        must(p.panel.title === 'Libraries' || p.panel.title === 'Kütüphaneler', 'title ' + p.panel.title);
+        const r = await X.api.actions.libraryChange({ id, add: ['com.google.code.gson:gson'] });
+        await X.panels.receive(p, { type: 'libraries' });
+        must(/"com\.google\.code\.gson:gson:/.test(fs.readFileSync(path.join(home, 'android-project.json'), 'utf8')), 'written');
+        p.panel.dispose();
+        return r.own.map(o => o.coord).join();
+    });
     await step('full studio', async () => {
         await cmd('androidLab.openStudio');
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'full'), 20000, 'panel');

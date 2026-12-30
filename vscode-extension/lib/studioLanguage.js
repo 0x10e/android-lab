@@ -319,6 +319,8 @@ class StudioLanguage {
         return this.roots.get(dir);
     }
     forget() { this.roots.clear(); }
+    /** Files or libraries changed on the disk. */
+    reload() { this.forget(); for (const l of this.links.values()) l.then(x => x.engine.ws.sync()).catch(() => {}); }
 
     link(root) {
         const key = keyOf(root);
@@ -403,7 +405,7 @@ class StudioLanguage {
             if (root && this.links.has(keyOf(root))) this.link(root).then((l) => { const f = l.engine.ws.get(l.rel(d.uri)); if (f && f.text != null && !l.marked.has(f.path)) l.engine.ws.setText(f.path, f.saved, 'host'); }, () => {});
             else if (!root) this.diagnostics.delete(d.uri);
         }));
-        for (const ev of [vscode.workspace.onDidCreateFiles, vscode.workspace.onDidDeleteFiles, vscode.workspace.onDidRenameFiles]) on(ev(() => { this.forget(); for (const l of this.links.values()) l.then(x => x.engine.ws.sync()).catch(() => {}); }));
+        for (const ev of [vscode.workspace.onDidCreateFiles, vscode.workspace.onDidDeleteFiles, vscode.workspace.onDidRenameFiles]) on(ev(() => this.reload()));
         vscode.workspace.textDocuments.forEach(d => this.touch(d));
 
         on(lang.registerCompletionItemProvider(JAVA, { provideCompletionItems: guard(async (doc, pos, _token, ctx) => {

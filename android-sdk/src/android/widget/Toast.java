@@ -49,7 +49,13 @@ public class Toast {
     public void setText(int resId) { setText(Resources.getSystem().getText(resId)); }
     public void setDuration(int duration) { this.duration = duration; }
     public int getDuration() { return duration; }
-    public void setGravity(int gravity, int xOffset, int yOffset) { }
+    private int gravity = 81, xOffset, yOffset = 168; // BOTTOM | CENTER_HORIZONTAL
+    public void setGravity(int gravity, int xOffset, int yOffset) { this.gravity = gravity; this.xOffset = xOffset; this.yOffset = yOffset; }
+    public int getGravity() { return gravity; }
+    public int getXOffset() { return xOffset; }
+    public int getYOffset() { return yOffset; }
+    public float getHorizontalMargin() { return 0; }
+    public float getVerticalMargin() { return 0; }
     public void setMargin(float horizontalMargin, float verticalMargin) { }
 
     /** A custom toast is shown as the text it contains. */

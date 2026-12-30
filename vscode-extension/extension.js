@@ -375,6 +375,7 @@ function activate(context) {
         changed: () => projectProvider.refresh()
     });
     const panels = new StudioPanels({ api, output: outputChannel, getHost, icon: vscode.Uri.file(path.join(context.extensionPath, 'media', 'tab-icon.svg')), rootOf: (f) => language.rootOf(f), run: (root) => runProject(root), debug: (root) => debug.start(root), create: async (root, kind) => (await language.link(root)).create(kind) });
+    panels.onLibraries = () => language.reload();
     panels.register(context);
     const debug = new StudioDebug({ api, language, panels, lang: () => uiLang(), projectRoot: () => { const p = getActiveProject(); return p ? path.resolve(p.rootDir) : ''; } });
     debug.register(context);
@@ -1046,6 +1047,11 @@ function activate(context) {
             const { project } = runTarget();
             if (project) await panels.show('data', path.resolve(project.rootDir));
             else vscode.window.showInformationMessage(L('Veritabanları bir Android projesi içinden açılır. Önce bir proje aç veya oluştur.', 'Databases are opened from an Android project. Open or create a project first.'));
+        }),
+        vscode.commands.registerCommand('androidLab.openLibraries', async () => {
+            const { project } = runTarget();
+            if (project) await panels.show('libs', path.resolve(project.rootDir));
+            else vscode.window.showInformationMessage(L('Kütüphaneler bir Android projesine eklenir. Önce bir proje aç veya oluştur.', 'Libraries are added to an Android project. Open or create a project first.'));
         }),
         vscode.commands.registerCommand('androidLab.openCodePreview', () => {
             ensurePhonePanel(true);

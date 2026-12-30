@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { parseStringsXml } = require('./xmlLayout');
 const { sdkLevels } = require('./manifest');
+const { readGradle } = require('./gradleFile');
 
 function walkFiles(dir, ext, out = []) {
     if (!fs.existsSync(dir)) return out;
@@ -56,16 +57,11 @@ function detectGradleAppId(rootDir) {
     return '';
 }
 
-/** Libraries written in a Gradle file as "group:artifact:version". */
+/** The libraries of a Gradle project as "group:artifact:version". */
 function gradleLibraries(rootDir) {
-    const out = { dependencies: [], annotationProcessors: [] };
-    for (const name of ['app/build.gradle', 'app/build.gradle.kts']) {
-        const full = path.join(rootDir, name);
-        if (!fs.existsSync(full)) continue;
-        const text = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
-        for (const m of text.matchAll(/\b(implementation|api|annotationProcessor)\b\s*\(?\s*["']([\w.-]+:[\w.-]+:[\w.+-]+)(?:@\w+)?["']/g)) out[m[1] === 'annotationProcessor' ? 'annotationProcessors' : 'dependencies'].push(m[2]);
-    }
-    return out;
+    const { entries } = readGradle(rootDir) || { entries: [] };
+    const of = (processor) => entries.filter(e => (e.conf === 'annotationProcessor') === processor).map(e => e.coord);
+    return { dependencies: of(false), annotationProcessors: of(true) };
 }
 
 function detectAndroidProject(startDir) {

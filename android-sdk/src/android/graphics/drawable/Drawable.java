@@ -76,7 +76,9 @@ public abstract class Drawable {
         LabResources.Entry e = xml.startsWith("@drawable/") || xml.startsWith("@mipmap/") ? LabRuntime.res.byName("drawable", xml.substring(xml.indexOf('/') + 1)) : null;
         Map<String, Object> m = e == null ? null : LabJson.map(e.value);
         switch (m == null ? "" : LabJson.str(m.get("kind"))) {
-            case "bitmap": return new BitmapDrawable(xml, BitmapFactory.decodeResource(null, e.id));
+            case "bitmap":
+                if (LabJson.str(m.get("file")).endsWith(".9.png")) return new NinePatchDrawable(e.id, m);
+                return new BitmapDrawable(xml, BitmapFactory.decodeResource(null, e.id));
             case "shape": return new GradientDrawable(xml, m);
             case "animation-list": return new AnimationDrawable(m);
             case "vector": return new VectorDrawable(xml, m);

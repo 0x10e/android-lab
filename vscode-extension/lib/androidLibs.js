@@ -113,7 +113,8 @@ function wanted({ files, dependencies = [], annotationProcessors = [] }) {
     const processors = new Map(annotationProcessors.map(c => [ga(c), c]));
     for (const n of names) {
         for (const c of (KNOWN.find(([p]) => (n + '.').startsWith(p.endsWith('.') ? p : p + '.')) || []).slice(1)) if (!roots.has(ga(c))) roots.set(ga(c), c);
-        for (const [p, c] of PROCESSORS) if (n.startsWith(p + '.') && !processors.has(ga(c))) processors.set(ga(c), c);
+        // The code generator has to have the version of its library.
+        for (const [p, c] of PROCESSORS) if (n.startsWith(p + '.') && !processors.has(ga(c))) processors.set(ga(c), `${ga(c)}:${((own.find(o => o.startsWith(p + ':')) || c).split(':')[2])}`);
     }
     return { roots: [...roots.values()].sort(), processors: [...processors.values()].sort(), standIns: false };
 }
@@ -560,4 +561,4 @@ function jarFolder(dir, file) {
     return list.length;
 }
 
-module.exports = { wanted, resolve, forPhone, needsDevice, get, repositories, prepare, prepared, processorJars, labHome, jarFolder, compareVersions, themesOf, LibraryError, KNOWN, PROCESSORS };
+module.exports = { wanted, resolve, forPhone, needsDevice, get, repositories, prepare, prepared, processorJars, localLibs, labHome, jarFolder, compareVersions, themesOf, LibraryError, KNOWN, PROCESSORS };

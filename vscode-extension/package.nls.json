@@ -23,6 +23,7 @@
   "command.runCurrentActivity": "Run Open Screen",
   "command.openPhone": "Open Virtual Phone",
   "command.openDatabase": "Open Databases (SQLite)",
+  "command.openLibraries": "Libraries",
   "command.newActivity": "New Single-File Activity",
   "command.newSnippet": "New Quick Code File",
   "command.organizeImports": "Organize Imports",
