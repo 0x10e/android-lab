@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { asciiPath } = require('./asciiPath');
+const { toEnglish, WORDS } = require('./english');
 
 const NS = 'xmlns:android="http://schemas.android.com/apk/res/android"';
 const HEAD = '<?xml version="1.0" encoding="utf-8"?>\n';
@@ -654,7 +655,7 @@ public class MainActivity extends Activity {
 }
 `;
 
-function create(dir, template, opts, { pm, generateLayoutXml, example }) {
+function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
     const base = { multiscreen: 'native-multiscreen', notes: 'native-notes' }[template] || 'native-empty';
     pm.scaffoldProject(dir, { ...opts, template: base });
     const src = path.join(dir, 'src', ...opts.packageName.split('.'));
@@ -684,6 +685,13 @@ function create(dir, template, opts, { pm, generateLayoutXml, example }) {
         put(path.join(src, 'MainActivity.java'), databaseJava(opts.packageName));
     } else if (template === 'example' && example) {
         importExample({ dir, src, layout, put, opts, example, generateLayoutXml });
+        return;
+    }
+    if (lang !== 'en') return;
+    for (const f of [...fs.readdirSync(src).map(n => path.join(src, n)), ...fs.readdirSync(path.join(dir, 'res', 'layout')).map(n => path.join(dir, 'res', 'layout', n)), path.join(dir, 'res', 'values', 'strings.xml')]) {
+        const name = path.basename(f, path.extname(f));
+        put(f, toEnglish(fs.readFileSync(f, 'utf8'), [`>${esc(opts.appName)}<`]));
+        if (WORDS.has(name)) fs.renameSync(f, path.join(path.dirname(f), WORDS.get(name) + path.extname(f)));
     }
 }
 
@@ -849,7 +857,12 @@ public class ${n} extends BaseAdapter {
 `
 };
 
-function newItem(project, kind, rawName, { pm, folder = '' }) {
+function newItem(project, kind, rawName, options) {
+    const made = addItem(project, kind, rawName, options);
+    if (options.lang === 'en') for (const f of made.files || []) fs.writeFileSync(f, toEnglish(fs.readFileSync(f, 'utf8'), [path.basename(f, path.extname(f))]), 'utf8');
+    return made;
+}
+function addItem(project, kind, rawName, { pm, folder = '' }) {
     const name = rawName.trim().replace(/\.(java|xml)$/i, '');
     if (kind === 'activity' || JAVA[kind]) {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || JAVA_KEYWORDS.has(name)) return { error: 'bad-class-name' };

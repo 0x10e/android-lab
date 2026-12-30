@@ -1,50 +1,50 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Mobil Uygulamalar Lab" width="100%" />
+<img src="docs/banner.svg" alt="Android Lab" width="100%" />
 
 **Android Studio olmadan, tarayıcıda veya VS Code'da Java ile Android uygulaması geliştir.**
 
 [English](README.md)
 
-<a href="docs/promo.mp4"><img src="docs/promo.webp" alt="Tanıtım videosunun önizlemesi" width="100%" /></a>
+<a href="docs/promo.mp4"><img src="docs/preview.webp" alt="Tarayıcıda Android Lab: ekrana düğme sürükleniyor, uygulama sanal telefonda çalışıyor ve kesme noktasında duruyor" width="100%" /></a>
 
-[Videoyu tam kalitede izle](docs/promo.mp4) (54 saniye, sessiz)
+[Videonun tamamını izle](docs/promo.mp4) (71 saniye, sessiz)
 
 </div>
 
 ## Başlangıç
 
-**Node.js 18+** (SQLite kullanan uygulamalar için 22.16+) ve **JDK 17+** gerekir. npm paketi gerekmez.
+**[Node.js](https://nodejs.org) 18+** (SQLite kullanan uygulamalar için 22.16+) ve **[JDK 17+](https://adoptium.net)** gerekir. npm paketi gerekmez.
 
-```bash
-git clone https://github.com/0x10e/mobil-uygulamalar-lab.git
-cd mobil-uygulamalar-lab
-node server.js
-```
+1. [ZIP dosyasını indir](https://github.com/0x10e/android-lab/archive/refs/heads/master.zip) ve aç, ya da `git clone https://github.com/0x10e/android-lab.git` komutunu kullan.
+2. Windows'ta `START.bat` dosyasına çift tıkla. Diğer sistemlerde `node server.js` çalıştır.
+3. **http://localhost:3456** adresini aç, bir şablondan proje oluştur ve **Çalıştır**'a bas.
 
-Sonra **http://localhost:3456** adresini aç. Windows'ta `BASLAT.bat` dosyasına çift tıklaman yeterli.
+Android SDK yalnızca APK üretmek için gerekir.
 
-## Proje Stüdyosu (`/studio`)
+## VS Code eklentisi
+
+<img src="docs/vscode.webp" alt="VS Code içinde Android Lab: tasarım ekranı, sanal telefon ve hata ayıklama" width="100%" />
+
+**[android-lab.vsix dosyasını indir](https://github.com/0x10e/android-lab/releases/latest/download/android-lab.vsix)**. VS Code'da `Ctrl+Shift+X` ile Eklentiler'i aç, üstteki `…` menüsünden **VSIX'ten Yükle…** seçeneğini seç ve dosyayı göster. Bu depoyu indirmen gerekmez; yalnızca JDK 17+ gerekir.
+
+`Ctrl+Alt+R` çalıştırır, `F5` hata ayıklar, `Alt+Shift+D` tasarımı açar, `Ctrl+Alt+B` imzalı APK üretir.
+
+## Özellikler
 
 - **Tasarım:** bileşenleri sürükle bırak, özelliklerini düzenle; XML ve tasarım birlikte güncellenir.
 - **Kod:** gerçek `android.jar` ile kod önerisi, otomatik import, hızlı düzeltmeler ve canlı hata denetimi.
 - **Sanal telefon:** emülatör açmadan uygulamayı çalıştırır.
 - **Hata ayıklama:** kesme noktaları, adım adım ilerleme, değişkenler.
 - **Veritabanı:** uygulamanın SQLite tablolarını canlı gösterir ve düzenler.
-- **APK:** Gradle olmadan imzalı APK üretir. Bunun için Android SDK gerekir.
-
-## VS Code eklentisi
-
-`VSCODE_EKLENTI_KUR.bat` dosyasını çalıştır ve VS Code'u yenile. Aynı motoru kullanır, aynı özellikleri sunar.
-
-## Dersler
-
-11. sınıf **Mobil Uygulamalar** dersi (Ünite 4: Karar ve Döngü Yapıları, Ünite 5: Gelişmiş Komutlar) için 27 örnek, Adım Adım İzle, 8 otomatik notlanan kod sorusu ve 10 soruluk test.
+- **APK:** Gradle olmadan imzalı APK üretir.
 
 ## Sınırlar
 
-Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Kotlin, Compose, Room, kamera, sensörler ve çoğu Google kütüphanesi orada çalışmaz.
+Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Kotlin, Compose, Room, kamera, sensörler ve çoğu Google kütüphanesi orada çalışmaz. Windows'ta denendi.
 
 ## Lisans
 
 [MIT](LICENSE)
+
+Android, Google LLC'nin ticari markasıdır. Bu projenin Google ile bir bağlantısı yoktur.

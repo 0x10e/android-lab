@@ -10,8 +10,9 @@ const os = require('os');
 const crypto = require('crypto');
 const { textDiff } = require('./studioEngine');
 const { docText, toOffset, ranger, keyOf } = require('./studioLanguage');
+const { L } = require('./language');
 
-const TITLES = { full: 'Android Stüdyo', phone: 'Sanal Telefon', data: 'Veritabanı' };
+const title = (mode) => ({ full: 'Android Lab', phone: L('Sanal Telefon', 'Virtual Phone'), data: L('Veritabanı', 'Database') })[mode];
 const isPhysicalFile = (d) => d.uri.scheme === 'file' && !d.isClosed;
 
 /** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root), debug(root), create(root, kind) }. onLogs(root, lines) may be set later. */
@@ -29,7 +30,7 @@ class StudioPanels {
             for (const p of this.panels.values()) if (p.mode === 'design' && p.ready && keyOf(this.file(p)) === keyOf(e.textEditor.document.uri.fsPath)) this.send(p, 'select', { offset: toOffset(e.textEditor.document, e.selections[0].active) });
         }));
         for (const mode of ['full', 'design', 'phone', 'data']) {
-            on(vscode.window.registerWebviewPanelSerializer('mobilLab.' + mode, {
+            on(vscode.window.registerWebviewPanelSerializer('androidLab.' + mode, {
                 deserializeWebviewPanel: async (panel, state) => {
                     if (!state || (mode !== 'full' && !fs.existsSync(path.join(state.root || '', state.rel || '')))) { panel.dispose(); return; }
                     await this.attach(panel, mode, state.root || '', state.rel || '');
@@ -47,8 +48,8 @@ class StudioPanels {
     async show(mode, root = '', rel = '', { column = vscode.ViewColumn.Beside, focus = false } = {}) {
         let p = this.get(mode, root, rel);
         if (p) { p.panel.reveal(undefined, !focus); return p; }
-        const title = mode === 'design' ? `${path.basename(rel)} (Tasarım)` : TITLES[mode];
-        const panel = vscode.window.createWebviewPanel('mobilLab.' + mode, title, { viewColumn: column, preserveFocus: !focus }, { enableScripts: true, retainContextWhenHidden: true });
+        const name = mode === 'design' ? `${path.basename(rel)} (${L('Tasarım', 'Design')})` : title(mode);
+        const panel = vscode.window.createWebviewPanel('androidLab.' + mode, name, { viewColumn: column, preserveFocus: !focus }, { enableScripts: true, retainContextWhenHidden: true });
         return this.attach(panel, mode, root, rel);
     }
 
@@ -61,7 +62,7 @@ class StudioPanels {
         panel.iconPath = this.icon;
         const host = await this.getHost();
         if (root) p.id = (await this.api.actions.open({ dir: root })).id;
-        panel.webview.onDidReceiveMessage((m) => this.receive(p, m).catch((e) => { console.error('[Mobil Lab]', e); vscode.window.showErrorMessage(e.message); }));
+        panel.webview.onDidReceiveMessage((m) => this.receive(p, m).catch((e) => { console.error('[Android Lab]', e); vscode.window.showErrorMessage(e.message); }));
         panel.webview.html = page(host, host.url({ embed: mode, ...(rel ? { path: rel } : {}) }, p.id), { root, rel });
         return p;
     }
@@ -162,8 +163,8 @@ class StudioPanels {
         const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(os.homedir(), 'Downloads', name)) });
         if (!to) return;
         await write(to.fsPath);
-        const show = 'Klasörde Göster';
-        vscode.window.showInformationMessage(`Kaydedildi: ${path.basename(to.fsPath)}`, show).then((a) => { if (a === show) vscode.commands.executeCommand('revealFileInOS', to); });
+        const show = L('Klasörde Göster', 'Show in Folder');
+        vscode.window.showInformationMessage(`${L('Kaydedildi', 'Saved')}: ${path.basename(to.fsPath)}`, show).then((a) => { if (a === show) vscode.commands.executeCommand('revealFileInOS', to); });
     }
     async openFile(root, { path: rel, line, col, start, end }) {
         const doc = await vscode.workspace.openTextDocument(path.join(root, ...rel.split('/')));

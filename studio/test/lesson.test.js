@@ -83,7 +83,7 @@ test('hover and parameter hints work in quick code; unknown requests are refused
     await assert.rejects(ask('nope', { code: '' }), /unknown-op/);
 });
 
-test('no lesson example has a false error', async () => {
+test('no lesson example has a false error', { skip: !require('node:fs').existsSync(path.join(ROOT, 'dersler', 'ornekler')) && 'no lesson pack' }, async () => {
     const { examples } = await (await fetch(`http://127.0.0.1:${PORT}/api/examples`)).json();
     assert.ok(examples.length >= 25);
     for (const e of examples) {

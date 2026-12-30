@@ -1,6 +1,8 @@
-# Mobil Android Studio — VS Code Android IDE (v3.2.0)
+# Android Lab for VS Code
 
-Write, design, preview and build Android (Java) apps **inside VS Code without opening Android Studio**. The extension uses the same engine as the Project Studio web page of this repository, so both have the same features.
+Write, design, run, debug and build Android (Java) apps **inside VS Code without Android Studio**. There is no emulator to start and no Gradle to wait for.
+
+![The designer beside the XML, the virtual phone beside the Java code, and an app paused at a breakpoint](https://raw.githubusercontent.com/0x10e/android-lab/master/docs/vscode.webp)
 
 ## Features
 
@@ -9,20 +11,22 @@ Write, design, preview and build Android (Java) apps **inside VS Code without op
 - **Layout designer (`Alt+Shift+D`):** component palette, drag and drop, resize handles, `ConstraintLayout` anchors, component tree, attributes panel, blueprint and device sizes. It edits the open XML document, so VS Code's undo and unsaved changes keep working.
 - **Virtual phone (`Ctrl+Alt+R`):** runs the app and keeps it running between taps: several screens, dialogs, menus, lists, saved preferences and Logcat.
 - **Debugger (`F5`):** breakpoints with conditions, stepping, call stack, variables, watches, debug console and changing values in VS Code's own debug windows. The phone shows when the app is paused.
-- **Databases:** *Mobil Lab: Veritabanlarını Aç (SQLite)* shows the SQLite databases of the app while it runs. Browse, search, sort and edit rows, see the table structure, run SQL, and save a table as CSV or the whole `.db` file.
+- **Databases:** *Android Lab: Open Databases (SQLite)* shows the SQLite databases of the app while it runs. Browse, search, sort and edit rows, see the table structure, run SQL, and save a table as CSV or the whole `.db` file.
 - **Full studio panel:** the complete Project Studio in one VS Code tab.
 - **Signed APK without Gradle (`Ctrl+Alt+B`):** about 3 seconds with the local Android SDK. Projects that need Gradle are built with `gradlew assembleDebug`.
 - **Devices:** USB and Wi-Fi ADB devices, emulators, install (`Ctrl+Alt+D`), screenshots, live device Logcat.
-- **New project wizard** with templates, and the **27 lesson examples** of the *Mobil Uygulamalar 11* course.
+- **New project wizard** with seven templates, from an empty screen to a list with a database.
+- **English and Turkish.** The language follows VS Code.
 
 ## Install
 
-On Windows, run `VSCODE_EKLENTI_KUR.bat` in the repository folder. Or:
+Download [android-lab.vsix](https://github.com/0x10e/android-lab/releases/latest/download/android-lab.vsix). In the Extensions view (`Ctrl+Shift+X`) click `…`, choose **Install from VSIX…** and pick the file. Or:
 
 ```bash
-node build-vsix.js
-code --install-extension mobil-uygulamalar-lab-3.2.0.vsix --force
+code --install-extension android-lab.vsix
 ```
+
+Then run **Android Lab: Create New Android Project** from the command palette (`F1`), or open a folder with an Android project.
 
 You need a JDK (17 or newer). The Android SDK is needed for APK builds; without it, code help uses the built-in compatibility classes instead of the real `android.jar`.
 
@@ -47,30 +51,30 @@ You need a JDK (17 or newer). The Android SDK is needed for APK builds; without 
 3. Use the app. When it reaches the line, it pauses: look at the variables on the left, or hold the mouse over a name.
 4. Press `F10` to go line by line or `F5` to continue.
 
-Right-click a red dot for a condition such as `count > 5`. Under *Breakpoints* you can choose to pause on every exception. If you change the code while the app is paused, restart it to run the new code. If another Java extension asks which debugger to use, choose *Mobil Lab*.
+Right-click a red dot for a condition such as `count > 5`. Under *Breakpoints* you can choose to pause on every exception. If you change the code while the app is paused, restart it to run the new code. If another Java extension asks which debugger to use, choose *Android Lab*.
 
 To always start one screen, add a `launch.json`:
 
 ```json
-{ "type": "mobilLab", "request": "launch", "name": "Second screen", "activity": "com.example.app.SecondActivity" }
+{ "type": "androidLab", "request": "launch", "name": "Second screen", "activity": "com.example.app.SecondActivity" }
 ```
 
 ## Databases
 
-Run an app that uses `SQLiteOpenHelper`, for example the *Öğrenci Kayıt* template, and open the database tab from the project view, the editor menu or the command palette. The tables update by themselves when the app writes to them. Double-click a value to change it. The app shows your change the next time it reads the table.
+Run an app that uses `SQLiteOpenHelper`, for example the *Student Records* template, and open the database tab from the project view, the editor menu or the command palette. The tables update by themselves when the app writes to them. Double-click a value to change it. The app shows your change the next time it reads the table.
 
-*Projeye SQLite Veritabanı Sınıfı Ekle* adds a ready `SQLiteOpenHelper` class. "Uygulama verisini temizle" in the phone menu deletes the databases.
+*Android Lab: Add SQLite Database Class* adds a ready `SQLiteOpenHelper` class. *Clear app data* in the phone menu deletes the databases.
 
 ## Settings (optional)
 
-- `mobilLab.jdkPath`: JDK folder. Empty: found automatically.
-- `mobilLab.androidSdkPath`: Android SDK folder. Empty: found automatically.
-- `mobilLab.languageFeatures`: code help and live errors. Turn it off if another Java extension already does this.
-- `mobilLab.projectsDir`: folder for new projects.
-- `mobilLab.runOnSave`: restart the open virtual phone on save.
-- `mobilLab.phoneDark`: dark screen on the virtual phone.
-- `mobilLab.syncWidgetsToXml`: write component changes from the sidebar to the layout file.
+- `androidLab.jdkPath`: JDK folder. Empty: found automatically.
+- `androidLab.androidSdkPath`: Android SDK folder. Empty: found automatically.
+- `androidLab.languageFeatures`: code help and live errors. Turn it off if another Java extension already does this.
+- `androidLab.projectsDir`: folder for new projects.
+- `androidLab.runOnSave`: restart the open virtual phone on save.
+- `androidLab.phoneDark`: dark screen on the virtual phone.
+- `androidLab.syncWidgetsToXml`: write component changes from the sidebar to the layout file.
 
 ## Limits
 
-The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a device or an emulator for those. The debugger works with apps on the virtual phone. It does not debug apps on a device or single lesson files. The database tab also shows only apps on the virtual phone, and Room does not run there.
+The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a device or an emulator for those. The debugger works with apps on the virtual phone. It does not debug apps on a device or single Java files outside a project. The database tab also shows only apps on the virtual phone, and Room does not run there.

@@ -192,11 +192,11 @@ class ProjectLink {
     }
     async create(kind, name, folder = '') {
         const { ws, errorText } = this.engine;
-        const v = name || await vscode.window.showInputBox({ prompt: this.engine.L('Ad', 'Name'), value: { activity: 'IkinciActivity', class: 'Ogrenci', layout: 'satir_ogrenci', sqlite: 'Veritabani' }[kind] || '' });
+        const v = name || await vscode.window.showInputBox({ prompt: this.engine.L('Ad', 'Name'), value: this.engine.L({ activity: 'IkinciActivity', class: 'Ogrenci', layout: 'satir_ogrenci', sqlite: 'Veritabani' }, { activity: 'SecondActivity', class: 'Student', layout: 'row_student', sqlite: 'AppDatabase' })[kind] || '' });
         if (!v) return [];
         await this.saveAll();
         try {
-            const r = await this.owner.api.actions.newItem({ id: ws.project.id, kind, name: v, folder });
+            const r = await this.owner.api.actions.newItem({ id: ws.project.id, kind, name: v, folder, lang: this.engine.L('tr', 'en') });
             await ws.sync();
             for (const f of r.files) await this.open(f);
             this.owner.changed();
@@ -310,7 +310,7 @@ class StudioLanguage {
         this.fixes = new Map();
         this.nextFix = 1;
     }
-    enabled() { return vscode.workspace.getConfiguration('mobilLab').get('languageFeatures', true); }
+    enabled() { return vscode.workspace.getConfiguration('androidLab').get('languageFeatures', true); }
 
     /** Root folder of the Android project around a file, remembered per folder. */
     rootOf(file) {
@@ -328,7 +328,7 @@ class StudioLanguage {
         }
         return this.links.get(key);
     }
-    report(e) { console.error('[Mobil Lab]', e); }
+    report(e) { console.error('[Android Lab]', e); }
 
     /** { link, rel } for a document of an Android project, otherwise null. */
     async at(doc) {
@@ -382,7 +382,7 @@ class StudioLanguage {
         vscode.workspace.textDocuments.forEach(d => this.touch(d));
     }
 
-    /** The setting mobilLab.languageFeatures was changed. */
+    /** The setting androidLab.languageFeatures was changed. */
     toggled() {
         if (this.enabled()) vscode.workspace.textDocuments.forEach(d => this.touch(d));
         else this.diagnostics.clear();
@@ -500,7 +500,7 @@ class StudioLanguage {
             const a = toOffset(doc, range.start);
             const b = toOffset(doc, range.end);
             const out = [];
-            const add = (title, kind, run, extra = {}) => { const id = this.nextFix++; this.fixes.set(id, { link: p.link, run }); const c = new vscode.CodeAction(title, kind); c.command = { command: 'mobilLab.applyFix', title, arguments: [id] }; Object.assign(c, extra); out.push(c); };
+            const add = (title, kind, run, extra = {}) => { const id = this.nextFix++; this.fixes.set(id, { link: p.link, run }); const c = new vscode.CodeAction(title, kind); c.command = { command: 'androidLab.applyFix', title, arguments: [id] }; Object.assign(c, extra); out.push(c); };
             while (this.fixes.size > 300) this.fixes.delete(this.fixes.keys().next().value);
             const wants = (k) => !ctx.only || ctx.only.contains(k);
             const near = (p.engine.ws.diags.get(p.rel) || []).filter(d => d.start <= b && Math.max(d.end, d.start + 1) >= a);
@@ -532,11 +532,11 @@ class StudioLanguage {
 
         const active = async () => { const e = vscode.window.activeTextEditor; const p = e && await this.at(e.document); if (!p) vscode.window.showInformationMessage(this.world.StudioCore.L('Önce bir Android projesindeki Java veya XML dosyasını aç', 'Open a Java or XML file of an Android project first')); return p && { ...p, editor: e }; };
         const java = async () => { const p = await active(); return p && p.rel.endsWith('.java') ? p : null; };
-        on(vscode.commands.registerCommand('mobilLab.applyFix', async (id) => { const f = this.fixes.get(id); if (f) { f.link.pull(); await f.run(); await f.link.flush(); } }));
-        on(vscode.commands.registerCommand('mobilLab.organizeImports', async () => { const p = await java(); if (p) { await p.engine.intel.organize(p.rel); await p.link.flush(); } }));
-        on(vscode.commands.registerCommand('mobilLab.surroundWithTry', async () => { const p = await java(); if (p) { const { ta } = p.engine.app.tab(p.rel).editor; p.engine.intel.surround(p.rel, ta.selectionStart, ta.selectionEnd, 'Exception'); await p.link.flush(); } }));
-        on(vscode.commands.registerCommand('mobilLab.generateCode', async () => { const p = await java(); if (p) await this.generate(p); }));
-        on(vscode.commands.registerCommand('mobilLab.goRelated', async () => {
+        on(vscode.commands.registerCommand('androidLab.applyFix', async (id) => { const f = this.fixes.get(id); if (f) { f.link.pull(); await f.run(); await f.link.flush(); } }));
+        on(vscode.commands.registerCommand('androidLab.organizeImports', async () => { const p = await java(); if (p) { await p.engine.intel.organize(p.rel); await p.link.flush(); } }));
+        on(vscode.commands.registerCommand('androidLab.surroundWithTry', async () => { const p = await java(); if (p) { const { ta } = p.engine.app.tab(p.rel).editor; p.engine.intel.surround(p.rel, ta.selectionStart, ta.selectionEnd, 'Exception'); await p.link.flush(); } }));
+        on(vscode.commands.registerCommand('androidLab.generateCode', async () => { const p = await java(); if (p) await this.generate(p); }));
+        on(vscode.commands.registerCommand('androidLab.goRelated', async () => {
             const p = await active();
             if (!p) return;
             const { ws } = p.engine;

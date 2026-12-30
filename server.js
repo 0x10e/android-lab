@@ -13,7 +13,9 @@ const { lessonEnv } = require('./vscode-extension/lib/sqlite');
 const ROOT = __dirname;
 const SDK_SRC = path.join(ROOT, 'android-sdk', 'src');
 const SDK_BUILD = path.join(ROOT, 'android-sdk', 'build');
-const EXAMPLES_DIR = path.join(ROOT, 'ornekler');
+// Optional lesson pack: its page is the start page when the folder exists.
+const LESSONS_DIR = path.join(ROOT, 'dersler');
+const EXAMPLES_DIR = path.join(LESSONS_DIR, 'ornekler');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const CACHE_DIR = path.join(ROOT, '.cache');
 const PORT = Number(process.env.PORT || 3456);
@@ -425,6 +427,7 @@ function runCode({ code, mode, widgets, action, trace = false }) {
 
 function loadExamples() {
     const indexPath = path.join(EXAMPLES_DIR, 'index.json');
+    if (!fs.existsSync(indexPath)) return [];
     const items = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
     return items.map(item => {
         const filePath = path.join(EXAMPLES_DIR, item.file);
@@ -599,16 +602,22 @@ const server = http.createServer(async (req, res) => {
         }
     }
 
-    // Serve static files from public/
+    if (urlPath === '/' && !fs.existsSync(path.join(LESSONS_DIR, 'public', 'index.html'))) {
+        res.writeHead(302, { Location: '/studio' });
+        return res.end();
+    }
+
+    // Serve static files from public/ and from the lesson pack
     const rel = urlPath === '/' ? 'index.html' : (urlPath === '/studio' ? 'studio.html' : urlPath.replace(/^\/+/, ''));
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    serveFile(res, PUBLIC_DIR, rel);
+    const lessonFile = /^(index\.html|app\.js|i18n\.js|lesson-editor\.js)$/.test(rel);
+    serveFile(res, lessonFile ? path.join(LESSONS_DIR, 'public') : PUBLIC_DIR, rel);
 });
 
 server.listen(PORT, '127.0.0.1', () => {
     console.log(`\n=======================================================`);
-    console.log(`  Mobil Uygulamalar 11 - Canli Android Java Lab`);
-    console.log(`  Adres: http://localhost:${PORT}`);
+    console.log(`  Android Lab`);
+    console.log(`  Open : http://localhost:${PORT}`);
     console.log(`  JDK  : ${JDK.binDir}`);
     console.log(`=======================================================\n`);
 });

@@ -10,7 +10,7 @@ exports.activate = async () => {
     const log = (s) => fs.appendFileSync(path.join(process.env.LAB_TEST_OUT, 'log.txt'), s + '\n');
     const t = Date.now();
     try {
-        const X = await vscode.extensions.getExtension('0x10e.mobil-uygulamalar-lab').activate();
+        const X = await vscode.extensions.getExtension('0x10e.android-lab').activate();
         const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
         const wanted = ['design', 'phone'];
         const ready = async () => {
@@ -23,7 +23,7 @@ exports.activate = async () => {
         };
         if (part === 'open') {
             await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'res', 'layout', 'activity_main.xml')), { viewColumn: 1, preview: false });
-            await vscode.commands.executeCommand('mobilLab.openDesign');
+            await vscode.commands.executeCommand('androidLab.openDesign');
             await X.panels.show('phone', X.panels.rootOf(path.join(root, 'AndroidManifest.xml')), '', { column: 3 });
         }
         const ok = await ready();

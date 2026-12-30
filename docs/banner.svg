@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="Android Lab">
+  <rect width="1200" height="220" rx="24" fill="#0B0F14"/>
+  <g transform="translate(64 54) scale(2.8)">
+    <path d="M20 1.500C32.200 1.500 38.500 7.800 38.500 20S32.200 38.500 20 38.500 1.500 32.200 1.500 20 7.800 1.500 20 1.500Z" fill="#2BD987"/>
+    <path d="M13 18.500a7 7 0 0114 0v2H13zM13 22.800h14v2.700a3.500 3.500 0 01-3.500 3.500h-7a3.500 3.500 0 01-3.500-3.500z" fill="#0B0F14"/>
+  </g>
+  <g font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+    <text x="212" y="112" font-size="62" font-weight="700" letter-spacing="-1" fill="#EDF2F8">Android Lab</text>
+    <text x="214" y="156" font-size="26" fill="#93A3B8">Build Android apps in Java, in your browser or in VS Code</text>
+  </g>
+</svg>

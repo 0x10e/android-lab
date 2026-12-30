@@ -17,10 +17,10 @@ if (!CODE) { console.error('VS Code was not found. Set VSCODE_DIR to its folder.
 const { name, version } = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8'));
 execFileSync(process.execPath, [path.join(EXT, 'build-vsix.js')], { stdio: 'inherit' });
 
-const run = fs.mkdtempSync(path.join(os.tmpdir(), 'mobil-lab-test-'));
+const run = fs.mkdtempSync(path.join(os.tmpdir(), 'android-lab-test-'));
 const dir = (...p) => { const d = path.join(run, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
 fs.writeFileSync(path.join(dir('user', 'User'), 'settings.json'), JSON.stringify({
-    'mobilLab.projectsDir': dir('projects'), 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false,
+    'androidLab.projectsDir': dir('projects'), 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false,
     'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'files.autoSave': 'off', 'files.simpleDialog.enable': true, 'chat.disableAIFeatures': true
 }));
 const profile = ['--user-data-dir', path.join(run, 'user'), '--extensions-dir', dir('extensions')];

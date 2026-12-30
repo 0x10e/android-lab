@@ -12,6 +12,7 @@ const { textDiff } = require('./lib/studioEngine');
 const { StudioLanguage, ranger, docText, keyOf } = require('./lib/studioLanguage');
 const { StudioPanels } = require('./lib/studioPanels');
 const { StudioDebug } = require('./lib/debugAdapter');
+const { L, setLanguage } = require('./lib/language');
 
 const {
     listDevices,
@@ -34,8 +35,8 @@ class ExampleItem extends vscode.TreeItem {
             this.contextValue = 'example';
             this.iconPath = new vscode.ThemeIcon('file-code');
             this.command = {
-                command: 'mobilLab.openExample',
-                title: 'Örneği Aç',
+                command: 'androidLab.openExample',
+                title: L('Örneği Aç', 'Open Example'),
                 arguments: [meta.example]
             };
         } else {
@@ -115,15 +116,15 @@ class ProjectTreeProvider {
         const proj = this.getProject();
         if (!proj) {
             if (el) return [];
-            const createItem = new vscode.TreeItem('Yeni Android Projesi Oluştur', vscode.TreeItemCollapsibleState.None);
-            createItem.description = 'Gradle gerekmez';
+            const createItem = new vscode.TreeItem(L('Yeni Android Projesi Oluştur', 'Create New Android Project'), vscode.TreeItemCollapsibleState.None);
+            createItem.description = L('Gradle gerekmez', 'No Gradle needed');
             createItem.iconPath = new vscode.ThemeIcon('folder-library');
-            createItem.command = { command: 'mobilLab.newAndroidProject', title: 'Yeni Android Projesi Oluştur' };
+            createItem.command = { command: 'androidLab.newAndroidProject', title: L('Yeni Android Projesi Oluştur', 'Create New Android Project') };
 
-            const docItem = new vscode.TreeItem('SDK & JDK Ortam Kontrolü', vscode.TreeItemCollapsibleState.None);
+            const docItem = new vscode.TreeItem(L('SDK & JDK Ortam Kontrolü', 'Check SDK & JDK'), vscode.TreeItemCollapsibleState.None);
             docItem.description = 'aapt2 / d8 / adb / emulator';
             docItem.iconPath = new vscode.ThemeIcon('pulse');
-            docItem.command = { command: 'mobilLab.checkEnvironment', title: 'Ortam Kontrolü' };
+            docItem.command = { command: 'androidLab.checkEnvironment', title: L('Ortam Kontrolü', 'Check Setup') };
 
             return [createItem, docItem];
         }
@@ -138,19 +139,19 @@ class ProjectTreeProvider {
             const manifestItem = new vscode.TreeItem('AndroidManifest.xml', vscode.TreeItemCollapsibleState.None);
             manifestItem.description = `SDK ${proj.minSdk}–${proj.targetSdk}`;
             manifestItem.iconPath = new vscode.ThemeIcon('file-code');
-            manifestItem.command = { command: 'vscode.open', title: 'Manifest Aç', arguments: [vscode.Uri.file(proj.manifestPath)] };
+            manifestItem.command = { command: 'vscode.open', title: L('Manifest Aç', 'Open Manifest'), arguments: [vscode.Uri.file(proj.manifestPath)] };
             items.push(manifestItem);
 
             const stringsPath = path.join(proj.resDir, 'values', 'strings.xml');
             if (fs.existsSync(stringsPath)) {
                 const stItem = new vscode.TreeItem('strings.xml', vscode.TreeItemCollapsibleState.None);
-                stItem.description = `${Object.keys(proj.strings || {}).length} metin`;
+                stItem.description = L(`${Object.keys(proj.strings || {}).length} metin`, `${Object.keys(proj.strings || {}).length} texts`);
                 stItem.iconPath = new vscode.ThemeIcon('symbol-string');
-                stItem.command = { command: 'vscode.open', title: 'strings.xml Aç', arguments: [vscode.Uri.file(stringsPath)] };
+                stItem.command = { command: 'vscode.open', title: L('strings.xml Aç', 'Open strings.xml'), arguments: [vscode.Uri.file(stringsPath)] };
                 items.push(stItem);
             }
 
-            const actGroup = new vscode.TreeItem(`Java Kaynaklar (${proj.javaFiles.length})`, vscode.TreeItemCollapsibleState.Expanded);
+            const actGroup = new vscode.TreeItem(L(`Java Kaynaklar (${proj.javaFiles.length})`, `Java Sources (${proj.javaFiles.length})`), vscode.TreeItemCollapsibleState.Expanded);
             actGroup.groupKind = 'java';
             actGroup.iconPath = new vscode.ThemeIcon('symbol-class');
             items.push(actGroup);
@@ -161,13 +162,13 @@ class ProjectTreeProvider {
             items.push(layGroup);
 
             const apkItem = new vscode.TreeItem(
-                proj.hasApk ? 'app-debug.apk (Hazır)' : 'APK Henüz Derlenmedi',
+                proj.hasApk ? L('app-debug.apk (Hazır)', 'app-debug.apk (ready)') : L('APK Henüz Derlenmedi', 'No APK built yet'),
                 vscode.TreeItemCollapsibleState.None
             );
-            apkItem.description = proj.hasApk ? 'Klasörü aç' : 'Derlemek için tıkla';
+            apkItem.description = proj.hasApk ? L('Klasörü aç', 'Open the folder') : L('Derlemek için tıkla', 'Click to build');
             apkItem.iconPath = new vscode.ThemeIcon('package');
             apkItem.command = {
-                command: proj.hasApk ? 'mobilLab.openApkFolder' : 'mobilLab.buildApk',
+                command: proj.hasApk ? 'androidLab.openApkFolder' : 'androidLab.buildApk',
                 title: 'APK'
             };
             items.push(apkItem);
@@ -182,7 +183,7 @@ class ProjectTreeProvider {
                 const item = new vscode.TreeItem(name, vscode.TreeItemCollapsibleState.None);
                 item.description = isLauncher ? 'Launcher' : path.relative(proj.srcDir, path.dirname(jf));
                 item.iconPath = new vscode.ThemeIcon(isLauncher ? 'play-circle' : 'file-code');
-                item.command = { command: 'vscode.open', title: 'Aç', arguments: [vscode.Uri.file(jf)] };
+                item.command = { command: 'vscode.open', title: L('Aç', 'Open'), arguments: [vscode.Uri.file(jf)] };
                 return item;
             });
         }
@@ -194,7 +195,7 @@ class ProjectTreeProvider {
                 item.contextValue = 'layout';
                 item.layoutPath = l.fullPath;
                 item.iconPath = new vscode.ThemeIcon('layout');
-                item.command = { command: 'vscode.open', title: 'Layout Aç', arguments: [vscode.Uri.file(l.fullPath)] };
+                item.command = { command: 'vscode.open', title: L('Layout Aç', 'Open Layout'), arguments: [vscode.Uri.file(l.fullPath)] };
                 return item;
             });
         }
@@ -228,12 +229,12 @@ class DevicesTreeProvider {
             this.avds = await listAvds(tc);
 
             const items = [];
-            const devGroup = new vscode.TreeItem(`Bağlı Cihazlar (${this.devices.length})`, vscode.TreeItemCollapsibleState.Expanded);
+            const devGroup = new vscode.TreeItem(L(`Bağlı Cihazlar (${this.devices.length})`, `Connected Devices (${this.devices.length})`), vscode.TreeItemCollapsibleState.Expanded);
             devGroup.groupKind = 'devices';
             devGroup.iconPath = new vscode.ThemeIcon('device-mobile');
             items.push(devGroup);
 
-            const avdGroup = new vscode.TreeItem(`Kurulu Emülatörler (${this.avds.length})`, vscode.TreeItemCollapsibleState.Expanded);
+            const avdGroup = new vscode.TreeItem(L(`Kurulu Emülatörler (${this.avds.length})`, `Installed Emulators (${this.avds.length})`), vscode.TreeItemCollapsibleState.Expanded);
             avdGroup.groupKind = 'avds';
             avdGroup.iconPath = new vscode.ThemeIcon('vm');
             items.push(avdGroup);
@@ -243,10 +244,10 @@ class DevicesTreeProvider {
 
         if (el.groupKind === 'devices') {
             if (this.devices.length === 0) {
-                const none = new vscode.TreeItem('Bağlı cihaz yok (USB veya Wi-Fi ADB)', vscode.TreeItemCollapsibleState.None);
-                none.description = 'Wi-Fi Bağlan';
+                const none = new vscode.TreeItem(L('Bağlı cihaz yok (USB veya Wi-Fi ADB)', 'No device connected (USB or Wi-Fi ADB)'), vscode.TreeItemCollapsibleState.None);
+                none.description = L('Wi-Fi Bağlan', 'Connect over Wi-Fi');
                 none.iconPath = new vscode.ThemeIcon('radio-tower');
-                none.command = { command: 'mobilLab.adbWirelessConnect', title: 'Wi-Fi ADB Bağlan' };
+                none.command = { command: 'androidLab.adbWirelessConnect', title: L('Wi-Fi ADB Bağlan', 'Connect over Wi-Fi ADB') };
                 return [none];
             }
             return this.devices.map(d => {
@@ -261,17 +262,17 @@ class DevicesTreeProvider {
 
         if (el.groupKind === 'avds') {
             if (this.avds.length === 0) {
-                const none = new vscode.TreeItem('AVD bulunamadı (Sanal Telefon veya USB cihaz kullan)', vscode.TreeItemCollapsibleState.None);
+                const none = new vscode.TreeItem(L('AVD bulunamadı (Sanal Telefon veya USB cihaz kullan)', 'No emulator found (use the virtual phone or a USB device)'), vscode.TreeItemCollapsibleState.None);
                 none.iconPath = new vscode.ThemeIcon('info');
                 return [none];
             }
             return this.avds.map(avd => {
                 const item = new vscode.TreeItem(avd, vscode.TreeItemCollapsibleState.None);
-                item.description = 'Emülatörü başlat';
+                item.description = L('Emülatörü başlat', 'Start the emulator');
                 item.contextValue = 'avd';
                 item.avdName = avd;
                 item.iconPath = new vscode.ThemeIcon('play');
-                item.command = { command: 'mobilLab.launchEmulator', title: 'Başlat', arguments: [item] };
+                item.command = { command: 'androidLab.launchEmulator', title: L('Başlat', 'Start'), arguments: [item] };
                 return item;
             });
         }
@@ -314,31 +315,32 @@ class WidgetsTreeProvider {
 }
 
 function activate(context) {
-    const desktopLabDir = path.join(os.homedir(), 'Desktop', 'MobilUygulamalarLab');
+    // A copy of the site on the desktop shares its projects and its lesson pack with the extension.
+    const siteDirs = ['android-lab', 'MobilUygulamalarLab'].map(n => path.join(os.homedir(), 'Desktop', n));
+    const desktopLabDir = siteDirs.find(d => fs.existsSync(path.join(d, 'studio', 'api.js'))) || siteDirs[0];
     // Started from the repository (F5) the extension uses its files; the packaged one carries a copy in bundled/.
     const repoDir = path.join(context.extensionPath, '..');
     const baseDir = fs.existsSync(path.join(repoDir, 'studio', 'api.js')) ? repoDir : path.join(context.extensionPath, 'bundled');
     const publicDir = path.join(baseDir, 'public');
     const getExamplesDir = () => {
-        const desktopEx = path.join(desktopLabDir, 'ornekler');
-        if (fs.existsSync(path.join(desktopEx, 'index.json'))) return desktopEx;
-        return path.join(baseDir, 'ornekler');
+        const pack = (dir) => path.join(dir, 'dersler', 'ornekler');
+        return fs.existsSync(path.join(pack(desktopLabDir), 'index.json')) ? pack(desktopLabDir) : pack(baseDir);
     };
-    const config = () => vscode.workspace.getConfiguration('mobilLab');
+    const config = () => vscode.workspace.getConfiguration('androidLab');
     const toolPaths = () => ({ jdkPath: config().get('jdkPath', ''), androidSdkPath: config().get('androidSdkPath', '') });
     const getToolchain = () => locateToolchain(toolPaths());
 
     const runner = new AndroidRunner(path.join(baseDir, 'android-sdk', 'src'), config().get('jdkPath', ''));
-    const diagnostics = vscode.languages.createDiagnosticCollection('mobil-lab');
-    const buildDiagnostics = vscode.languages.createDiagnosticCollection('mobil-lab-build');
-    const outputChannel = vscode.window.createOutputChannel('Android Studio (Build & Logcat)');
+    const diagnostics = vscode.languages.createDiagnosticCollection('android-lab');
+    const buildDiagnostics = vscode.languages.createDiagnosticCollection('android-lab-build');
+    const outputChannel = vscode.window.createOutputChannel('Android Lab');
     context.subscriptions.push(diagnostics, buildDiagnostics, outputChannel);
 
     const examplesProvider = new ExamplesTreeProvider(getExamplesDir);
 
     /* ---------- the studio that the site uses too ---------- */
     // The site keeps its projects in projeler/; both show the same list when it is installed.
-    const projectsDir = config().get('projectsDir', '') || (fs.existsSync(path.join(desktopLabDir, 'studio')) ? path.join(desktopLabDir, 'projeler') : path.join(os.homedir(), 'MobilLabProjeleri'));
+    const projectsDir = config().get('projectsDir', '') || (fs.existsSync(path.join(desktopLabDir, 'studio')) ? path.join(desktopLabDir, 'projeler') : path.join(os.homedir(), 'AndroidLabProjects'));
     const { createStudioApi } = require(path.join(baseDir, 'studio', 'api'));
     const api = createStudioApi({
         root: baseDir, sdkBuildDir: runner.sdkBuildDir, projectsDir, cacheRoot: path.join(context.globalStorageUri.fsPath, 'studio'),
@@ -346,9 +348,11 @@ function activate(context) {
     });
     const LOOK = 'mobil11_lab_prefs_v4';
     const store = {
-        get: () => context.globalState.get('studioPrefs') || { [LOOK]: { theme: vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.Light ? 'paper' : 'graphite' } },
-        set: (v) => context.globalState.update('studioPrefs', v)
+        get: () => context.globalState.get('studioPrefs') || { [LOOK]: { lang: /^tr/i.test(vscode.env.language) ? 'tr' : 'en', theme: vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.Light ? 'paper' : 'graphite' } },
+        set: (v) => { const p = context.globalState.update('studioPrefs', v); setLanguage(uiLang()); return p; }
     };
+    const uiLang = () => (store.get()[LOOK] || {}).lang || 'en';
+    setLanguage(uiLang());
     let hostPromise = null;
     const getHost = () => {
         if (!hostPromise) {
@@ -361,7 +365,7 @@ function activate(context) {
     context.subscriptions.push({ dispose: () => { if (hostPromise) hostPromise.then(h => h.dispose(), () => {}); api.dispose(); } });
 
     const language = new StudioLanguage({
-        api, publicDir, diagnostics, lang: () => (store.get()[LOOK] || {}).lang || 'tr', loose: looseSource,
+        api, publicDir, diagnostics, lang: () => uiLang(), loose: looseSource,
         showInDesign: async (link, rel, nodePath) => {
             const p = await panels.show('design', link.root, rel);
             const { xml, ws } = link.engine;
@@ -372,7 +376,7 @@ function activate(context) {
     });
     const panels = new StudioPanels({ api, output: outputChannel, getHost, icon: vscode.Uri.file(path.join(context.extensionPath, 'media', 'tab-icon.svg')), rootOf: (f) => language.rootOf(f), run: (root) => runProject(root), debug: (root) => debug.start(root), create: async (root, kind) => (await language.link(root)).create(kind) });
     panels.register(context);
-    const debug = new StudioDebug({ api, language, panels, lang: () => (store.get()[LOOK] || {}).lang || 'tr', projectRoot: () => { const p = getActiveProject(); return p ? path.resolve(p.rootDir) : ''; } });
+    const debug = new StudioDebug({ api, language, panels, lang: () => uiLang(), projectRoot: () => { const p = getActiveProject(); return p ? path.resolve(p.rootDir) : ''; } });
     debug.register(context);
 
     const widgetsByKey = new Map();
@@ -516,10 +520,11 @@ function activate(context) {
 
     const widgetsProvider = new WidgetsTreeProvider(getCurrentWidgets);
 
-    vscode.window.registerTreeDataProvider('mobilLab.projectView', projectProvider);
-    vscode.window.registerTreeDataProvider('mobilLab.devicesView', devicesProvider);
-    vscode.window.registerTreeDataProvider('mobilLab.widgetsView', widgetsProvider);
-    vscode.window.registerTreeDataProvider('mobilLab.examplesView', examplesProvider);
+    vscode.commands.executeCommand('setContext', 'androidLab.lessons', examplesProvider.getExamples().length > 0);
+    vscode.window.registerTreeDataProvider('androidLab.projectView', projectProvider);
+    vscode.window.registerTreeDataProvider('androidLab.devicesView', devicesProvider);
+    vscode.window.registerTreeDataProvider('androidLab.widgetsView', widgetsProvider);
+    vscode.window.registerTreeDataProvider('androidLab.examplesView', examplesProvider);
 
     function pushExamplesToPhone() {
         if (!phonePanel) return;
@@ -540,7 +545,7 @@ function activate(context) {
         if (projectOf(doc)) return;
         lessonDoc = doc;
         if (!doc) {
-            phonePanel.webview.postMessage({ type: 'state', fileName: 'Java dosyası seçilmedi', title: 'Android Studio (VS Code)', mode: 'activity', widgets: [], rawXml: '', xmlFileName: '', project: null, canGoBack: false, phoneDark });
+            phonePanel.webview.postMessage({ type: 'state', fileName: L('Java dosyası seçilmedi', 'No Java file selected'), title: 'Android Lab', mode: 'activity', widgets: [], rawXml: '', xmlFileName: '', project: null, canGoBack: false, phoneDark });
             return;
         }
         const matched = examplesProvider.getExamples().find(ex => path.normalize(ex.fullPath).toLowerCase() === path.normalize(doc.uri.fsPath || '').toLowerCase());
@@ -558,8 +563,8 @@ function activate(context) {
             return phonePanel;
         }
         phonePanel = vscode.window.createWebviewPanel(
-            'mobilLabPhone',
-            'Sanal Android',
+            'androidLabPhone',
+            L('Sanal Android', 'Virtual Android'),
             { viewColumn: vscode.ViewColumn.Beside, preserveFocus },
             { enableScripts: true, retainContextWhenHidden: true }
         );
@@ -569,7 +574,7 @@ function activate(context) {
             widgetsProvider.refresh();
         };
         const nonce = crypto.randomBytes(12).toString('hex');
-        phonePanel.webview.html = getPhoneWebviewHtml(nonce);
+        phonePanel.webview.html = getPhoneWebviewHtml(nonce, L);
         phonePanel.onDidDispose(() => { phonePanel = null; });
         phonePanel.webview.onDidReceiveMessage(async (msg) => {
             if (msg.type === 'ready') {
@@ -581,9 +586,9 @@ function activate(context) {
                 keepWidgets(msg.widgets);
                 await runLesson(lessonDoc, msg.action || 'RUN');
             } else if (msg.type === 'buildApk') {
-                await vscode.commands.executeCommand('mobilLab.buildApk');
+                await vscode.commands.executeCommand('androidLab.buildApk');
             } else if (msg.type === 'buildAndDeploy') {
-                await vscode.commands.executeCommand('mobilLab.buildAndDeploy');
+                await vscode.commands.executeCommand('androidLab.buildAndDeploy');
             } else if (msg.type === 'setLiveMode') {
                 liveModeEnabled = Boolean(msg.enabled);
                 if (liveModeEnabled) await runLesson(lessonDoc);
@@ -595,14 +600,14 @@ function activate(context) {
                     edit.replace(doc.uri, fullRange, msg.code);
                     await vscode.workspace.applyEdit(edit);
                     await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
-                    vscode.window.showInformationMessage('Önizleme kodu VS Code editörüne uygulandı.');
+                    vscode.window.showInformationMessage(L('Önizleme kodu VS Code editörüne uygulandı.', 'The preview code was copied into the editor.'));
                 } else {
                     const newDoc = await vscode.workspace.openTextDocument({ language: 'java', content: msg.code });
                     activeJavaDoc = newDoc;
                     await vscode.window.showTextDocument(newDoc, vscode.ViewColumn.One);
                 }
             } else if (msg.type === 'addWidget') {
-                await vscode.commands.executeCommand('mobilLab.addWidget');
+                await vscode.commands.executeCommand('androidLab.addWidget');
             }
         });
         return phonePanel;
@@ -621,14 +626,14 @@ function activate(context) {
 
     async function runLesson(doc, action = 'RUN') {
         if (!doc) {
-            vscode.window.showWarningMessage('Çalıştırmak için önce bir Java dosyası veya Android projesi aç.');
+            vscode.window.showWarningMessage(L('Çalıştırmak için önce bir Java dosyası veya Android projesi aç.', 'Open a Java file or an Android project first.'));
             return;
         }
 
         lessonDoc = doc;
         ensurePhonePanel(true);
         const ws = widgetsOf(doc);
-        phonePanel.webview.postMessage({ type: 'running', label: 'Derleniyor...' });
+        phonePanel.webview.postMessage({ type: 'running', label: L('Derleniyor...', 'Compiling...') });
 
         const prefKey = doc.uri.toString();
         const res = await runner.run(doc.getText(), ws, action, { activeFilePath: doc.uri.fsPath || '', extras: {}, prefs: prefsByFile.get(prefKey) || {} });
@@ -640,7 +645,7 @@ function activate(context) {
             if (!known) {
                 const diagList = (res.compileErrors || []).map((err) => {
                     const lineIdx = Math.max(0, Math.min(doc.lineCount - 1, (err.line || 1) - 1));
-                    return new vscode.Diagnostic(doc.lineAt(lineIdx).range, err.hint ? `${err.message} — İpucu: ${err.hint}` : err.message, vscode.DiagnosticSeverity.Error);
+                    return new vscode.Diagnostic(doc.lineAt(lineIdx).range, err.hint ? L(`${err.message} — İpucu: ${err.hint}`, `${err.message} — Hint: ${err.hint}`) : err.message, vscode.DiagnosticSeverity.Error);
                 });
                 if (!live) for (const warn of (res.warnings || [])) diagList.push(new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), warn, vscode.DiagnosticSeverity.Warning));
                 diagnostics.set(doc.uri, diagList);
@@ -685,10 +690,10 @@ function activate(context) {
         const proj = getActiveProject();
         if (!proj) {
             const act = await vscode.window.showWarningMessage(
-                'Açık bir Android projesi bulunamadı. Yeni bir Android projesi oluşturmak ister misin?',
-                'Yeni Android Projesi Oluştur'
+                L('Açık bir Android projesi bulunamadı. Yeni bir Android projesi oluşturmak ister misin?', 'No Android project is open. Do you want to create one?'),
+                L('Yeni Android Projesi Oluştur', 'Create New Android Project')
             );
-            if (act) await vscode.commands.executeCommand('mobilLab.newAndroidProject');
+            if (act) await vscode.commands.executeCommand('androidLab.newAndroidProject');
             return null;
         }
 
@@ -696,7 +701,7 @@ function activate(context) {
         outputChannel.show(true);
         outputChannel.appendLine(`\n=== APK Build: ${proj.appName} (${proj.packageName}) ===`);
         const { id } = await api.actions.open({ dir: proj.rootDir });
-        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `APK Derleniyor: ${proj.appName}`, cancellable: false }, async (progress) => {
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: L(`APK Derleniyor: ${proj.appName}`, `Building APK: ${proj.appName}`), cancellable: false }, async (progress) => {
             const leave = api.subscribe(id, (m) => { if (m.type === 'build') { outputChannel.appendLine(m.line); progress.report({ message: m.line }); } });
             try { return await api.actions.build({ id }); } catch (e) { return { ok: false, stage: 'start', error: e.message, diagnostics: [], resourceErrors: [] }; } finally { leave(); }
         });
@@ -715,7 +720,7 @@ function activate(context) {
             }
             for (const { uri, items } of byFile.values()) buildDiagnostics.set(uri, items);
             outputChannel.appendLine(`BUILD FAILED [${result.stage}]:\n${result.error}`);
-            vscode.window.showErrorMessage(`APK derleme hatası (${result.stage}). Detaylar "Android Studio (Build & Logcat)" panelinde.`);
+            vscode.window.showErrorMessage(L(`APK derleme hatası (${result.stage}). Detaylar "Android Studio (Build & Logcat)" panelinde.`, `The APK build failed (${result.stage}). See the "Android Lab" output for details.`));
             return null;
         }
 
@@ -723,12 +728,12 @@ function activate(context) {
         const built = { apkPath: proj.apkPath, packageName: proj.packageName, launcherActivity: proj.launcherActivity };
         if (showNotify) {
             const pick = await vscode.window.showInformationMessage(
-                `APK derlendi: build/app-debug.apk (${(result.size / 1024).toFixed(1)} KB · ${result.ms} ms)`,
-                'Cihaza Kur & Çalıştır',
-                'APK Klasörünü Aç'
+                L(`APK derlendi: build/app-debug.apk (${(result.size / 1024).toFixed(1)} KB · ${result.ms} ms)`, `APK ready: build/app-debug.apk (${(result.size / 1024).toFixed(1)} KB · ${result.ms} ms)`),
+                L('Cihaza Kur & Çalıştır', 'Install & Run on Device'),
+                L('APK Klasörünü Aç', 'Open APK Folder')
             );
-            if (pick === 'Cihaza Kur & Çalıştır') await runDeployToDevice(null, built);
-            else if (pick === 'APK Klasörünü Aç') vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(proj.apkPath));
+            if (pick === L('Cihaza Kur & Çalıştır', 'Install & Run on Device')) await runDeployToDevice(null, built);
+            else if (pick === L('APK Klasörünü Aç', 'Open APK Folder')) vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(proj.apkPath));
         }
         return built;
     }
@@ -742,23 +747,23 @@ function activate(context) {
         if (devs.length > 1) {
             const pick = await vscode.window.showQuickPick(
                 devs.map(d => ({ label: d.model, description: d.serial, device: d })),
-                { placeHolder: 'Uygulamanın kurulacağı Android cihazı seç' }
+                { placeHolder: L('Uygulamanın kurulacağı Android cihazı seç', 'Choose the device to install on') }
             );
             return pick ? pick.device : null;
         }
         const avds = await listAvds(tc);
         const choices = [];
-        if (avds.length > 0) choices.push(`Emülatörü Başlat (${avds[0]})`);
-        choices.push('Wi-Fi ADB Bağlan');
+        if (avds.length > 0) choices.push(L(`Emülatörü Başlat (${avds[0]})`, `Start Emulator (${avds[0]})`));
+        choices.push(L('Wi-Fi ADB Bağlan', 'Connect over Wi-Fi ADB'));
         const sel = await vscode.window.showWarningMessage(
-            'Bağlı Android cihaz veya açık emülatör bulunamadı.',
+            L('Bağlı Android cihaz veya açık emülatör bulunamadı.', 'No connected device or running emulator was found.'),
             ...choices
         );
-        if (sel && sel.startsWith('Emülatörü Başlat')) {
+        if (sel && sel === choices[0] && avds.length > 0) {
             launchEmulator(tc, avds[0]);
-            vscode.window.showInformationMessage(`${avds[0]} emülatörü başlatılıyor. Açıldığında tekrar "Cihaza Kur"a bas.`);
-        } else if (sel === 'Wi-Fi ADB Bağlan') {
-            await vscode.commands.executeCommand('mobilLab.adbWirelessConnect');
+            vscode.window.showInformationMessage(L(`${avds[0]} emülatörü başlatılıyor. Açıldığında tekrar "Cihaza Kur"a bas.`, `Starting the emulator ${avds[0]}. Press "Install" again when it is ready.`));
+        } else if (sel === L('Wi-Fi ADB Bağlan', 'Connect over Wi-Fi ADB')) {
+            await vscode.commands.executeCommand('androidLab.adbWirelessConnect');
         }
         return null;
     }
@@ -766,7 +771,7 @@ function activate(context) {
     async function runDeployToDevice(itemArg = null, prebuiltResult = null) {
         const tc = getToolchain();
         if (!tc.canUseAdb) {
-            vscode.window.showErrorMessage('ADB bulunamadı. Android SDK platform-tools yolunu kontrol et.');
+            vscode.window.showErrorMessage(L('ADB bulunamadı. Android SDK platform-tools yolunu kontrol et.', 'ADB was not found. Check the platform-tools of your Android SDK.'));
             return;
         }
         const device = await pickOnlineDevice(tc, itemArg);
@@ -778,7 +783,7 @@ function activate(context) {
         outputChannel.show(true);
         const deployRes = await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
-            title: `${device.model} cihazına kuruluyor...`,
+            title: L(`${device.model} cihazına kuruluyor...`, `Installing on ${device.model}...`),
             cancellable: false
         }, async (progress) => {
             return installAndLaunchApk(
@@ -796,29 +801,29 @@ function activate(context) {
 
         if (!deployRes.ok) {
             outputChannel.appendLine(`DEPLOY ERROR: ${deployRes.error}`);
-            vscode.window.showErrorMessage(`Kurulum hatası: ${deployRes.error}`);
+            vscode.window.showErrorMessage(L(`Kurulum hatası: ${deployRes.error}`, `Installation failed: ${deployRes.error}`));
             return;
         }
-        vscode.window.showInformationMessage(`Uygulama ${device.model} cihazında başlatıldı!`);
+        vscode.window.showInformationMessage(L(`Uygulama ${device.model} cihazında başlatıldı!`, `The app was started on ${device.model}.`));
     }
 
     // Status Bar Controls
     const statusRunBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 102);
-    statusRunBtn.text = '$(play) Sanal Çalıştır';
-    statusRunBtn.tooltip = 'Projeyi veya aktif Java dosyasını Sanal Telefonda çalıştır (Ctrl+Alt+R)';
-    statusRunBtn.command = 'mobilLab.runActiveFile';
+    statusRunBtn.text = L('$(play) Sanal Çalıştır', '$(play) Run on Virtual Phone');
+    statusRunBtn.tooltip = L('Projeyi veya aktif Java dosyasını Sanal Telefonda çalıştır (Ctrl+Alt+R)', 'Run the project or the active Java file on the virtual phone (Ctrl+Alt+R)');
+    statusRunBtn.command = 'androidLab.runActiveFile';
     statusRunBtn.show();
 
     const statusBuildBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 101);
-    statusBuildBtn.text = '$(package) APK Derle';
-    statusBuildBtn.tooltip = 'Android Studio olmadan imzalı gerçek .apk derle (Ctrl+Alt+B)';
-    statusBuildBtn.command = 'mobilLab.buildApk';
+    statusBuildBtn.text = L('$(package) APK Derle', '$(package) Build APK');
+    statusBuildBtn.tooltip = L('Android Studio olmadan imzalı gerçek .apk derle (Ctrl+Alt+B)', 'Build a signed APK without Android Studio (Ctrl+Alt+B)');
+    statusBuildBtn.command = 'androidLab.buildApk';
     statusBuildBtn.show();
 
     const statusDeployBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-    statusDeployBtn.text = '$(rocket) Cihaza Kur';
-    statusDeployBtn.tooltip = 'APK derle ve bağlı Android telefona / emülatöre kur (Ctrl+Alt+D)';
-    statusDeployBtn.command = 'mobilLab.buildAndDeploy';
+    statusDeployBtn.text = L('$(rocket) Cihaza Kur', '$(rocket) Install');
+    statusDeployBtn.tooltip = L('APK derle ve bağlı Android telefona / emülatöre kur (Ctrl+Alt+D)', 'Build the APK and install it on a connected phone or emulator (Ctrl+Alt+D)');
+    statusDeployBtn.command = 'androidLab.buildAndDeploy';
     statusDeployBtn.show();
 
     context.subscriptions.push(statusRunBtn, statusBuildBtn, statusDeployBtn);
@@ -838,7 +843,7 @@ function activate(context) {
     async function createInProject(kind) {
         const proj = getActiveProject();
         if (!proj) {
-            vscode.window.showWarningMessage('Önce bir Android projesi aç (veya Yeni Android Projesi Oluştur).');
+            vscode.window.showWarningMessage(L('Önce bir Android projesi aç (veya Yeni Android Projesi Oluştur).', 'Open an Android project first, or create a new one.'));
             return;
         }
         await (await language.link(path.resolve(proj.rootDir))).create(kind);
@@ -860,106 +865,106 @@ function activate(context) {
     }
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('mobilLab.openStudio', async () => {
+        vscode.commands.registerCommand('androidLab.openStudio', async () => {
             const proj = getActiveProject();
             if (proj) await panels.saveAll(path.resolve(proj.rootDir));
             await panels.show('full', proj ? path.resolve(proj.rootDir) : '', '', { column: vscode.ViewColumn.Active, focus: true });
         }),
-        vscode.commands.registerCommand('mobilLab.openDesign', async (item) => {
+        vscode.commands.registerCommand('androidLab.openDesign', async (item) => {
             const l = await activeLayout(item);
             if (l) await panels.show('design', l.root, l.rel);
-            else vscode.window.showInformationMessage('Tasarım için bir Android projesindeki layout XML veya Activity dosyasını aç.');
+            else vscode.window.showInformationMessage(L('Tasarım için bir Android projesindeki layout XML veya Activity dosyasını aç.', 'Open a layout XML or an Activity of an Android project to design it.'));
         }),
-        vscode.commands.registerCommand('mobilLab.runCurrentActivity', async () => {
+        vscode.commands.registerCommand('androidLab.runCurrentActivity', async () => {
             const editor = vscode.window.activeTextEditor;
             const root = editor && language.rootOf(editor.document.uri.fsPath);
             if (!root) { await runActive(); return; }
             const { ws } = (await language.link(root)).engine;
             let rel = path.relative(root, editor.document.uri.fsPath).split(path.sep).join('/');
             if (ws.kind(rel) === 'layout') rel = ws.layoutOwner(rel);
-            if (!/Activity\.java$/.test(rel || '')) { vscode.window.showInformationMessage('Önce bir Activity veya layout dosyası aç.'); return; }
+            if (!/Activity\.java$/.test(rel || '')) { vscode.window.showInformationMessage(L('Önce bir Activity veya layout dosyası aç.', 'Open an Activity or a layout file first.')); return; }
             await runProject(root, rel.slice(ws.project.srcPrefix.length).replace(/\.java$/, '').split('/').join('.'));
         }),
-        vscode.commands.registerCommand('mobilLab.debugApp', async () => {
+        vscode.commands.registerCommand('androidLab.debugApp', async () => {
             const { project } = runTarget();
             if (project) await debug.start(path.resolve(project.rootDir));
-            else vscode.window.showWarningMessage('Hata ayıklamak için bir Android projesinin dosyasını aç. Tek dosyalık ders örneklerinde hata ayıklama yok.');
+            else vscode.window.showWarningMessage(L('Hata ayıklamak için bir Android projesinin dosyasını aç. Tek dosyalık ders örneklerinde hata ayıklama yok.', 'Open a file of an Android project to debug it. Single Java files cannot be debugged.'));
         }),
-        vscode.commands.registerCommand('mobilLab.newAndroidProject', async () => {
-            const appName = await vscode.window.showInputBox({ prompt: 'Uygulama Adı (App Name)', value: 'Uygulamam', ignoreFocusOut: true });
+        vscode.commands.registerCommand('androidLab.newAndroidProject', async () => {
+            const appName = await vscode.window.showInputBox({ prompt: L('Uygulama Adı (App Name)', 'Application name'), value: L('Uygulamam', 'My App'), ignoreFocusOut: true });
             if (!appName) return;
 
-            const safeSlug = appName.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^\d+/, '') || 'uygulama';
-            const packageName = await vscode.window.showInputBox({ prompt: 'Paket Adı (Package ID)', value: `com.ornek.${safeSlug}`, ignoreFocusOut: true, validateInput: (v) => (/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(v) ? undefined : 'Paket adı com.ornek.uygulama biçiminde olmalı') });
+            const safeSlug = appName.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^\d+/, '') || L('uygulama', 'app');
+            const packageName = await vscode.window.showInputBox({ prompt: L('Paket Adı (Package ID)', 'Package name'), value: L(`com.ornek.${safeSlug}`, `com.example.${safeSlug}`), ignoreFocusOut: true, validateInput: (v) => (/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(v) ? undefined : L('Paket adı com.ornek.uygulama biçiminde olmalı', 'The package name must look like com.example.app')) });
             if (!packageName) return;
 
             const { templates } = await api.actions.state();
-            const tplPick = await vscode.window.showQuickPick(templates.map(t => ({ label: t.tr[0], description: t.tr[1], id: t.id })), { placeHolder: 'Başlangıç şablonunu seç' });
+            const tplPick = await vscode.window.showQuickPick(templates.map(t => ({ label: L(t.tr, t.en)[0], description: L(t.tr, t.en)[1], id: t.id })), { placeHolder: L('Başlangıç şablonunu seç', 'Choose a template') });
             if (!tplPick) return;
 
             fs.mkdirSync(projectsDir, { recursive: true });
-            const parentPick = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: 'Projeyi Buraya Oluştur', defaultUri: vscode.Uri.file(projectsDir) });
+            const parentPick = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: L('Projeyi Buraya Oluştur', 'Create the Project Here'), defaultUri: vscode.Uri.file(projectsDir) });
             if (!parentPick || !parentPick[0]) return;
 
-            const { dir } = await api.actions.create({ appName, packageName, template: tplPick.id, minSdk: 24 }, { parent: parentPick[0].fsPath });
+            const { dir } = await api.actions.create({ appName, packageName, template: tplPick.id, minSdk: 24, lang: uiLang() }, { parent: parentPick[0].fsPath });
             language.forget();
-            const openAction = await vscode.window.showInformationMessage(`Android projesi oluşturuldu: ${dir}`, 'Bu Pencerede Aç', 'Yeni Pencerede Aç');
-            if (openAction) await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir), openAction === 'Yeni Pencerede Aç');
+            const openAction = await vscode.window.showInformationMessage(L(`Android projesi oluşturuldu: ${dir}`, `Android project created: ${dir}`), L('Bu Pencerede Aç', 'Open in This Window'), L('Yeni Pencerede Aç', 'Open in New Window'));
+            if (openAction) await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir), openAction === L('Yeni Pencerede Aç', 'Open in New Window'));
         }),
 
-        vscode.commands.registerCommand('mobilLab.addProjectActivity', () => createInProject('activity')),
-        vscode.commands.registerCommand('mobilLab.addProjectLayout', () => createInProject('layout')),
-        vscode.commands.registerCommand('mobilLab.addProjectClass', () => createInProject('class')),
-        vscode.commands.registerCommand('mobilLab.addProjectDatabase', () => createInProject('sqlite')),
+        vscode.commands.registerCommand('androidLab.addProjectActivity', () => createInProject('activity')),
+        vscode.commands.registerCommand('androidLab.addProjectLayout', () => createInProject('layout')),
+        vscode.commands.registerCommand('androidLab.addProjectClass', () => createInProject('class')),
+        vscode.commands.registerCommand('androidLab.addProjectDatabase', () => createInProject('sqlite')),
 
 
-        vscode.commands.registerCommand('mobilLab.buildApk', () => runBuildApk(true)),
-        vscode.commands.registerCommand('mobilLab.buildAndDeploy', (item) => runDeployToDevice(item, null)),
+        vscode.commands.registerCommand('androidLab.buildApk', () => runBuildApk(true)),
+        vscode.commands.registerCommand('androidLab.buildAndDeploy', (item) => runDeployToDevice(item, null)),
 
-        vscode.commands.registerCommand('mobilLab.launchEmulator', async (item) => {
+        vscode.commands.registerCommand('androidLab.launchEmulator', async (item) => {
             const tc = getToolchain();
             if (!tc.canLaunchEmulator) {
-                vscode.window.showErrorMessage('Android Emulator bulunamadı.');
+                vscode.window.showErrorMessage(L('Android Emulator bulunamadı.', 'The Android Emulator was not found.'));
                 return;
             }
             let avdName = item && item.avdName;
             if (!avdName) {
                 const avds = await listAvds(tc);
                 if (avds.length === 0) {
-                    vscode.window.showWarningMessage('Kurulu AVD emülatör bulunamadı.');
+                    vscode.window.showWarningMessage(L('Kurulu AVD emülatör bulunamadı.', 'No installed emulator was found.'));
                     return;
                 }
-                avdName = avds.length === 1 ? avds[0] : await vscode.window.showQuickPick(avds, { placeHolder: 'Başlatılacak emülatörü seç' });
+                avdName = avds.length === 1 ? avds[0] : await vscode.window.showQuickPick(avds, { placeHolder: L('Başlatılacak emülatörü seç', 'Choose the emulator to start') });
             }
             if (!avdName) return;
             launchEmulator(tc, avdName);
-            vscode.window.showInformationMessage(`${avdName} emülatörü başlatılıyor...`);
+            vscode.window.showInformationMessage(L(`${avdName} emülatörü başlatılıyor...`, `Starting the emulator ${avdName}...`));
             setTimeout(() => devicesProvider.refresh(), 5000);
         }),
 
-        vscode.commands.registerCommand('mobilLab.adbWirelessConnect', async () => {
+        vscode.commands.registerCommand('androidLab.adbWirelessConnect', async () => {
             const tc = getToolchain();
             if (!tc.canUseAdb) {
-                vscode.window.showErrorMessage('ADB bulunamadı.');
+                vscode.window.showErrorMessage(L('ADB bulunamadı.', 'ADB was not found.'));
                 return;
             }
             const addr = await vscode.window.showInputBox({
-                prompt: 'Telefonun Kablosuz Hata Ayıklama adresi (IP:Port)',
+                prompt: L('Telefonun Kablosuz Hata Ayıklama adresi (IP:Port)', 'Wireless debugging address of the phone (IP:port)'),
                 placeHolder: '192.168.1.42:5555'
             });
             if (!addr) return;
             const res = await connectWirelessAdb(tc, addr);
             devicesProvider.refresh();
-            if (res.ok) vscode.window.showInformationMessage(`Bağlandı: ${res.message}`);
-            else vscode.window.showErrorMessage(`Bağlantı başarısız: ${res.message}`);
+            if (res.ok) vscode.window.showInformationMessage(L(`Bağlandı: ${res.message}`, `Connected: ${res.message}`));
+            else vscode.window.showErrorMessage(L(`Bağlantı başarısız: ${res.message}`, `Could not connect: ${res.message}`));
         }),
 
-        vscode.commands.registerCommand('mobilLab.startDeviceLogcat', async (item) => {
+        vscode.commands.registerCommand('androidLab.startDeviceLogcat', async (item) => {
             if (activeLogcat) {
                 activeLogcat.stop();
                 activeLogcat = null;
-                outputChannel.appendLine('--- Cihaz Logcat durduruldu ---');
-                vscode.window.showInformationMessage('Cihaz Logcat akışı durduruldu.');
+                outputChannel.appendLine(L('--- Cihaz Logcat durduruldu ---', '--- Device Logcat stopped ---'));
+                vscode.window.showInformationMessage(L('Cihaz Logcat akışı durduruldu.', 'The device Logcat was stopped.'));
                 return;
             }
             const tc = getToolchain();
@@ -967,7 +972,7 @@ function activate(context) {
             if (!device) return;
             const proj = getActiveProject();
             outputChannel.show(true);
-            outputChannel.appendLine(`--- Canlı Logcat başlatıldı: ${device.model} (${device.serial}) ---`);
+            outputChannel.appendLine(L(`--- Canlı Logcat başlatıldı: ${device.model} (${device.serial}) ---`, `--- Live Logcat started: ${device.model} (${device.serial}) ---`));
             activeLogcat = await startLogcatStream(
                 tc,
                 device.serial,
@@ -977,10 +982,10 @@ function activate(context) {
                 },
                 () => { activeLogcat = null; }
             );
-            vscode.window.showInformationMessage(`Canlı Logcat başlatıldı (${device.model}). Durdurmak için komutu tekrar çalıştır.`);
+            vscode.window.showInformationMessage(L(`Canlı Logcat başlatıldı (${device.model}). Durdurmak için komutu tekrar çalıştır.`, `Live Logcat started (${device.model}). Run the command again to stop it.`));
         }),
 
-        vscode.commands.registerCommand('mobilLab.deviceScreenshot', async (item) => {
+        vscode.commands.registerCommand('androidLab.deviceScreenshot', async (item) => {
             const tc = getToolchain();
             const device = await pickOnlineDevice(tc, item);
             if (!device) return;
@@ -991,14 +996,14 @@ function activate(context) {
             if (res.ok) {
                 await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(res.path));
             } else {
-                vscode.window.showErrorMessage(`Ekran görüntüsü alınamadı: ${res.error}`);
+                vscode.window.showErrorMessage(L(`Ekran görüntüsü alınamadı: ${res.error}`, `Could not take the screenshot: ${res.error}`));
             }
         }),
 
-        vscode.commands.registerCommand('mobilLab.uninstallApp', async (item) => {
+        vscode.commands.registerCommand('androidLab.uninstallApp', async (item) => {
             const proj = getActiveProject();
             if (!proj) {
-                vscode.window.showWarningMessage('Önce bir Android projesi aç.');
+                vscode.window.showWarningMessage(L('Önce bir Android projesi aç.', 'Open an Android project first.'));
                 return;
             }
             const tc = getToolchain();
@@ -1008,46 +1013,46 @@ function activate(context) {
             vscode.window.showInformationMessage(`${proj.packageName}: ${res.message}`);
         }),
 
-        vscode.commands.registerCommand('mobilLab.checkEnvironment', () => {
+        vscode.commands.registerCommand('androidLab.checkEnvironment', () => {
             const tc = getToolchain();
             const report = formatDoctorReport(tc);
             outputChannel.show(true);
             outputChannel.appendLine('\n' + report);
             if (tc.canBuildApk) {
-                vscode.window.showInformationMessage(`Android SDK & JDK hazır! (Build-Tools ${tc.sdk.buildToolsVersion}, ${tc.sdk.platformName})`);
+                vscode.window.showInformationMessage(L(`Android SDK & JDK hazır! (Build-Tools ${tc.sdk.buildToolsVersion}, ${tc.sdk.platformName})`, `Android SDK and JDK are ready (build-tools ${tc.sdk.buildToolsVersion}, ${tc.sdk.platformName}).`));
             } else {
-                vscode.window.showWarningMessage('Android SDK veya JDK eksik. Detaylar Output panelinde.');
+                vscode.window.showWarningMessage(L('Android SDK veya JDK eksik. Detaylar Output panelinde.', 'The Android SDK or the JDK is missing. See the Output panel for details.'));
             }
         }),
 
-        vscode.commands.registerCommand('mobilLab.openApkFolder', () => {
+        vscode.commands.registerCommand('androidLab.openApkFolder', () => {
             const proj = getActiveProject();
             if (proj && fs.existsSync(proj.apkPath)) {
                 vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(proj.apkPath));
             } else {
-                vscode.window.showInformationMessage('Henüz derlenmiş APK bulunamadı. Önce "APK Derle" çalıştır.');
+                vscode.window.showInformationMessage(L('Henüz derlenmiş APK bulunamadı. Önce "APK Derle" çalıştır.', 'There is no APK yet. Run "Build APK" first.'));
             }
         }),
 
-        vscode.commands.registerCommand('mobilLab.refreshProject', () => projectProvider.refresh()),
-        vscode.commands.registerCommand('mobilLab.refreshDevices', () => devicesProvider.refresh()),
+        vscode.commands.registerCommand('androidLab.refreshProject', () => projectProvider.refresh()),
+        vscode.commands.registerCommand('androidLab.refreshDevices', () => devicesProvider.refresh()),
 
-        vscode.commands.registerCommand('mobilLab.openPhone', async () => {
+        vscode.commands.registerCommand('androidLab.openPhone', async () => {
             const { project } = runTarget();
             if (project) await panels.show('phone', path.resolve(project.rootDir));
             else ensurePhonePanel(true);
         }),
-        vscode.commands.registerCommand('mobilLab.openDatabase', async () => {
+        vscode.commands.registerCommand('androidLab.openDatabase', async () => {
             const { project } = runTarget();
             if (project) await panels.show('data', path.resolve(project.rootDir));
-            else vscode.window.showInformationMessage('Veritabanları bir Android projesi içinden açılır. Önce bir proje aç veya oluştur.');
+            else vscode.window.showInformationMessage(L('Veritabanları bir Android projesi içinden açılır. Önce bir proje aç veya oluştur.', 'Databases are opened from an Android project. Open or create a project first.'));
         }),
-        vscode.commands.registerCommand('mobilLab.openCodePreview', () => {
+        vscode.commands.registerCommand('androidLab.openCodePreview', () => {
             ensurePhonePanel(true);
             pushExamplesToPhone();
             if (phonePanel) phonePanel.webview.postMessage({ type: 'openPreview' });
         }),
-        vscode.commands.registerCommand('mobilLab.previewExample', (item) => {
+        vscode.commands.registerCommand('androidLab.previewExample', (item) => {
             const ex = item && item.meta ? item.meta.example : item;
             ensurePhonePanel(true);
             pushExamplesToPhone();
@@ -1055,12 +1060,12 @@ function activate(context) {
                 phonePanel.webview.postMessage({ type: 'openPreview', exampleId: ex ? ex.id : undefined });
             }
         }),
-        vscode.commands.registerCommand('mobilLab.runActiveFile', runActive),
-        vscode.commands.registerCommand('mobilLab.refreshExamples', () => {
+        vscode.commands.registerCommand('androidLab.runActiveFile', runActive),
+        vscode.commands.registerCommand('androidLab.refreshExamples', () => {
             examplesProvider.refresh();
             pushExamplesToPhone();
         }),
-        vscode.commands.registerCommand('mobilLab.openExample', async (example) => {
+        vscode.commands.registerCommand('androidLab.openExample', async (example) => {
             if (!example || !fs.existsSync(example.fullPath)) return;
             const doc = await vscode.workspace.openTextDocument(example.fullPath);
             activeJavaDoc = doc;
@@ -1070,50 +1075,50 @@ function activate(context) {
             ensurePhonePanel(true);
             pushStateToPhone();
         }),
-        vscode.commands.registerCommand('mobilLab.newActivity', async () => {
-            const content = `import android.app.Activity;\nimport android.os.Bundle;\nimport android.view.View;\nimport android.widget.EditText;\nimport android.widget.TextView;\nimport android.widget.Toast;\n\npublic class MainActivity extends Activity {\n    EditText editText_1;\n    TextView textView_Sonuc;\n\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setContentView(R.layout.activity_main);\n        editText_1 = findViewById(R.id.editText_1);\n        textView_Sonuc = findViewById(R.id.textView_Sonuc);\n    }\n\n    public void kontrolEt(View view) {\n        int sayi = Integer.parseInt(editText_1.getText().toString());\n        Toast.makeText(this, "Girilen: " + sayi, Toast.LENGTH_SHORT).show();\n        textView_Sonuc.setText("Sonuç: " + sayi);\n    }\n}\n`;
+        vscode.commands.registerCommand('androidLab.newActivity', async () => {
+            const content = `import android.app.Activity;\nimport android.os.Bundle;\nimport android.view.View;\nimport android.widget.EditText;\nimport android.widget.TextView;\nimport android.widget.Toast;\n\npublic class MainActivity extends Activity {\n    EditText editText_1;\n    TextView textView_Sonuc;\n\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setContentView(R.layout.activity_main);\n        editText_1 = findViewById(R.id.editText_1);\n        textView_Sonuc = findViewById(R.id.textView_Sonuc);\n    }\n\n    public void ${L('kontrolEt', 'check')}(View view) {\n        int ${L('sayi', 'number')} = Integer.parseInt(editText_1.getText().toString());\n        Toast.makeText(this, "${L('Girilen', 'You entered')}: " + ${L('sayi', 'number')}, Toast.LENGTH_SHORT).show();\n        textView_Sonuc.setText("${L('Sonuç', 'Result')}: " + ${L('sayi', 'number')});\n    }\n}\n`;
             const doc = await vscode.workspace.openTextDocument({ language: 'java', content });
             activeJavaDoc = doc;
             await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
             widgetsProvider.refresh();
             ensurePhonePanel(true);
         }),
-        vscode.commands.registerCommand('mobilLab.newSnippet', async () => {
-            const content = `// HIZLI KOD MODU — Sınıf yazmadan doğrudan Toast / if / for dene!\nint s1 = Integer.parseInt(editText_S1.getText().toString());\nint s2 = Integer.parseInt(editText_S2.getText().toString());\nToast.makeText(this, "Toplam: " + (s1 + s2), Toast.LENGTH_SHORT).show();\ntextView_Sonuc.setText("Sonuç: " + (s1 + s2));\n`;
+        vscode.commands.registerCommand('androidLab.newSnippet', async () => {
+            const content = `${L('// HIZLI KOD MODU — Sınıf yazmadan doğrudan Toast / if / for dene!', '// QUICK CODE: try Toast, if and for without writing a class.')}\nint s1 = Integer.parseInt(editText_S1.getText().toString());\nint s2 = Integer.parseInt(editText_S2.getText().toString());\nToast.makeText(this, "${L('Toplam', 'Sum')}: " + (s1 + s2), Toast.LENGTH_SHORT).show();\ntextView_Sonuc.setText("${L('Sonuç', 'Result')}: " + (s1 + s2));\n`;
             const doc = await vscode.workspace.openTextDocument({ language: 'java', content });
             activeJavaDoc = doc;
             await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
             widgetsProvider.refresh();
             ensurePhonePanel(true);
         }),
-        vscode.commands.registerCommand('mobilLab.addWidget', async () => {
+        vscode.commands.registerCommand('androidLab.addWidget', async () => {
             const xmlInfo = getActiveLayoutXmlInfo();
             const doc = getTargetJavaDoc();
             if (!xmlInfo && !doc) {
-                vscode.window.showInformationMessage('Önce bir Java veya res/layout/*.xml dosyası aç.');
+                vscode.window.showInformationMessage(L('Önce bir Java veya res/layout/*.xml dosyası aç.', 'Open a Java file or a res/layout/*.xml file first.'));
                 return;
             }
             const type = await vscode.window.showQuickPick(
                 ['EditText', 'Button', 'TextView', 'Switch', 'CheckBox', 'ListView', 'ProgressBar', 'SeekBar', 'ImageView', 'Spinner'],
-                { placeHolder: 'Eklenecek Android bileşen tipini seç' }
+                { placeHolder: L('Eklenecek Android bileşen tipini seç', 'Choose the type of view to add') }
             );
             if (!type) return;
             const ws = getCurrentWidgets();
             const prefix = type.charAt(0).toLowerCase() + type.slice(1) + '_';
-            const id = await vscode.window.showInputBox({ prompt: 'Bileşen android:id adı (R.id.<ad>)', value: prefix + (ws.length + 1) });
+            const id = await vscode.window.showInputBox({ prompt: L('Bileşen android:id adı (R.id.<ad>)', 'android:id of the view (R.id.<name>)'), value: prefix + (ws.length + 1) });
             if (!id) return;
             const cleanId = id.replace(/[^A-Za-z0-9_]/g, '');
-            const text = await vscode.window.showInputBox({ prompt: type === 'EditText' ? 'Başlangıç değeri' : 'Görünen yazı (android:text)', value: type === 'Button' ? 'Çalıştır' : '' });
+            const text = await vscode.window.showInputBox({ prompt: type === 'EditText' ? L('Başlangıç değeri', 'Initial value') : L('Görünen yazı (android:text)', 'Visible text (android:text)'), value: type === 'Button' ? L('Çalıştır', 'Run') : '' });
             let onClick = '';
             if (type === 'Button') {
-                onClick = (await vscode.window.showInputBox({ prompt: 'Button onClick metot adı (isteğe bağlı)', value: 'islemYap' })) || '';
+                onClick = (await vscode.window.showInputBox({ prompt: L('Button onClick metot adı (isteğe bağlı)', 'Name of the onClick method (optional)'), value: L('islemYap', 'onAction') })) || '';
             }
             const newWidget = {
                 id: cleanId, type, text: text || '', hint: type === 'EditText' ? cleanId : '',
                 checked: false, onClick: onClick.replace(/[^A-Za-z0-9_]/g, ''), visibility: 0, enabled: true, progress: 0, max: 100
             };
 
-            const syncXml = vscode.workspace.getConfiguration('mobilLab').get('syncWidgetsToXml', true);
+            const syncXml = vscode.workspace.getConfiguration('androidLab').get('syncWidgetsToXml', true);
             if (xmlInfo && syncXml && fs.existsSync(xmlInfo.xmlPath)) {
                 const updatedXml = appendWidgetToXml(xmlInfo.xmlText, newWidget);
                 await replaceDocument(xmlInfo.xmlPath, updatedXml);
@@ -1124,16 +1129,16 @@ function activate(context) {
             widgetsProvider.refresh();
             pushStateToPhone();
         }),
-        vscode.commands.registerCommand('mobilLab.insertFindViewById', (item) => {
+        vscode.commands.registerCommand('androidLab.insertFindViewById', (item) => {
             const editor = vscode.window.activeTextEditor;
             if (!editor || !item || !item.widget) return;
             const w = item.widget;
             editor.insertSnippet(new vscode.SnippetString(`${w.type} ${w.id} = findViewById(R.id.${w.id});\n`));
         }),
-        vscode.commands.registerCommand('mobilLab.deleteWidget', async (item) => {
+        vscode.commands.registerCommand('androidLab.deleteWidget', async (item) => {
             if (!item || typeof item.widgetIndex !== 'number') return;
             const xmlInfo = getActiveLayoutXmlInfo();
-            const syncXml = vscode.workspace.getConfiguration('mobilLab').get('syncWidgetsToXml', true);
+            const syncXml = vscode.workspace.getConfiguration('androidLab').get('syncWidgetsToXml', true);
             if (xmlInfo && syncXml && item.widget && fs.existsSync(xmlInfo.xmlPath)) {
                 const updatedXml = removeWidgetFromXml(xmlInfo.xmlText, item.widget.id);
                 await replaceDocument(xmlInfo.xmlPath, updatedXml);
@@ -1152,13 +1157,13 @@ function activate(context) {
     // Sync active Java/XML editors, config reload, & run-on-save
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(async (ev) => {
-            if (ev.affectsConfiguration('mobilLab.androidSdkPath') || ev.affectsConfiguration('mobilLab.jdkPath')) {
+            if (ev.affectsConfiguration('androidLab.androidSdkPath') || ev.affectsConfiguration('androidLab.jdkPath')) {
                 runner.refreshJdk(config().get('jdkPath', ''));
                 devicesProvider.refresh();
                 projectProvider.refresh();
                 await language.restart();
             }
-            if (ev.affectsConfiguration('mobilLab.languageFeatures')) language.toggled();
+            if (ev.affectsConfiguration('androidLab.languageFeatures')) language.toggled();
         }),
         vscode.window.onDidChangeActiveTextEditor((editor) => {
             if (!editor) return;

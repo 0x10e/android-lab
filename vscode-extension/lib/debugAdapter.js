@@ -8,10 +8,11 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { docText, keyOf } = require('./studioLanguage');
+const { L } = require('./language');
 
-const TYPE = 'mobilLab';
+const TYPE = 'androidLab';
 const THREAD = 1;
-const NAME = 'Uygulamada Hata Ayıkla (Sanal Telefon)';
+const name = () => L('Uygulamada Hata Ayıkla (Sanal Telefon)', 'Debug App (Virtual Phone)');
 const RUN = { continue: 'resume', next: 'over', stepIn: 'into', stepOut: 'out', pause: 'pause' };
 
 /** One debug run of one project. */
@@ -295,10 +296,10 @@ class StudioDebug {
     register(context) {
         const on = (d) => context.subscriptions.push(d);
         const provider = {
-            provideDebugConfigurations: () => [{ type: TYPE, request: 'launch', name: NAME }],
+            provideDebugConfigurations: () => [{ type: TYPE, request: 'launch', name: name() }],
             // F5 without a launch.json gives an empty configuration.
             resolveDebugConfiguration: (_folder, c) => {
-                if (!c.type && !c.request && !c.name) Object.assign(c, { type: TYPE, request: 'launch', name: NAME });
+                if (!c.type && !c.request && !c.name) Object.assign(c, { type: TYPE, request: 'launch', name: name() });
                 return c;
             },
             resolveDebugConfigurationWithSubstitutedVariables: (_folder, c) => {
@@ -323,7 +324,7 @@ class StudioDebug {
     /** Starts debugging a project; resolves with false when VS Code did not start it. */
     start(root, activity) {
         const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root));
-        return vscode.debug.startDebugging(folder, { type: TYPE, request: 'launch', name: NAME, project: root, ...(activity ? { activity } : {}) });
+        return vscode.debug.startDebugging(folder, { type: TYPE, request: 'launch', name: name(), project: root, ...(activity ? { activity } : {}) });
     }
     /** Whether a project is being debugged, from the first moment on. */
     active(root) { return [...this.sessions].some(s => s.root === root && !s.over); }

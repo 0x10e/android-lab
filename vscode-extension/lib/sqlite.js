@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const NEEDS = 'SQLite için Node.js 22.16 veya üstü gerekli (kullanılan sürüm: ' + process.versions.node + ')';
+const NEEDS = 'SQLite needs Node.js 22.16 or newer (this is ' + process.versions.node + ') / SQLite için Node.js 22.16 veya üstü gerekli';
 let sqlite = null;
 function engine() {
     if (!sqlite) {

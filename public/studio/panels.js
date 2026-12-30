@@ -14,7 +14,7 @@
           <p>${L('Ekranı sürükleyerek tasarla, Java yaz, sanal telefonda dene, sonra APK olarak telefona yükle.', 'Drag views to design a screen, write Java, try it on the virtual phone, then install the APK.')}</p>
           <button type="button" class="st-btn st-primary wl-big" data-a="new">${icon('plus')}${L('Yeni proje', 'New project')}</button>
           <button type="button" class="st-btn wl-big" data-a="open">${icon('folder')}${L('Klasör aç', 'Open a folder')}</button>
-          <button type="button" class="st-btn wl-big" data-a="example">${icon('book')}${L('Ders örneğinden başla', 'Start from a lesson example')}</button>
+          ${app.lessons ? `<button type="button" class="st-btn wl-big" data-a="example">${icon('book')}${L('Ders örneğinden başla', 'Start from a lesson example')}</button>` : ''}
           <dl class="wl-tools">${[['JDK', app.tools.jdk, L('Kod denetimi ve çalıştırma', 'Checking and running code')], ['Android SDK', app.tools.sdk, app.tools.sdk ? app.tools.platform : L('APK derlemek için gerekir', 'Needed to build APKs')], ['adb', app.tools.adb, L('Gerçek telefona yükleme', 'Installing on a real phone')]].map(([n, ok, t]) => `<div class="${ok ? 'wl-ok' : 'wl-no'}"><dt>${n}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl></aside>
         <section class="wl-main"><header><h2>${L('Projeler', 'Projects')}</h2>${list.length > 5 ? `<label class="tw-search">${icon('search', 13)}<input type="search" placeholder="${L('Proje ara', 'Search projects')}" aria-label="${L('Proje ara', 'Search projects')}"></label>` : ''}</header><div class="wl-list"></div></section></div>`;
       const box = host.querySelector('.wl-list');
@@ -46,7 +46,7 @@
     },
 
     wizard(app, { template = 'empty', exampleId = '', name = '', source = null } = {}) {
-      const pkg = (n) => 'com.' + (prefs.company || 'ornek') + '.' + (slug(n) || 'uygulamam');
+      const pkg = (n) => 'com.' + (prefs.company || L('ornek', 'example')) + '.' + (slug(n) || L('uygulamam', 'myapp'));
       const first = name || L('Uygulamam', 'My App');
       const body = el(`<div class="wz">${exampleId ? '' : `<div class="wl-tpl" role="radiogroup" aria-label="${L('Şablon', 'Template')}">${app.templates.map(t => card(t, t.id === template)).join('')}</div>`}
         <div class="wz-form"><label class="st-field"><span>${L('Uygulama adı', 'Application name')}</span><input type="text" data-k="name" value="${esc(first)}" maxlength="60" autofocus></label>
@@ -62,7 +62,7 @@
         actions: [{ label: L('Vazgeç', 'Cancel') }, { label: L('Oluştur', 'Create'), primary: true, run: async (d) => {
           try {
             const packageName = k('pkg').value.trim();
-            const r = await api('create', { appName: k('name').value, packageName, minSdk: Number(k('min').value), template: exampleId ? 'example' : template, exampleId: exampleId || undefined, source: source || undefined });
+            const r = await api('create', { appName: k('name').value, packageName, minSdk: Number(k('min').value), template: exampleId ? 'example' : template, exampleId: exampleId || undefined, source: source || undefined, lang: prefs.lang });
             const m = /^com\.([a-z][a-z0-9_]*)\./.exec(packageName);
             if (m) { prefs.company = m[1]; savePrefs(); }
             await app.refreshState();

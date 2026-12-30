@@ -2,6 +2,14 @@
 
 ## 2026-12-30
 
+- The project is now called **Android Lab** and is public. The extension is **v3.3.0** with the new id `0x10e.android-lab`; its commands and settings start with `androidLab`. `INSTALL_VSCODE_EXTENSION.bat` removes the old one first.
+- The extension speaks English and Turkish and follows the language of VS Code. The site follows the language of the browser.
+- Project templates and new files are written in English when the interface is English.
+- New "Get started with Android Lab" page in VS Code, an icon, a license and links to this repository.
+- The lesson page and its examples are no longer part of this repository. `http://localhost:3456` opens the studio. A local lesson pack in `dersler/` still works on the site and in the extension.
+- Renamed `BASLAT.bat` to `START.bat` and `VSCODE_EKLENTI_KUR.bat` to `INSTALL_VSCODE_EXTENSION.bat`.
+- Fixed the README banner, where the phone jumped over the title, and the preview clip, which showed leftover blocks of earlier pictures. New 71-second video with three VS Code scenes.
+
 - New English README with a 54-second promo video and new Project Studio screenshots. The Turkish text moved to `README.tr.md`.
 - Fixed lost taps on the virtual phone (site and VS Code): a tap right after typing did nothing when the screen was redrawn while the button was held down.
 

@@ -551,8 +551,8 @@ describe('without Android', { skip: noJdk }, () => {
         assert.deepEqual(await c.outline({ files: [{ path: 'b', text: '' }], path: 'b' }), []);
     });
 
-    test('format keeps every example as it is, and restores lost indentation', async () => {
-        const dir = path.join(ROOT, 'ornekler');
+    test('format keeps every example as it is, and restores lost indentation', { skip: !fs.existsSync(path.join(ROOT, 'dersler', 'ornekler')) && 'no lesson pack' }, async () => {
+        const dir = path.join(ROOT, 'dersler', 'ornekler');
         for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.java'))) {
             const text = fs.readFileSync(path.join(dir, f), 'utf8');
             const once = (await c.format({ text })).text;

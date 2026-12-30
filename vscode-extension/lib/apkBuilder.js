@@ -78,7 +78,7 @@ async function buildNativeApk(project, tc, onLog = () => {}) {
             ok: false,
             stage: 'env',
             durationMs: Date.now() - startMs,
-            error: 'JDK or Android SDK Build-Tools/Platforms missing. Run "Mobil Lab: SDK / Ortam Kontrolü" for details.',
+            error: 'JDK or Android SDK Build-Tools/Platforms missing. Run "Android Lab: Check SDK & JDK" for details.',
             compileErrors: [],
             logs
         };

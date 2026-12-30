@@ -1,39 +1,75 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Mobil Uygulamalar Lab" width="100%" />
+<img src="docs/banner.svg" alt="Android Lab" width="100%" />
 
 **Build Android apps in Java without Android Studio, in your browser or in VS Code.**
 
-[Quick start](#quick-start) · [Features](#features) · [VS Code extension](#vs-code-extension) · [Limits](#limits) · [Türkçe](README.tr.md)
+[Quick start](#quick-start) · [VS Code extension](#vs-code-extension) · [Features](#features) · [Limits](#limits) · [Türkçe](README.tr.md)
 
-<a href="docs/promo.mp4"><img src="docs/promo.webp" alt="Preview of the promo video: designing a screen, code completion, the virtual phone, the database window, the debugger, building an APK and the VS Code extension" width="100%" /></a>
+<a href="docs/promo.mp4"><img src="docs/preview.webp" alt="Android Lab in the browser: a button is dragged onto the screen, the app runs on the virtual phone and pauses at a breakpoint" width="100%" /></a>
 
-[Watch the video in full quality](docs/promo.mp4) (54 seconds, no sound)
+[Watch the full video](docs/promo.mp4) (71 seconds, no sound)
 
 </div>
 
 ## What it is
 
-Mobil Uygulamalar Lab ("Mobile Applications Lab") is a small Android IDE that runs on your own computer. Design a screen, write Java, try the app on a virtual phone, debug it and build a signed APK. There is no emulator to start and no Gradle to wait for.
+Android Lab is a small Android IDE that runs on your own computer. Design a screen, write Java, try the app on a virtual phone, debug it and build a signed APK. There is no emulator to start and no Gradle to wait for.
 
-It needs Node.js and a JDK. It uses no npm packages.
+Use it in one of two ways. Both have the same tools, because they share one engine:
+
+- **In the browser:** download this repository and start it.
+- **In VS Code:** install the extension. You do not need the repository for that.
 
 ## Quick start
 
-You need **Node.js 18 or newer** (22.16 or newer for apps that use SQLite) and **JDK 17 or newer**.
+You need **[Node.js](https://nodejs.org) 18 or newer** (22.16 or newer for apps that use SQLite) and **[JDK 17](https://adoptium.net) or newer**. There are no npm packages to install.
 
-```bash
-git clone https://github.com/0x10e/mobil-uygulamalar-lab.git
-cd mobil-uygulamalar-lab
-node server.js
-```
+1. [Download the ZIP](https://github.com/0x10e/android-lab/archive/refs/heads/master.zip) and unpack it, or clone the repository:
 
-Open **http://localhost:3456/studio**. On Windows you can double-click `BASLAT.bat` instead and choose `Proje Stüdyosu`.
+   ```bash
+   git clone https://github.com/0x10e/android-lab.git
+   cd android-lab
+   ```
 
-> [!NOTE]
-> The interface starts in Turkish. Click the gear in the toolbar and choose **English** under *Dil* (Language).
+2. Start it. On Windows, double-click `START.bat`. On other systems:
+
+   ```bash
+   node server.js
+   ```
+
+3. Open **http://localhost:3456**, create a project from a template and press **Run**.
 
 The Android SDK (build-tools and one platform) is only needed to build APKs. With it, code help also reads the real `android.jar`, the same library Android Studio uses.
+
+## VS Code extension
+
+<img src="docs/vscode.webp" alt="The extension in VS Code: the layout designer beside the XML, the virtual phone beside the Java code, and an app paused at a breakpoint" width="100%" />
+
+**[Download android-lab.vsix](https://github.com/0x10e/android-lab/releases/latest/download/android-lab.vsix)**, then in VS Code:
+
+1. Open the Extensions view (`Ctrl+Shift+X`).
+2. Click `…` at the top of the view and choose **Install from VSIX…**
+3. Pick the downloaded file.
+4. Click the Android Lab icon on the left and choose **Create New Android Project**, or open a folder that has one.
+
+Or in a terminal:
+
+```bash
+code --install-extension android-lab.vsix
+```
+
+You need JDK 17 or newer. VS Code brings its own Node.js.
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Alt+R` | Run on the virtual phone |
+| `F5` | Debug |
+| `Alt+Shift+D` | Open the designer |
+| `Ctrl+Alt+B` | Build a signed APK |
+| `Ctrl+Alt+D` | Build and install on a device |
+
+More in the [extension README](vscode-extension/README.md).
 
 ## Features
 
@@ -46,7 +82,7 @@ The Android SDK (build-tools and one platform) is only needed to build APKs. Wit
 | **Database window** | The app's SQLite tables, live. Search, sort, edit rows, run SQL, save as CSV or `.db`. |
 | **Signed APK** | Built in a few seconds without Gradle. Install it on a phone or emulator through ADB and read the device's Logcat. |
 | **Project tools** | Templates, resource manager, local history, find in files, ZIP download. |
-| **Your layout** | Movable tool windows, themes, accent and editor colours, shortcuts, Turkish and English. |
+| **Your layout** | Movable tool windows, themes, accent and editor colours, shortcuts, English and Turkish. |
 
 <table>
   <tr>
@@ -59,37 +95,7 @@ The Android SDK (build-tools and one platform) is only needed to build APKs. Wit
   </tr>
 </table>
 
-New projects are saved in the `projeler/` folder. You can also open an existing Android project written in Java.
-
-## VS Code extension
-
-The extension has the same designer, virtual phone, debugger, database window and code help, because it uses the same engine.
-
-On Windows, double-click `VSCODE_EKLENTI_KUR.bat`. On other systems:
-
-```bash
-cd vscode-extension
-node build-vsix.js
-code --install-extension mobil-uygulamalar-lab-3.2.0.vsix --force
-```
-
-Reload VS Code and open an Android project.
-
-| Shortcut | Action |
-|---|---|
-| `Ctrl+Alt+R` | Run on the virtual phone |
-| `F5` | Debug |
-| `Alt+Shift+D` | Open the designer |
-| `Ctrl+Alt+B` | Build a signed APK |
-| `Ctrl+Alt+D` | Build and install on a device |
-
-The command names of the extension are in Turkish. More in the [extension README](vscode-extension/README.md).
-
-## Lessons
-
-The start page, **http://localhost:3456**, is a practice page for the Turkish 11th grade course *Mobil Uygulamalar*: 27 runnable examples, a step-by-step view of loops and variables, 8 graded coding tasks and a 10-question quiz. The lesson content is in Turkish. Any lesson can be turned into a full project.
-
-<img src="docs/screenshots/02-step-tracer.png" alt="The lesson page showing a loop step by step" width="70%" />
+New projects are saved in the `projeler/` folder. You can also open an existing Android project written in Java. The language follows your browser and can be changed in the settings (the gear in the toolbar).
 
 ## Limits
 
@@ -102,25 +108,26 @@ The start page, **http://localhost:3456**, is a practice page for the Turkish 11
 
 ```mermaid
 flowchart LR
-    STU["Project Studio (browser)"] --> API["studio/api.js"]
+    STU["Studio in the browser"] --> API["studio/api.js"]
     VSC["VS Code extension"] --> API
-    UI["Lesson page"] --> SRV["server.js"]
     API --> LANG["studio/lang: code help from android.jar"]
     API --> JAVAC["javac"]
-    SRV --> JAVAC
     JAVAC --> PHONE["Virtual phone: android-sdk/ classes on the JVM"]
     API --> APK["aapt2, d8, apksigner: signed APK"]
 ```
 
-## Tests
+## Build and test
 
 ```bash
+node vscode-extension/build-vsix.js   # builds the extension; INSTALL_VSCODE_EXTENSION.bat also installs it
 node --test studio/test/*.test.js
-node vscode-extension/test/run.js   # tries the extension in a separate VS Code window
+node vscode-extension/test/run.js     # tries the extension in a separate VS Code window
 ```
 
-Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). Found a bug? [Open an issue](https://github.com/0x10e/android-lab/issues).
 
 ## License
 
 [MIT](LICENSE)
+
+Android is a trademark of Google LLC. This project is not affiliated with or endorsed by Google.

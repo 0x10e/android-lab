@@ -6,6 +6,7 @@ const { execFile } = require('child_process');
 const { findJdk } = require('./sdkLocator');
 const { asciiPath } = require('./asciiPath');
 const { lessonEnv } = require('./sqlite');
+const { L } = require('./language');
 const { compileSdk, compileSdkSync } = require('./sdkCompiler');
 const { parseLayoutXml } = require('./xmlLayout');
 
@@ -54,7 +55,7 @@ function inferWidgetsFromCode(code) {
         widgets.push({
             id,
             type,
-            text: type === 'EditText' ? '10' : (type === 'Button' ? id : (type === 'TextView' ? 'Sonuç' : id)),
+            text: type === 'EditText' ? '10' : (type === 'Button' ? id : (type === 'TextView' ? L('Sonuç', 'Result') : id)),
             hint: type === 'EditText' ? id : '',
             checked: type === 'Switch',
             onClick: '',
@@ -97,11 +98,11 @@ function inferWidgetsFromCode(code) {
 
     if (widgets.length === 0 && !/\bclass\s+[A-Za-z_]/.test(code)) {
         return [
-            { id: 'editText_S1', type: 'EditText', text: '10', hint: '1. Sayı', checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
-            { id: 'editText_S2', type: 'EditText', text: '20', hint: '2. Sayı', checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
-            { id: 'switch_1', type: 'Switch', text: 'Örnek Switch', hint: '', checked: true, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
-            { id: 'button_Calistir', type: 'Button', text: 'Kodu Çalıştır', hint: '', checked: false, onClick: 'runSnippet', visibility: 0, enabled: true, progress: 0, max: 100 },
-            { id: 'textView_Sonuc', type: 'TextView', text: 'Sonuç burada', hint: '', checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 }
+            { id: 'editText_S1', type: 'EditText', text: '10', hint: L('1. Sayı', 'Number 1'), checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
+            { id: 'editText_S2', type: 'EditText', text: '20', hint: L('2. Sayı', 'Number 2'), checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
+            { id: 'switch_1', type: 'Switch', text: L('Örnek Switch', 'Sample switch'), hint: '', checked: true, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 },
+            { id: 'button_Calistir', type: 'Button', text: L('Kodu Çalıştır', 'Run the code'), hint: '', checked: false, onClick: 'runSnippet', visibility: 0, enabled: true, progress: 0, max: 100 },
+            { id: 'textView_Sonuc', type: 'TextView', text: L('Sonuç burada', 'Result'), hint: '', checked: false, onClick: '', visibility: 0, enabled: true, progress: 0, max: 100 }
         ];
     }
 
@@ -110,12 +111,12 @@ function inferWidgetsFromCode(code) {
 
 function turkishHintForError(msg) {
     const m = msg.toLowerCase();
-    if (m.includes("';' expected")) return 'Satır sonuna noktalı virgül (;) koymayı unutmuş olabilirsin.';
-    if (m.includes('reached end of file while parsing')) return 'Açtığın { süslü parantezlerden biri kapatılmamış.';
-    if (m.includes('missing return statement')) return 'void olmayan bir metot mutlaka return ...; ile değer döndürmelidir.';
-    if (m.includes('incompatible types')) return 'Değişken tipi uyuşmuyor (ör. String -> int için Integer.parseInt(...) gerekir).';
-    if (m.includes('cannot find symbol')) return 'Değişken/metot adı yanlış yazılmış (büyük-küçük harf duyarlıdır) veya import eksik olabilir.';
-    if (m.includes('unclosed string literal')) return 'Çift tırnak (") açılmış ama kapatılmamış.';
+    if (m.includes("';' expected")) return L('Satır sonuna noktalı virgül (;) koymayı unutmuş olabilirsin.', 'A semicolon (;) may be missing at the end of the line.');
+    if (m.includes('reached end of file while parsing')) return L('Açtığın { süslü parantezlerden biri kapatılmamış.', 'One of the opened braces { is not closed.');
+    if (m.includes('missing return statement')) return L('void olmayan bir metot mutlaka return ...; ile değer döndürmelidir.', 'A method that is not void must return a value with return ...;');
+    if (m.includes('incompatible types')) return L('Değişken tipi uyuşmuyor (ör. String -> int için Integer.parseInt(...) gerekir).', 'The types do not match (for example, String -> int needs Integer.parseInt(...)).');
+    if (m.includes('cannot find symbol')) return L('Değişken/metot adı yanlış yazılmış (büyük-küçük harf duyarlıdır) veya import eksik olabilir.', 'The name may be misspelled (upper and lower case matter) or an import is missing.');
+    if (m.includes('unclosed string literal')) return L('Çift tırnak (") açılmış ama kapatılmamış.', 'A double quote (") is not closed.');
     return '';
 }
 
@@ -153,7 +154,7 @@ function parseJavacErrors(stderr, lineOffset, mainFileName) {
 function detectStaticWarnings(code) {
     const warnings = [];
     if (/(==|!=)\s*"[^"]*"|"[^"]*"\s*(==|!=)/.test(code)) {
-        warnings.push('String karşılaştırmasında == yerine .equals() kullanmalısın!');
+        warnings.push(L('String karşılaştırmasında == yerine .equals() kullanmalısın!', 'Use .equals() instead of == to compare Strings.'));
     }
     return warnings;
 }
@@ -169,7 +170,7 @@ class AndroidRunner {
         this.customJdkPath = customJdkPath;
         this.jdk = findJdk(customJdkPath);
         this.sdkSrcDir = sdkSrcDir;
-        const temp = path.join(os.tmpdir(), 'mobil-uygulamalar-lab-vscode-v2');
+        const temp = path.join(os.tmpdir(), 'android-lab-vscode');
         fs.mkdirSync(temp, { recursive: true });
         const baseCache = asciiPath(temp);
         this.sdkBuildDir = path.join(baseCache, 'sdk-build');
@@ -371,7 +372,7 @@ class AndroidRunner {
             };
         }
 
-        // Single-file / Quick-Snippet Mode (backwards compatible with all 27 MEB examples)
+        // Single-file / Quick-Snippet Mode (backwards compatible with the lesson examples)
         const idAssignments = widgets.map((w, idx) => ({ ...w, idInt: 2001 + idx }));
         const layoutRefs = ['activity_main'];
         const layRe = /\bR\.layout\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
@@ -451,7 +452,7 @@ class AndroidRunner {
                     ok: false,
                     stage: 'sdk',
                     durationMs: Date.now() - startMs,
-                    compileErrors: [{ file: 'SDK', line: 1, severity: 'error', message: 'JDK/javac bulunamadı veya SDK derlenemedi: ' + err.message, snippet: '', hint: 'JDK 17+ kurulu olmalı veya mobilLab.jdkPath ayarlanmalıdır.' }],
+                    compileErrors: [{ file: 'SDK', line: 1, severity: 'error', message: L('JDK/javac bulunamadı veya SDK derlenemedi: ', 'JDK/javac was not found or the SDK could not be compiled: ') + err.message, snippet: '', hint: L('JDK 17+ kurulu olmalı veya androidLab.jdkPath ayarlanmalıdır.', 'Install JDK 17 or newer, or set androidLab.jdkPath.') }],
                     runtimeError: null,
                     toasts: [],
                     logs: [],
@@ -535,7 +536,7 @@ class AndroidRunner {
                         return resolve({
                             ok: false, stage: 'runtime', cachedCompile, durationMs,
                             compileErrors: [],
-                            runtimeError: 'Zaman aşımı (4 sn): Kodda sonsuz döngü olabilir (ör. while içinde sayaç artırılmamış).',
+                            runtimeError: L('Zaman aşımı (4 sn): Kodda sonsuz döngü olabilir (ör. while içinde sayaç artırılmamış).', 'Timeout (4 s): the code may contain an endless loop.'),
                             toasts: [], logs: [], dialogs: [], navigation: null, warnings: staticWarnings, stdout: '', views: prep.widgets
                         });
                     }
@@ -546,7 +547,7 @@ class AndroidRunner {
                         return resolve({
                             ok: false, stage: 'runtime', cachedCompile, durationMs,
                             compileErrors: [],
-                            runtimeError: (stderr || stdout || (runErr && runErr.message) || 'Bilinmeyen çalışma hatası').trim(),
+                            runtimeError: (stderr || stdout || (runErr && runErr.message) || L('Bilinmeyen çalışma hatası', 'Unknown runtime error')).trim(),
                             toasts: [], logs: [], dialogs: [], navigation: null, warnings: staticWarnings, stdout: '', views: prep.widgets
                         });
                     }
@@ -574,7 +575,7 @@ class AndroidRunner {
                     } catch (e) {
                         return resolve({
                             ok: false, stage: 'runtime', cachedCompile, durationMs,
-                            compileErrors: [], runtimeError: 'Çıktı ayrıştırma hatası: ' + e.message,
+                            compileErrors: [], runtimeError: L('Çıktı ayrıştırma hatası: ', 'Could not read the output: ') + e.message,
                             toasts: [], logs: [], dialogs: [], navigation: null, warnings: staticWarnings, stdout, views: prep.widgets
                         });
                     }

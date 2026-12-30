@@ -68,7 +68,7 @@
           <span class="sb-fill"></span>
           <div class="sb-run"><button type="button" class="sb-target" title="${L('Çalıştırılacak cihaz', 'Run target')}">${icon('phone', 15)}<span></span>${icon('down', 12)}</button><button type="button" class="sb-play" title="">${icon('run', 15)}<span>${L('Çalıştır', 'Run')}</span></button><button type="button" class="st-ib sb-debug">${icon('bug', 17)}</button></div>
           <div class="sb-tools" role="toolbar"></div>
-          <a class="st-tb sb-lessons" href="/">${icon('book', 15)}<span>${L('Dersler', 'Lessons')}</span></a>
+          <a class="st-tb sb-lessons" href="/" hidden>${icon('book', 15)}<span>${L('Dersler', 'Lessons')}</span></a>
         </header>
         <div class="st-work" hidden></div>
         <div class="st-welcome" hidden></div>
@@ -278,7 +278,7 @@
       this.welcome.innerHTML = `<div class="wl-off"><h1>${L('Sunucuya bağlanılamadı', 'Cannot reach the server')}</h1><p>${esc(errorText(e))}</p><button type="button" class="st-btn st-primary">${L('Yeniden dene', 'Try again')}</button></div>`;
       this.welcome.querySelector('button').addEventListener('click', () => location.reload());
     }
-    async refreshState() { const s = await api('state'); this.projects = s.projects; this.templates = s.templates; this.tools = s.tools; this.projectsDir = s.projectsDir; }
+    async refreshState() { const s = await api('state'); this.projects = s.projects; this.templates = s.templates; this.tools = s.tools; this.projectsDir = s.projectsDir; this.lessons = s.lessons; this.root.querySelector('.sb-lessons').hidden = !s.lessons; }
 
     async load(id) {
       try {
@@ -695,7 +695,7 @@
       const sample = { activity: 'IkinciActivity', class: 'Ogrenci', interface: 'Dinleyici', enum: 'Durum', adapter: 'OgrenciAdapter', sqlite: 'Veritabani', layout: 'satir_ogrenci', menu: 'ana_menu', shape: 'arka_plan', selector: 'dugme', vector: 'ic_simge', values: 'dimens' }[kind] || 'yeni';
       const submit = async (v, k = kind) => {
         await this.ws.saveAll();
-        const r = await api('newItem', { id: this.ws.project.id, kind: k, name: v, folder });
+        const r = await api('newItem', { id: this.ws.project.id, kind: k, name: v, folder, lang: prefs.lang });
         await this.ws.sync();
         r.files.forEach(f => this.open(f));
       };
@@ -937,7 +937,7 @@
       add('run.devices', 'run', 'Cihaz yöneticisi', 'Device manager', '', 'devices', () => this.dock.show('devices'), proj);
 
       add('help.keys', 'help', 'Klavye kısayolları', 'Keyboard shortcuts', 'F1', '', () => window.StudioSettings.open(this, 'keys'));
-      if (!bridge) add('help.lessons', 'help', 'Ders sayfasına dön', 'Back to the lessons', '', 'book', () => { location.href = '/'; });
+      if (!bridge) add('help.lessons', 'help', 'Ders sayfasına dön', 'Back to the lessons', '', 'book', () => { location.href = '/'; }, () => this.lessons);
       add('help.docs', 'help', 'Android belgeleri', 'Android documentation', '', 'book', () => openUrl('https://developer.android.com/reference/packages'));
       this.commands = c;
     }
@@ -978,7 +978,7 @@
       host.innerHTML = groups.map(([g, t]) => `<button type="button" role="menuitem" data-g="${g}">${t}</button>`).join('');
       const open = (b) => {
         host.querySelectorAll('.st-on').forEach(x => x.classList.remove('st-on'));
-        const list = this.commands.filter(c => c.group === b.dataset.g);
+        const list = this.commands.filter(c => c.group === b.dataset.g && (c.id !== 'help.lessons' || this.lessons));
         menu(0, 0, list.map(c => ({ label: c.title, icon: c.icon, key: this.keyOf(c.id).replace('Arrow', ''), disabled: !this.enabled(c), run: () => c.run() })), { anchor: b });
         // Sliding along the menu bar switches menus, like in a desktop application.
         const layer = document.querySelector('.st-menu-layer');

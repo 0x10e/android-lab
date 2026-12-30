@@ -499,7 +499,8 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
                 jdk: tc.jdk.found, jdkPath: tc.jdk.binDir, sdk: Boolean(tc.sdk.androidJar), platform: tc.sdk.platformName, api: tc.sdk.targetApi,
                 buildTools: tc.sdk.buildToolsVersion, canBuild: tc.canBuildApk, adb: tc.canUseAdb, emulator: tc.canLaunchEmulator
             },
-            projectsDir
+            projectsDir,
+            lessons: loadExamples().length
         }),
         examples: async () => ({ examples: loadExamples().map(({ id, title, unit }) => ({ id, title, unit })) }),
         create: async (b, { parent = projectsDir } = {}) => {
@@ -512,7 +513,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             for (let i = 2; fs.existsSync(dir); i++) dir = path.join(parent, `${base}-${i}`);
             fs.mkdirSync(dir, { recursive: true });
             const opts = { appName, packageName, minSdk: Math.min(37, Math.max(21, Number(b.minSdk) || 24)), targetSdk: 35 };
-            templates.create(dir, String(b.template || 'empty'), opts, { pm, generateLayoutXml, example: b.source ? { code: String(b.source.code || ''), widgets: Array.isArray(b.source.widgets) ? b.source.widgets : [], mode: b.source.mode, title: String(b.source.title || appName) } : b.exampleId ? loadExamples().find(e => e.id === b.exampleId) : null });
+            templates.create(dir, String(b.template || 'empty'), opts, { pm, generateLayoutXml, example: b.source ? { code: String(b.source.code || ''), widgets: Array.isArray(b.source.widgets) ? b.source.widgets : [], mode: b.source.mode, title: String(b.source.title || appName) } : b.exampleId ? loadExamples().find(e => e.id === b.exampleId) : null, lang: b.lang });
             touch(dir);
             // A deleted project with the same folder may have left its app data behind.
             savePrefs(projectId(dir), {});
@@ -585,7 +586,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         remove: async (b) => { const p = getProject(b.id); const { full, rel } = resolveIn(p, b.path, { mustExist: true }); trash(p, full, rel); return {}; },
         newItem: async (b) => {
             const p = getProject(b.id);
-            const made = templates.newItem(p, String(b.kind), String(b.name || ''), { pm, folder: b.folder });
+            const made = templates.newItem(p, String(b.kind), String(b.name || ''), { pm, folder: b.folder, lang: b.lang });
             if (made.error) throw new ApiError(made.error, made);
             return { files: made.files.map(f => path.relative(p.rootDir, f).split(path.sep).join('/')) };
         },

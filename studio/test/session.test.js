@@ -638,14 +638,14 @@ describe('AppSession', { skip, concurrency: false }, () => {
         assert.equal((await s2.dispatch({ type: 'poll' })).alive, false);
     });
 
-    test('all examples still run through LabRunner', async () => {
+    test('all examples still run through LabRunner', { skip: !fs.existsSync(path.join(ROOT, 'dersler', 'ornekler')) && 'no lesson pack' }, async () => {
         const runner = new AndroidRunner(SDK_SRC);
         runner.sdkBuildDir = path.join(tmp, 'runner-sdk');
         runner.cacheDir = path.join(tmp, 'runner-builds');
-        const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'ornekler', 'index.json'), 'utf8'));
+        const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'dersler', 'ornekler', 'index.json'), 'utf8'));
         assert.equal(examples.length, 27);
         for (const ex of examples) {
-            const r = await runner.run(fs.readFileSync(path.join(ROOT, 'ornekler', ex.file), 'utf8'), ex.widgets, 'RUN');
+            const r = await runner.run(fs.readFileSync(path.join(ROOT, 'dersler', 'ornekler', ex.file), 'utf8'), ex.widgets, 'RUN');
             assert.equal(r.ok, true, `${ex.id}: ${JSON.stringify(r).slice(0, 400)}`);
         }
     });

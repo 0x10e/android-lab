@@ -8,7 +8,7 @@ const ANR_MS = 5000;
 /** The JVM reports an endless loop itself, with the line; this is for a JVM that cannot answer any more. */
 const GRACE_MS = 3000;
 const START_MS = 30000;
-const ANR_MESSAGE = 'Uygulama yanıt vermiyor (ANR): sonsuz döngü olabilir';
+const ANR_MESSAGE = 'The app is not responding (ANR), maybe an endless loop / Uygulama yanıt vermiyor (ANR): sonsuz döngü olabilir';
 
 const JAVA_FLAGS = [
     '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dstdin.encoding=UTF-8',
@@ -63,7 +63,7 @@ class AppSession {
         const first = await this._request({ token: this._token, anrMs: this._anrMs, spec, prefs: this.prefs }, START_MS);
         if (!first) {
             const detail = failed ? failed.message : this._stderr.trim().split('\n').slice(0, 5).join('\n');
-            throw new Error('Java süreci başlatılamadı: ' + (detail || 'bilinmeyen hata'));
+            throw new Error('Java could not be started / Java süreci başlatılamadı: ' + (detail || '?'));
         }
         return this;
     }
@@ -158,7 +158,7 @@ class AppSession {
         this._ended = true;
         if (this._debug) this._debug.close();
         if (unexpected) {
-            this._publish({ ...this._quiet(), ok: false, alive: false, crashed: { message: 'Uygulama süreci beklenmedik şekilde kapandı', stack: this._stderr.trim(), file: null, line: 0 } });
+            this._publish({ ...this._quiet(), ok: false, alive: false, crashed: { message: 'The app process ended unexpectedly / Uygulama süreci beklenmedik şekilde kapandı', stack: this._stderr.trim(), file: null, line: 0 } });
         }
         if (this.screen.alive) this.screen = { ...this.screen, alive: false };
         for (const answer of this._pending.values()) answer(this.screen.seq > 0 ? this._quiet() : null);

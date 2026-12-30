@@ -12,7 +12,7 @@
   const KEY = 'mobil11_studio_prefs_v1';
   const LESSON_KEY = 'mobil11_lab_prefs_v4'; // shared look with the lesson page
   const DEFAULTS = {
-    lang: 'tr', theme: 'graphite', accent: 'emerald', corners: 'squircle', density: 'normal', uiFont: '', uiSize: 13, editorFont: '', scheme: 'auto',
+    lang: /^tr/i.test((window.navigator || {}).language || '') ? 'tr' : 'en', theme: 'graphite', accent: 'emerald', corners: 'squircle', density: 'normal', uiFont: '', uiSize: 13, editorFont: '', scheme: 'auto',
     editor: { fontSize: 13, lineHeight: 1.6, tabSize: 4, ligatures: false, autoClose: true, autoPopup: true, highlightLine: true, showWhitespace: false, guides: true, hoverDocs: true },
     autosave: true, formatOnSave: false, importsOnSave: false, liveRun: false, tabsBottom: false,
     keymap: {}, toolbar: null, dock: null,
@@ -57,7 +57,7 @@
     return data;
   }
   const ERRORS = {
-    offline: ['Sunucuya ulaşılamıyor. BASLAT.bat ya da "node server.js" çalışıyor mu?', 'Cannot reach the server. Is "node server.js" running?'],
+    offline: ['Sunucuya ulaşılamıyor. START.bat ya da "node server.js" çalışıyor mu?', 'Cannot reach the server. Is "node server.js" running?'],
     'project-not-found': ['Proje bulunamadı', 'Project not found'], 'bad-path': ['Geçersiz dosya yolu', 'Invalid file path'], 'file-not-found': ['Dosya bulunamadı', 'File not found'],
     exists: ['Bu adla bir dosya zaten var', 'A file with this name already exists'], 'bad-extension': ['Bu dosya türü desteklenmiyor', 'This file type is not supported'], 'too-large': ['Dosya çok büyük', 'The file is too large'],
     'name-required': ['Uygulama adı gerekli', 'An application name is required'], 'bad-package': ['Paket adı com.ornek.uygulama biçiminde olmalı (küçük harf, Java anahtar kelimesi değil)', 'The package must look like com.example.app (lowercase, no Java keywords)'],

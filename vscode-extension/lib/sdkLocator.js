@@ -241,8 +241,8 @@ function locateToolchain(opts = {}) {
 function formatDoctorReport(tc) {
     const lines = [
         '=== Android Development Environment (VS Code) ===',
-        `JDK (javac/java): ${tc.jdk.found ? 'OK -> ' + tc.jdk.binDir : 'MISSING (Install Eclipse Temurin JDK 17+ or set mobilLab.jdkPath)'}`,
-        `Android SDK Root: ${tc.sdk.sdkRoot ? 'OK -> ' + tc.sdk.sdkRoot : 'MISSING (Set ANDROID_HOME or mobilLab.androidSdkPath)'}`,
+        `JDK (javac/java): ${tc.jdk.found ? 'OK -> ' + tc.jdk.binDir : 'MISSING (Install Eclipse Temurin JDK 17+ or set androidLab.jdkPath)'}`,
+        `Android SDK Root: ${tc.sdk.sdkRoot ? 'OK -> ' + tc.sdk.sdkRoot : 'MISSING (Set ANDROID_HOME or androidLab.androidSdkPath)'}`,
         `Build Tools:      ${tc.sdk.buildToolsVersion ? 'OK -> ' + tc.sdk.buildToolsVersion + ' (aapt2, d8, zipalign, apksigner)' : 'MISSING'}`,
         `Platform JAR:     ${tc.sdk.androidJar ? 'OK -> ' + tc.sdk.platformName + ' (API ' + tc.sdk.targetApi + ')' : 'MISSING'}`,
         `ADB:              ${tc.sdk.adb ? 'OK -> ' + tc.sdk.adb : 'MISSING'}`,

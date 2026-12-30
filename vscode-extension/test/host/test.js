@@ -62,7 +62,7 @@ exports.run = async () => {
     const replaceAll = async (doc, text) => { const e = new vscode.WorkspaceEdit(); e.replace(doc.uri, new vscode.Range(0, 0, doc.lineCount, 0), text); await vscode.workspace.applyEdit(e); };
     const type = async (needle, text, delta = needle.length) => { const p = at(ed.document, needle, delta); ed.selection = new vscode.Selection(p, p); await cmd('type', { text }); };
 
-    await step('activate', async () => { X = await vscode.extensions.getExtension('0x10e.mobil-uygulamalar-lab').activate(); must(X.api, 'api'); return vscode.extensions.getExtension('0x10e.mobil-uygulamalar-lab').extensionPath; });
+    await step('activate', async () => { X = await vscode.extensions.getExtension('0x10e.android-lab').activate(); must(X.api, 'api'); return vscode.extensions.getExtension('0x10e.android-lab').extensionPath; });
     await step('create project', async () => { ({ dir } = await X.api.actions.create({ appName: 'Öğrenci Giriş', packageName: 'com.ornek.giris', template: 'login', minSdk: 24 })); X.language.forget(); return dir; });
     const javaFile = () => file('src', 'com', 'ornek', 'giris', 'MainActivity.java');
     await step('open java', async () => {
@@ -95,7 +95,7 @@ exports.run = async () => {
         const e = await until(() => errs(java.uri).length >= 2 && errs(java.uri), 15000, 'errors');
         const p = at(java, 'ArrayList<String> l', 2);
         const acts = await cmd('vscode.executeCodeActionProvider', java.uri, new vscode.Range(p, p));
-        const fix = acts.find(a => /ArrayList. için import/.test(a.title));
+        const fix = acts.find(a => /ArrayList/.test(a.title) && /import/i.test(a.title));
         must(fix, 'import fix in ' + acts.map(a => a.title));
         await cmd(fix.command.command, ...fix.command.arguments);
         must(java.getText().includes('import java.util.ArrayList;'), 'import added');
@@ -183,12 +183,12 @@ exports.run = async () => {
         return files.join(', ');
     });
     await step('designer panel', async () => {
-        await cmd('mobilLab.openDesign');
+        await cmd('androidLab.openDesign');
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'design' && q.ready), 20000, 'ready');
         return p.rel;
     });
     await step('phone panel runs the app', async () => {
-        await cmd('mobilLab.runActiveFile');
+        await cmd('androidLab.runActiveFile');
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'phone' && q.ready), 20000, 'ready');
         const { id } = await X.api.actions.open({ dir });
         const s = await until(async () => (await X.api.actions.load({ id })).running, 30000, 'running');
@@ -217,13 +217,13 @@ exports.run = async () => {
         return databases[0].name + ' v' + databases[0].version + ', ' + file[0];
     });
     await step('full studio', async () => {
-        await cmd('mobilLab.openStudio');
+        await cmd('androidLab.openStudio');
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'full'), 20000, 'panel');
         return p.id;
     });
     /* ---------- debugger ---------- */
     const seen = []; // messages from the debugger to VS Code
-    vscode.debug.registerDebugAdapterTrackerFactory('mobilLab', { createDebugAdapterTracker: () => ({ onDidSendMessage: (m) => seen.push(m) }) });
+    vscode.debug.registerDebugAdapterTrackerFactory('androidLab', { createDebugAdapterTracker: () => ({ onDidSendMessage: (m) => seen.push(m) }) });
     const event = async (name, what = () => true) => {
         const m = await until(() => { const i = seen.findIndex(x => x.type === 'event' && x.event === name && what(x.body || {})); return i < 0 ? null : seen.splice(0, i + 1).pop(); }, 30000, name + ', got ' + JSON.stringify(seen.slice(-4)).slice(0, 600));
         return m.body;
@@ -366,14 +366,14 @@ exports.run = async () => {
         await X.panels.receive(phone, { type: 'debug' });
         await pause();
         await vscode.window.showTextDocument(app, vscode.ViewColumn.One);
-        await cmd('mobilLab.runActiveFile');
+        await cmd('androidLab.runActiveFile');
         await gone();
         must(!(await press()).paused, 'no stop in a normal run');
         must(await running(), 'the normal run goes on');
 
         const good = app.getText();
         await replaceAll(app, good.replace('int sayi = 5;', 'int sayi = "x";'));
-        await cmd('mobilLab.debugApp');
+        await cmd('androidLab.debugApp');
         const o = await event('output', b => b.category === 'stderr');
         await gone();
         await replaceAll(app, good);
@@ -388,12 +388,12 @@ exports.run = async () => {
         ed = await vscode.window.showTextDocument(d, vscode.ViewColumn.One);
         must((await X.language.at(d)).rel, 'link');
         // Two lists, what and which fields, with the usual answers already ticked. Enter on a list that is still loading picks nothing.
-        const done = cmd('mobilLab.generateCode');
+        const done = cmd('androidLab.generateCode');
         for (let i = 0; i < 2; i++) { await sleep(2000); await cmd('workbench.action.acceptSelectedQuickOpenItem'); }
         await done;
         for (const s of ['public String getAd()', 'public void setAd(String ad)', 'public int getNot()', 'public void setNot(int not)']) must(d.getText().includes(s), s + ' in ' + d.getText());
         const p = at(d, 'System.out', 2); ed.selection = new vscode.Selection(p, p);
-        await cmd('mobilLab.surroundWithTry');
+        await cmd('androidLab.surroundWithTry');
         must(/        try \{\n            System\.out\.println\(ad\);\n        \} catch \(Exception e\) \{/.test(d.getText()), 'try block in ' + d.getText());
         await sleep(1500);
         must(!errs(d.uri).length, 'no errors, got ' + errs(d.uri).map(x => x.message));
@@ -417,7 +417,8 @@ exports.run = async () => {
     });
     await step('lessons: no false errors', async () => {
         const list = await X.api.actions.examples();
-        const ex = path.join(process.env.LAB_REPO, 'ornekler');
+        const ex = path.join(process.env.LAB_REPO, 'dersler', 'ornekler');
+        if (!fs.existsSync(ex)) return 'no lesson pack';
         const wrong = [];
         for (const it of JSON.parse(fs.readFileSync(path.join(ex, 'index.json'), 'utf8'))) {
             const d = await vscode.workspace.openTextDocument(path.join(ex, it.file));

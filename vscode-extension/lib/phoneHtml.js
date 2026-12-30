@@ -1,11 +1,11 @@
-function getPhoneWebviewHtml(nonce) {
+function getPhoneWebviewHtml(nonce, L) {
     return `<!DOCTYPE html>
-<html lang="tr">
+<html lang="${L('tr', 'en')}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-<title>Android Studio — VS Code</title>
+<title>Android Lab</title>
 <style>
   :root {
     --bg: var(--vscode-editor-background, #121720);
@@ -455,16 +455,16 @@ function getPhoneWebviewHtml(nonce) {
 <body>
   <div class="toolbar">
     <div class="tabs">
-      <button class="tab active" data-t="phone" type="button">Telefon</button>
-      <button class="tab" data-t="preview" type="button">Kod Önizleme</button>
+      <button class="tab active" data-t="phone" type="button">${L("Telefon</button>", "Phone</button>")}
+      <button class="tab" data-t="preview" type="button">${L("Kod Önizleme", "Code Preview")}</button>
       <button class="tab" data-t="xml" type="button">XML</button>
       <button class="tab" data-t="logcat" type="button">Logcat <span id="logCnt"></span></button>
     </div>
     <div class="actions">
-      <button class="btn" id="liveBtn" type="button" title="Yazarken otomatik çalıştır ve önizle">Canlı: Kapalı</button>
-      <button class="btn" id="themeBtn" type="button">Tema</button>
-      <button class="btn" id="addBtn" type="button">+ Bileşen</button>
-      <button class="btn btn-primary" id="runBtn" type="button">▶ Çalıştır</button>
+      <button class="btn" id="liveBtn" type="button" title="${L("Yazarken otomatik çalıştır ve önizle", "Run while typing")}">${L("Canlı: Kapalı", "Live: Off")}</button>
+      <button class="btn" id="themeBtn" type="button">${L("Tema", "Theme")}</button>
+      <button class="btn" id="addBtn" type="button">${L("+ Bileşen", "+ View")}</button>
+      <button class="btn btn-primary" id="runBtn" type="button">${L("▶ Çalıştır", "▶ Run")}</button>
     </div>
   </div>
 
@@ -475,14 +475,14 @@ function getPhoneWebviewHtml(nonce) {
       <span class="pkg-badge" id="projectPkg">com.example.app</span>
     </div>
     <div class="actions">
-      <button class="btn" id="buildApkBtn" type="button" title="Gerçek imzalı APK derle (Ctrl+Alt+B)">APK Derle</button>
-      <button class="btn btn-sky" id="deployApkBtn" type="button" title="APK derle ve bağlı cihaza / emülatöre kur (Ctrl+Alt+D)">Cihaza Kur</button>
+      <button class="btn" id="buildApkBtn" type="button" title="${L("Gerçek imzalı APK derle (Ctrl+Alt+B)", "Build a signed APK (Ctrl+Alt+B)")}">${L("APK Derle", "Build APK")}</button>
+      <button class="btn btn-sky" id="deployApkBtn" type="button" title="${L("APK derle ve bağlı cihaza / emülatöre kur (Ctrl+Alt+D)", "Build the APK and install it on a device (Ctrl+Alt+D)")}">${L("Cihaza Kur", "Install")}</button>
     </div>
   </div>
 
   <div class="status-strip">
     <span id="fileName">MainActivity.java</span>
-    <span id="statusText">Hazır</span>
+    <span id="statusText"${L(">Hazır<", ">Ready<")}/span>
   </div>
 
   <div id="alertsArea" style="width:100%;display:flex;flex-direction:column;gap:6px;"></div>
@@ -497,8 +497,8 @@ function getPhoneWebviewHtml(nonce) {
       </div>
       <div class="p-appbar">
         <div class="p-appbar-left">
-          <button id="backBtn" class="p-back-btn hidden" type="button" title="Önceki Activity'ye dön">←</button>
-          <span id="appTitle">MobilUygulamalar11</span>
+          <button id="backBtn" class="p-back-btn hidden" type="button" title="${L("Önceki Activity'ye dön", "Back to the previous Activity")}">←</button>
+          <span id="appTitle">Android Lab</span>
         </div>
         <span class="p-tag" id="modeTag">Activity</span>
       </div>
@@ -509,7 +509,7 @@ function getPhoneWebviewHtml(nonce) {
     </div>
 
     <div class="panel-box">
-      <div class="panel-title"><span>Son Toast Mesajları</span><span id="toastCnt" style="color:var(--muted)">0</span></div>
+      <div class="panel-title"><span>${L("Son Toast Mesajları", "Recent Toasts")}</span><span id="toastCnt" style="color:var(--muted)">0</span></div>
       <div class="list" id="toastHist"></div>
     </div>
   </div>
@@ -518,17 +518,16 @@ function getPhoneWebviewHtml(nonce) {
   <div id="v-preview" class="view" style="align-items:stretch;">
     <div class="preview-bar">
       <div class="tabs">
-        <button class="tab active" id="pModePeekBtn" type="button">Örnek Kodu Önizle</button>
-        <button class="tab" id="pModeBoilerBtn" type="button">Otomatik Java İskeleti</button>
+        <button class="tab active" id="pModePeekBtn" type="button">${L("Örnek Kodu Önizle", "Preview an Example")}</button>
+        <button class="tab" id="pModeBoilerBtn" type="button">${L("Otomatik Java İskeleti", "Generated Java Code")}</button>
       </div>
       <div class="actions">
-        <button class="btn" id="copyPreviewBtn" type="button">Kopyala</button>
-        <button class="btn btn-primary" id="applyPreviewBtn" type="button">VS Code Editörüne Uygula</button>
+        <button class="btn" id="copyPreviewBtn" type="button">${L("Kopyala</button>\n        <button class=\"btn btn-primary\" id=\"applyPreviewBtn\"", "Copy</button>\n        <button class=\"btn btn-primary\" id=\"applyPreviewBtn\"")} type="button">${L("VS Code Editörüne Uygula", "Copy to the Editor")}</button>
       </div>
     </div>
 
     <div id="peekSelectRow" class="preview-bar">
-      <select id="peekSelect" class="select-box" aria-label="Önizlenecek örnek"></select>
+      <select id="peekSelect" class="select-box" aria-label="${L("Önizlenecek örnek", "Example to preview")}"></select>
     </div>
 
     <pre class="code-box" id="previewCodeBox"></pre>
@@ -537,8 +536,8 @@ function getPhoneWebviewHtml(nonce) {
   <!-- Tab 3: Live Android XML Layout -->
   <div id="v-xml" class="view" style="align-items:stretch;">
     <div class="preview-bar">
-      <span id="xmlHintLabel" style="color:var(--muted);font-size:12px;">Bileşenlere göre anlık oluşturulan activity_main.xml</span>
-      <button class="btn btn-primary" id="copyXmlBtn" type="button">XML Kopyala</button>
+      <span id="xmlHintLabel" style="color:var(--muted);font-size:12px;">${L("Bileşenlere göre anlık oluşturulan activity_main.xml", "activity_main.xml generated from the views")}</span>
+      <button class="btn btn-primary" id="copyXmlBtn" type="button">${L("XML Kopyala", "Copy XML")}</button>
     </div>
     <pre class="code-box" id="xmlCode"></pre>
   </div>
@@ -546,14 +545,15 @@ function getPhoneWebviewHtml(nonce) {
   <!-- Tab 4: Logcat (Simulator + Real ADB Device) -->
   <div id="v-logcat" class="view" style="align-items:stretch;">
     <div class="preview-bar">
-      <span style="color:var(--muted);font-size:12px;">Simülatör &amp; Cihaz Logcat</span>
-      <button class="btn" id="clearLogsBtn" type="button">Temizle</button>
+      <span style="color:var(--muted);font-size:12px;">${L("Simülatör &amp; Cihaz Logcat", "Logcat of the virtual phone and the device")}</span>
+      <button class="btn" id="clearLogsBtn" type="button">${L("Temizle", "Clear")}</button>
     </div>
     <div id="logList" style="width:100%;"></div>
   </div>
 
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
+  const L = (tr, en) => ('${L('tr', 'en')}' === 'en' ? en : tr);
   let widgets = [];
   let examples = [];
   let toastHistory = [];
@@ -657,7 +657,7 @@ function getPhoneWebviewHtml(nonce) {
     for (const w of ws) {
       if (w.type === 'Button' && w.onClick && !seen.has(w.onClick)) {
         seen.add(w.onClick);
-        lines.push('', '    public void ' + w.onClick + '(View view) {', '        Toast.makeText(this, "' + (w.text || w.onClick) + ' tıklandı", Toast.LENGTH_SHORT).show();', '    }');
+        lines.push('', '    public void ' + w.onClick + '(View view) {', '        Toast.makeText(this, "' + (w.text || w.onClick) + ' + L(' tıklandı', ' clicked') + '", Toast.LENGTH_SHORT).show();', '    }');
       }
     }
     lines.push('}');
@@ -668,7 +668,7 @@ function getPhoneWebviewHtml(nonce) {
     if (previewSubMode === 'peek') {
       const selId = document.getElementById('peekSelect').value;
       const ex = examples.find(e => e.id === selId) || examples[0];
-      currentRawPreview = ex ? (ex.code || '') : '// Örnek bulunamadı';
+      currentRawPreview = ex ? (ex.code || '') : L('// Örnek bulunamadı', '// There is no example');
     } else {
       currentRawPreview = buildJavaBoilerplate(widgets);
     }
@@ -678,7 +678,7 @@ function getPhoneWebviewHtml(nonce) {
   document.getElementById('copyPreviewBtn').addEventListener('click', () => {
     navigator.clipboard.writeText(currentRawPreview);
     document.getElementById('statusText').className = 'status-ok';
-    document.getElementById('statusText').textContent = 'Kod kopyalandı';
+    document.getElementById('statusText').textContent = L('Kod kopyalandı', 'Code copied');
   });
 
   document.getElementById('applyPreviewBtn').addEventListener('click', () => {
@@ -691,7 +691,7 @@ function getPhoneWebviewHtml(nonce) {
     liveMode = !liveMode;
     const b = document.getElementById('liveBtn');
     b.classList.toggle('live-on', liveMode);
-    b.textContent = liveMode ? 'Canlı: Açık' : 'Canlı: Kapalı';
+    b.textContent = liveMode ? L('Canlı: Açık', 'Live: On') : L('Canlı: Kapalı', 'Live: Off');
     vscode.postMessage({ type: 'setLiveMode', enabled: liveMode });
   });
   document.getElementById('themeBtn').addEventListener('click', () => {
@@ -701,7 +701,7 @@ function getPhoneWebviewHtml(nonce) {
   document.getElementById('copyXmlBtn').addEventListener('click', () => {
     navigator.clipboard.writeText(currentRawXml);
     document.getElementById('statusText').className = 'status-ok';
-    document.getElementById('statusText').textContent = 'XML kopyalandı';
+    document.getElementById('statusText').textContent = L('XML kopyalandı', 'XML copied');
   });
 
   function renderDialogs(dialogs) {
@@ -717,7 +717,7 @@ function getPhoneWebviewHtml(nonce) {
       + '<div class="dialog-msg">' + esc(d.message || '') + '</div>'
       + '<div class="dialog-actions">'
       + (d.negative ? '<button class="dialog-btn" id="dlgNeg" type="button">' + esc(d.negative) + '</button>' : '')
-      + '<button class="dialog-btn" id="dlgPos" type="button">' + esc(d.positive || 'Tamam') + '</button>'
+      + '<button class="dialog-btn" id="dlgPos" type="button">' + esc(d.positive || L('Tamam', 'OK')) + '</button>'
       + '</div></div>';
     ov.classList.remove('hidden');
     const close = () => ov.classList.add('hidden');
@@ -735,7 +735,7 @@ function getPhoneWebviewHtml(nonce) {
     if (previewSubMode === 'boiler') renderPreviewCode();
 
     if (!widgets.length) {
-      scr.innerHTML = '<div class="a-tv">Ekranda bileşen yok. res/layout/*.xml düzenle, findViewById(R.id....) kullan veya "+ Bileşen" ile ekle.</div>';
+      scr.innerHTML = '<div class="a-tv">' + L('Ekranda bileşen yok. res/layout/*.xml düzenle, findViewById(R.id....) kullan veya "+ Bileşen" ile ekle.', 'The screen is empty. Edit res/layout/*.xml, use findViewById(R.id....) or add a view with "+ View".') + '</div>';
       return;
     }
     for (const w of widgets) {
@@ -773,7 +773,7 @@ function getPhoneWebviewHtml(nonce) {
         box.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;overflow:hidden;';
         const items = Array.isArray(w.items) ? w.items : [];
         if (!items.length) {
-          box.innerHTML = '<div style="padding:10px 12px;color:var(--p-muted);font-size:12px;">Liste boş (çalıştırınca dolar)</div>';
+          box.innerHTML = '<div style="padding:10px 12px;color:var(--p-muted);font-size:12px;">' + L('Liste boş (çalıştırınca dolar)', 'The list is empty until you run the code') + '</div>';
         } else {
           items.forEach((it, pos) => {
             const r = document.createElement('button');
@@ -788,7 +788,7 @@ function getPhoneWebviewHtml(nonce) {
       } else if (w.type === 'Spinner') {
         const sel = document.createElement('select');
         sel.className = 'a-edit';
-        const items = Array.isArray(w.items) && w.items.length ? w.items : ['Seçenek 1', 'Seçenek 2'];
+        const items = Array.isArray(w.items) && w.items.length ? w.items : [L('Seçenek 1', 'Option 1'), L('Seçenek 2', 'Option 2')];
         sel.innerHTML = items.map((it, idx) => '<option value="' + idx + '">' + esc(it) + '</option>').join('');
         sel.addEventListener('change', () => vscode.postMessage({ type: 'run', action: 'SELECT:' + w.id + ':' + sel.value, widgets }));
         f.appendChild(sel);
@@ -798,7 +798,7 @@ function getPhoneWebviewHtml(nonce) {
         const pct = Math.round((prog / max) * 100);
         const pb = document.createElement('div');
         pb.style.cssText = 'background:var(--p-card);border:1.5px solid var(--p-border);border-radius:15px;padding:9px 12px;';
-        pb.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;"><span>İlerleme</span><span>%' + pct + '</span></div><div style="height:9px;border-radius:99px;background:var(--p-border);overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:var(--p-primary);border-radius:99px;"></div></div>';
+        pb.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;"><span>' + L('İlerleme', 'Progress') + '</span><span>%' + pct + '</span></div><div style="height:9px;border-radius:99px;background:var(--p-border);overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:var(--p-primary);border-radius:99px;"></div></div>';
         f.appendChild(pb);
       } else if (w.type === 'SeekBar') {
         const max = w.max > 0 ? w.max : 100;
@@ -825,7 +825,7 @@ function getPhoneWebviewHtml(nonce) {
   function showToasts(toasts) {
     const stage = document.getElementById('toastStage');
     for (const t of (toasts || [])) {
-      toastHistory.unshift({ text: t.text, duration: t.duration, time: new Date().toLocaleTimeString('tr-TR', { hour12: false }) });
+      toastHistory.unshift({ text: t.text, duration: t.duration, time: new Date().toLocaleTimeString(L('tr-TR', 'en-GB'), { hour12: false }) });
       const p = document.createElement('div');
       p.className = 'toast-pill';
       p.innerHTML = '<span class="toast-dot"></span><span>' + esc(t.text) + '</span>';
@@ -834,17 +834,17 @@ function getPhoneWebviewHtml(nonce) {
       setTimeout(() => p.remove(), t.duration === 'LONG' ? 3500 : 2200);
     }
     toastHistory = toastHistory.slice(0, 15);
-    document.getElementById('toastCnt').textContent = toastHistory.length + ' mesaj';
+    document.getElementById('toastCnt').textContent = toastHistory.length + L(' mesaj', ' messages');
     document.getElementById('toastHist').innerHTML = toastHistory.length
       ? toastHistory.map(t => '<div class="toast-row"><span>' + esc(t.text) + '</span><span style="color:var(--muted)">' + esc(t.time) + '</span></div>').join('')
-      : '<div style="color:var(--muted);font-size:12px;">Henüz Toast mesajı yok.</div>';
+      : '<div style="color:var(--muted);font-size:12px;">' + L('Henüz Toast mesajı yok.', 'No Toast messages yet.') + '</div>';
   }
 
   function renderLogs() {
     document.getElementById('logCnt').textContent = logLines.length ? '(' + logLines.length + ')' : '';
     document.getElementById('logList').innerHTML = logLines.length
       ? logLines.slice(-150).map(l => '<div class="log-row"><span class="lvl-' + esc(l.level) + '">' + esc(l.level) + '</span><span>' + esc(l.tag) + '</span><span>' + esc(l.message) + '</span></div>').join('')
-      : '<div style="color:var(--muted);padding:8px;">Logcat boş.</div>';
+      : '<div style="color:var(--muted);padding:8px;">' + L('Logcat boş.', 'Logcat is empty.') + '</div>';
   }
 
   window.addEventListener('message', (ev) => {
@@ -853,9 +853,11 @@ function getPhoneWebviewHtml(nonce) {
       examples = msg.examples || [];
       const sel = document.getElementById('peekSelect');
       sel.innerHTML = examples.map(ex => '<option value="' + esc(ex.id) + '">' + esc(ex.unit) + ' · ' + esc(ex.title) + '</option>').join('');
-      renderPreviewCode();
+      document.getElementById('pModePeekBtn').classList.toggle('hidden', !examples.length);
+      if (!examples.length) previewSubMode = 'boiler';
+      updatePreviewTabs();
     } else if (msg.type === 'openPreview') {
-      if (msg.exampleId) {
+      if (msg.exampleId && examples.length) {
         document.getElementById('peekSelect').value = msg.exampleId;
         previewSubMode = 'peek';
       }
@@ -870,13 +872,13 @@ function getPhoneWebviewHtml(nonce) {
       if (msg.title) document.getElementById('appTitle').textContent = msg.title;
       if (msg.mode) {
         document.getElementById('modeTag').textContent =
-          msg.mode === 'snippet' ? 'Hızlı Kod' : (msg.mode === 'xml' ? 'XML Canlı' : 'Activity');
+          msg.mode === 'snippet' ? L('Hızlı Kod', 'Quick Code') : (msg.mode === 'xml' ? L('XML Canlı', 'Live XML') : 'Activity');
       }
       document.getElementById('backBtn').classList.toggle('hidden', !msg.canGoBack);
       customXmlOverride = typeof msg.rawXml === 'string' ? msg.rawXml : '';
       document.getElementById('xmlHintLabel').textContent = msg.xmlFileName
-        ? ('Gerçek proje dosyası: ' + msg.xmlFileName)
-        : 'Bileşenlere göre anlık oluşturulan activity_main.xml';
+        ? (L('Gerçek proje dosyası: ', 'Project file: ') + msg.xmlFileName)
+        : L('Bileşenlere göre anlık oluşturulan activity_main.xml', 'activity_main.xml generated from the views');
 
       const pBar = document.getElementById('projectBar');
       if (msg.project) {
@@ -893,7 +895,7 @@ function getPhoneWebviewHtml(nonce) {
       }
     } else if (msg.type === 'running') {
       document.getElementById('statusText').className = '';
-      document.getElementById('statusText').textContent = msg.label || 'Derleniyor...';
+      document.getElementById('statusText').textContent = msg.label || L('Derleniyor...', 'Compiling...');
     } else if (msg.type === 'status') {
       const st = document.getElementById('statusText');
       st.className = msg.error ? 'status-err' : 'status-ok';
@@ -930,29 +932,29 @@ function getPhoneWebviewHtml(nonce) {
 
       if (r.compileErrors && r.compileErrors.length) {
         st.className = 'status-err';
-        st.textContent = 'Derleme hatası (' + r.durationMs + ' ms)';
+        st.textContent = L('Derleme hatası (', 'Compile error (') + r.durationMs + ' ms)';
         for (const e of r.compileErrors) {
           const d = document.createElement('div');
           d.className = 'err-box';
-          d.textContent = (e.file ? e.file + ' ' : '') + 'Satır ' + e.line + ': ' + e.message + (e.hint ? '\\nİpucu: ' + e.hint : '');
+          d.textContent = (e.file ? e.file + ' ' : '') + L('Satır ', 'Line ') + e.line + ': ' + e.message + (e.hint ? L('\\nİpucu: ', '\\nHint: ') + e.hint : '');
           alerts.appendChild(d);
         }
       } else if (r.runtimeError) {
         st.className = 'status-err';
-        st.textContent = 'Çalışma hatası';
+        st.textContent = L('Çalışma hatası', 'Runtime error');
         const d = document.createElement('div');
         d.className = 'err-box';
         d.textContent = r.runtimeError;
         alerts.appendChild(d);
       } else {
         st.className = 'status-ok';
-        st.textContent = 'Çalıştı · ' + r.durationMs + ' ms';
+        st.textContent = L('Çalıştı · ', 'Done · ') + r.durationMs + ' ms';
       }
 
       for (const w of (r.warnings || [])) {
         const d = document.createElement('div');
         d.className = 'warn-box';
-        d.textContent = 'Uyarı: ' + w;
+        d.textContent = L('Uyarı: ', 'Warning: ') + w;
         alerts.appendChild(d);
       }
 
@@ -968,7 +970,7 @@ function getPhoneWebviewHtml(nonce) {
   });
 
   function tick() {
-    document.getElementById('clock').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString(L('tr-TR', 'en-GB'), { hour: '2-digit', minute: '2-digit' });
   }
   tick();
   setInterval(tick, 30000);

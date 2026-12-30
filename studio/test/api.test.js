@@ -11,8 +11,8 @@ const { asciiPath } = require('../asciiPath');
 const { locateToolchain } = require('../../vscode-extension/lib/sdkLocator');
 
 const REPO = path.join(__dirname, '..', '..');
-const LESSONS = path.join(REPO, 'ornekler');
-const examples = JSON.parse(fs.readFileSync(path.join(LESSONS, 'index.json'), 'utf8')).map(x => ({ ...x, code: fs.readFileSync(path.join(LESSONS, x.file), 'utf8') }));
+const LESSONS = path.join(REPO, 'dersler', 'ornekler');
+const examples = !fs.existsSync(LESSONS) ? [] : JSON.parse(fs.readFileSync(path.join(LESSONS, 'index.json'), 'utf8')).map(x => ({ ...x, code: fs.readFileSync(path.join(LESSONS, x.file), 'utf8') }));
 const tc = locateToolchain();
 let root;
 let studio;
@@ -55,6 +55,19 @@ for (const id of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes
     });
 }
 
+test('templates in English: no Turkish text left, no problems, they run', async () => {
+    for (const template of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes', 'database']) {
+        const { id } = await call('create', { template, lang: 'en', appName: 'Demo ' + template, packageName: 'com.example.en' + template, minSdk: 24 });
+        const { files } = await call('load', { id });
+        for (const f of files.filter(f => /\.(java|xml)$/.test(f.path))) assert.doesNotMatch(f.text, /[çğıöşüÇĞİÖŞÜ]/, template + ' ' + f.path);
+        for (const f of files.filter(f => f.path.endsWith('.java'))) assert.deepEqual((await call('lang', { id, op: 'check', path: f.path })).result.diagnostics, [], f.path);
+        const run = await call('run', { id });
+        assert.equal(run.ok, true, template + ': ' + JSON.stringify(run.diagnostics));
+        assert.equal(run.screen.crashed, null, template);
+        await call('stop', { id });
+    }
+});
+
 test('AppCompat projects build with the bundled stand-in classes', async (t) => {
     const { id } = await call('create', { template: 'empty', appName: 'Uyum', packageName: 'com.ornek.uyum', minSdk: 24 });
     const { files } = await call('load', { id });
@@ -67,7 +80,7 @@ test('AppCompat projects build with the bundled stand-in classes', async (t) => 
     assert.equal(built.ok, true, built.stage + ': ' + built.error);
 });
 
-test('every lesson example becomes a project that runs', async () => {
+test('every lesson example becomes a project that runs', { skip: !examples.length && 'no lesson pack' }, async () => {
     assert.ok(examples.length >= 27);
     for (const ex of examples) {
         const { id } = await call('create', { template: 'empty', exampleId: ex.id, appName: ex.id, packageName: 'com.ornek.ders', minSdk: 24 });
