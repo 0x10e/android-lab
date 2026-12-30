@@ -6,6 +6,6 @@
   </g>
   <g font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
     <text x="212" y="112" font-size="62" font-weight="700" letter-spacing="-1" fill="#EDF2F8">Android Lab</text>
-    <text x="214" y="156" font-size="26" fill="#93A3B8">Build Android apps in Java, in your browser or in VS Code</text>
+    <text x="214" y="156" font-size="26" fill="#93A3B8">Build Android apps in Java without Android Studio</text>
   </g>
 </svg>

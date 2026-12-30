@@ -2,8 +2,6 @@
 
 <img src="docs/banner.svg" alt="Android Lab" width="100%" />
 
-**Build Android apps in Java without Android Studio, in your browser or in VS Code.**
-
 [Quick start](#quick-start) · [VS Code extension](#vs-code-extension) · [Features](#features) · [Limits](#limits) · [Türkçe](README.tr.md)
 
 <a href="docs/promo.mp4"><img src="docs/preview.webp" alt="Android Lab in the browser: a button is dragged onto the screen, the app runs on the virtual phone and pauses at a breakpoint" width="100%" /></a>
