@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const Xml = require('../public/studio/xml.js');
+const Theme = require('../public/studio/theme.js');
 
 const TYPE_BASE = {
     id: 0x7f010000, layout: 0x7f020000, string: 0x7f030000, color: 0x7f040000, drawable: 0x7f050000,
@@ -49,9 +50,10 @@ function drawableInfo(root) {
 /**
  * Builds every resource table the runtime and the R class need.
  * files: [{ path, text|null }] with paths relative to rootDir; resPrefix ends with '/'.
+ * theme: name of the theme of the app.
  * libs: [{ pkg, res, symbols }] unpacked Android libraries; what the app defines itself wins.
  */
-function buildResources(files, resPrefix, packageName, rootDir = '', libs = []) {
+function buildResources(files, resPrefix, packageName, rootDir = '', libs = [], theme = '') {
     const table = {};
     const styleables = new Map(); // name -> attributes ("android:text", "barColor")
     for (const t of Object.keys(TYPE_BASE)) table[t] = new Map();
@@ -136,11 +138,13 @@ function buildResources(files, resPrefix, packageName, rootDir = '', libs = []) 
     };
 
     const layouts = {};
+    const styles = Object.fromEntries(table.style);
+    for (const s of table.style.values()) if (!s.items) Object.assign(s, { parent: '', items: {} });
     for (const [name, root] of parsedLayouts) {
         if (!root) continue;
         layouts[name] = {
             id: table.layout.get(name).id,
-            tree: Xml.toPlain(root, (inc) => parsedLayouts.get(inc) || null)
+            tree: Theme.styleTree(Xml.toPlain(root, (inc) => parsedLayouts.get(inc) || null), styles, theme)
         };
     }
 
@@ -210,7 +214,7 @@ function buildResources(files, resPrefix, packageName, rootDir = '', libs = []) 
             arrays: Object.fromEntries([...table.array].map(([k, v]) => [k, { id: v.id, items: v.items || [] }])),
             drawables: Object.fromEntries([...table.drawable, ...table.mipmap].map(([k, v]) => [k, v])),
             raws: Object.fromEntries(table.raw), anims: Object.fromEntries(table.anim), animators: Object.fromEntries(table.animator),
-            attrs: Object.fromEntries(table.attr), styles: Object.fromEntries(table.style)
+            attrs: Object.fromEntries(table.attr), styles, themeColors: Theme.libraryColors(theme, styles)
         }
     };
 }

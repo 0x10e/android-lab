@@ -27,6 +27,8 @@
       this.drawables = new Map();
       this.theme = { primary: '#212121', primaryDark: '#000000', accent: '#009688', actionBar: true };
       this.styles = {};
+      this.night = { color: {}, styles: {} }; // values-night, used in dark mode
+      this.dark = false;
       this.scan();
     }
     scan() {
@@ -51,10 +53,10 @@
             const a = n.attrs.find(x => x.name === 'name');
             this.where.set(t + '/' + key, { path: p, start: a.valueStart, end: a.valueEnd, vStart: n.openEnd, vEnd: n.closeStart });
             if (t === 'array') this.values.array[key] = n.children.map(c => androidString(X.innerText(f.text, c)));
-            else if (t === 'style') this.styles[key] = { parent: X.getAttr(n, 'parent') || '', items: Object.fromEntries(n.children.map(c => [X.getAttr(c, 'name') || '', X.innerText(f.text, c)])) };
+            else if (t === 'style') (/-night/.test(folder) ? this.night.styles : this.styles)[key] = { parent: X.getAttr(n, 'parent') || '', items: Object.fromEntries(n.children.map(c => [X.getAttr(c, 'name') || '', X.innerText(f.text, c)])) };
             else {
               const raw = n.children.length ? f.text.slice(n.openEnd, n.closeStart).replace(/<[^>]+>/g, '') : X.innerText(f.text, n);
-              this.values[t][key] = t === 'string' ? androidString(raw) : raw;
+              (t === 'color' && /-night/.test(folder) ? this.night.color : this.values[t])[key] = t === 'string' ? androidString(raw) : raw;
             }
           }
           continue;
@@ -70,27 +72,31 @@
           }
         }
       }
-      this.useTheme('AppTheme');
+      this.useTheme(this.appTheme());
+    }
+    /** The theme the manifest gives the app. */
+    appTheme() {
+      const root = this.prefix.replace(/res\/$/, '');
+      const f = this.files.get(root + 'AndroidManifest.xml');
+      const m = f && f.text && /<application\b[^>]*\bandroid:theme\s*=\s*"@style\/([^"]+)"/.exec(f.text);
+      return m && this.styles[m[1]] ? m[1] : 'AppTheme';
     }
     useTheme(name) {
+      this.themeName = name;
+      const styles = this.allStyles();
       const seen = new Set();
       const chain = [];
-      let cur = this.styles[name] ? name : Object.keys(this.styles).find(k => /Theme|colorPrimary/.test(k + JSON.stringify(this.styles[k].items)));
-      while (cur && this.styles[cur] && !seen.has(cur)) { seen.add(cur); chain.unshift(this.styles[cur]); cur = (this.styles[cur].parent || '').replace(/^@style\//, ''); }
-      const t = { primary: '#212121', primaryDark: '#000000', accent: '#009688', actionBar: !/NoActionBar/.test(chain.map(c => c.parent).join(' ')) };
-      for (const s of chain) for (const [k, v] of Object.entries(s.items)) {
-        const key = k.replace('android:', '');
-        if (key === 'colorPrimary') t.primary = this.color(v) || t.primary;
-        if (key === 'colorPrimaryDark' || key === 'colorPrimaryVariant' || key === 'statusBarColor') t.primaryDark = this.color(v) || t.primaryDark;
-        if (key === 'colorAccent' || key === 'colorSecondary') t.accent = this.color(v) || t.accent;
-        if (key === 'windowActionBar' && v === 'false') t.actionBar = false;
-        if (key === 'windowNoTitle' && v === 'true') t.actionBar = false;
+      let cur = styles[name] ? name : Object.keys(styles).find(k => /Theme|colorPrimary/.test(k + JSON.stringify(styles[k].items)));
+      while (cur && styles[cur] && !seen.has(cur)) {
+        seen.add(cur);
+        chain.unshift(styles[cur]);
+        // Without a parent the name itself says it: "AppTheme.Dark" continues "AppTheme".
+        cur = (styles[cur].parent || (cur.includes('.') ? cur.slice(0, cur.lastIndexOf('.')) : '')).replace(/^@style\//, '');
       }
-      // Material libraries paint buttons, fields and switches with the main colour.
-      if (chain.some(c => /Material3|MaterialComponents/.test(c.parent)) && chain.some(c => c.items.colorPrimary)) t.accent = t.primary;
-      t.material3 = chain.some(c => /Material3/.test(c.parent));
-      this.theme = t;
+      this.theme = window.StudioTheme.build(chain, this.dark, (v, t) => { this.theme = t; return this.color(v); });
     }
+    allStyles() { return this.dark ? { ...this.styles, ...this.night.styles } : this.styles; }
+    setDark(on) { if (this.dark !== Boolean(on)) { this.dark = Boolean(on); this.useTheme(this.themeName); } }
     nameLists() { return Object.fromEntries(Object.entries(this.names).map(([k, v]) => [k, [...v]])); }
     string(v) {
       const m = /^@string\/([\w.]+)$/.exec(v || '');
@@ -104,13 +110,17 @@
       const s = String(v).trim();
       if (s[0] === '#') return toCss(s);
       let m = /^@color\/([\w.]+)$/.exec(s);
+      if (m && this.dark && this.night.color[m[1]] !== undefined) return this.color(this.night.color[m[1]], depth + 1);
       if (m && this.values.color[m[1]] === undefined) return this.stateColor(m[1], depth, state);
       if (m) return this.color(this.values.color[m[1]], depth + 1);
       m = /^@android:color\/(\w+)$/.exec(s);
       if (m) return toCss(ANDROID_COLORS[m[1]] || '');
-      if (/^\?.*colorPrimaryDark$/.test(s)) return this.theme.primaryDark;
-      if (/^\?.*colorPrimary$/.test(s)) return this.theme.primary;
-      if (/^\?.*(colorAccent|colorSecondary)$/.test(s)) return this.theme.accent;
+      m = /^\?(?:[\w.]+:)?(?:attr\/)?(?:[\w.]+:)?(\w+)$/.exec(s);
+      if (m && this.theme.colors[m[1]]) return this.theme.colors[m[1]];
+      if (m && m[1] === 'textColorPrimary') return 'var(--an-text)';
+      if (m && /^(textColorSecondary|colorControlNormal)$/.test(m[1])) return 'var(--an-text2)';
+      if (m && m[1] === 'textColorHint') return 'var(--an-hint)';
+      if (m && m[1] === 'colorControlActivated') return this.theme.accent;
       if (/^\?.*colorOn(Primary|Secondary)$/.test(s)) return '#ffffff';
       if (/^\?.*colorOn(Surface|Background)$/.test(s)) return 'var(--an-text)';
       if (/^\?.*(colorSurface|colorBackground)$/.test(s)) return 'var(--an-surface)';
@@ -126,6 +136,7 @@
     dim(v, fontScale = 1) {
       if (v == null || v === '') return null;
       let s = String(v);
+      if (/^\?.*actionBarSize$/.test(s)) return this.theme.kind === 'm3' ? 64 : 56;
       const m = /^@dimen\/([\w.]+)$/.exec(s);
       if (m) s = this.values.dimen[m[1]] || '0dp';
       const d = /^(-?\d*\.?\d+)(dp|dip|sp|px|pt|in|mm)?$/.exec(s.trim());
@@ -262,6 +273,7 @@
     AppCompatCheckBox: 'CheckBox', MaterialCheckBox: 'CheckBox', AppCompatRadioButton: 'RadioButton', MaterialRadioButton: 'RadioButton', AppCompatSpinner: 'Spinner', LinearLayoutCompat: 'LinearLayout', FragmentContainerView: 'FrameLayout', fragment: 'FrameLayout'
   };
   const REL = new Set(['RelativeLayout', 'ConstraintLayout']);
+  const BUTTONS = /^(Button|AppCompatButton|MaterialButton|ExtendedFloatingActionButton)$/;
   const IMAGES = new Set(['ImageView', 'ImageButton', 'FloatingActionButton']);
   /** Changes that never move another view. */
   const FAST = new Set(['android:alpha', 'android:rotation', 'android:rotationX', 'android:rotationY', 'android:scaleX', 'android:scaleY', 'android:translationX', 'android:translationY', 'android:translationZ', 'android:transformPivotX', 'android:transformPivotY', 'lab:shift']);
@@ -275,7 +287,7 @@
     /**
      * opts: { res, design, dark, fontScale, onEvent(ev), pending: Map(key -> text), L(tr,en) }
      */
-    constructor(opts) { Object.assign(this, { fontScale: 1, pending: new Map() }, opts); this.nodes = new Map(); this.canvases = []; }
+    constructor(opts) { Object.assign(this, { fontScale: 1, pending: new Map() }, opts); this.res.setDark(this.dark); this.nodes = new Map(); this.canvases = []; }
 
     render(tree) {
       this.nodes.clear();
@@ -285,6 +297,63 @@
     }
 
     a(node, k) { return node.attrs['android:' + k]; }
+    /** The Material libraries turn every Button into their own one. */
+    materialButton(tag) { return tag === 'MaterialButton' || tag === 'ExtendedFloatingActionButton' || this.res.theme.filled; }
+    /** Shape, outline and icon of a Material button. */
+    buttonLook(el, node, tag) {
+      if (!this.materialButton(tag)) return;
+      const a = node.attrs;
+      const style = a['lab:look'] || a.style || '';
+      el.classList.add('mb');
+      const kind = /Outlined/.test(style) ? 'mb-out' : /Text|[bB]orderless/.test(style) ? 'mb-text' : /Tonal/.test(style) ? 'mb-tonal' : /Elevated/.test(style) ? 'mb-up' : '';
+      if (kind) el.classList.add(kind);
+      const r = this.res.dim(a['app:cornerRadius']);
+      if (r != null) el.style.setProperty('--rad', r + 'px');
+      const line = this.res.color(a['app:strokeColor']);
+      const w = this.res.dim(a['app:strokeWidth']);
+      if (w || line) el.style.setProperty('--line', `${w == null ? 1 : w}px solid ${line || 'var(--main-a)'}`);
+      const g = a['app:icon'] && this.glyph(a['app:icon']);
+      if (!g) return;
+      const tint = this.res.color(a['app:iconTint']);
+      const at = a['app:iconGravity'] || 'start';
+      const size = this.res.dim(a['app:iconSize']);
+      el.style.gap = (this.res.dim(a['app:iconPadding']) == null ? 8 : this.res.dim(a['app:iconPadding'])) + 'px';
+      if (/top/i.test(at)) el.style.flexDirection = 'column';
+      el.insertAdjacentHTML(/end/i.test(at) ? 'beforeend' : 'afterbegin', `<span class="mb-ic" style="${tint ? `color:${tint};` : ''}${size ? `--ic:${size}px` : ''}">\u200b${g}</span>`);
+    }
+    /** TextInputLayout: a box with a label that moves up while the field is used, helper text, error and counter. */
+    textBox(el, node, get) {
+      const a = node.attrs;
+      const field = el.querySelector('.av-field');
+      const style = a['lab:look'] || a.style || '';
+      const box = a['app:boxBackgroundMode'] || (/Outlined/.test(style) ? 'outline' : /Filled/.test(style) ? 'filled' : { m3: 'outline', mc: 'filled' }[this.res.theme.kind] || 'none');
+      el.classList.add('ti-' + box);
+      const label = a['app:hintEnabled'] === 'false' ? '' : this.res.string(get('hint') || a['app:hint']) || (field ? field.placeholder : '');
+      const color = (k, name) => { const c = this.res.color(a[k]); if (c) el.style.setProperty(name, c); };
+      color('app:boxStrokeColor', '--box-on'); color('app:boxBackgroundColor', '--box-bg');
+      const inner = field && field.closest('.av');
+      if (label && inner) {
+        field.placeholder = ' ';
+        inner.insertAdjacentHTML('beforeend', `<span class="ti-label">${esc(label)}</span>`);
+        inner.classList.add('ti-field');
+      }
+      if (field && !a['app:error'] && (a['app:endIconMode'] === 'password_toggle' || a['app:passwordToggleEnabled'] === 'true')) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ti-eye';
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 4.500C7 4.500 2.700 7.600 1 12c1.700 4.400 6 7.500 11 7.500s9.300-3.100 11-7.500c-1.700-4.400-6-7.500-11-7.500zm0 12.500a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z" fill="currentColor"/></svg>';
+        b.addEventListener('click', () => { field.type = field.type === 'password' ? 'text' : 'password'; });
+        inner.appendChild(b);
+      }
+      const error = this.res.string(a['app:error']);
+      if (error && inner) inner.insertAdjacentHTML('beforeend', '<b class="ti-bad">!</b>');
+      const help = error || this.res.string(a['app:helperText']);
+      const max = num(a['app:counterMaxLength']);
+      const count = a['app:counterEnabled'] === 'true';
+      el.classList.toggle('ti-error', Boolean(error));
+      if (help || count) el.insertAdjacentHTML('beforeend', `<span class="ti-help"><span>${esc(help)}</span>${count ? '<i></i>' : ''}</span>`);
+      if (count && field) { const show = () => { el.querySelector('.ti-help i').textContent = field.value.length + (max ? '/' + max : ''); }; show(); field.addEventListener('input', show); }
+    }
     /** The Android class that says how a view looks: for a class of the app, the one it extends. */
     tagOf(node) { const t = node.base || short(node.tag); return SAME[t] || t; }
 
@@ -300,18 +369,18 @@
 
       this.box(el, node, tag, parent, parentTag, dim, get);
       this.content(el, node, tag, dim, get);
-      if (tag === 'TextInputLayout') {
-        // The hint of the layout is the label of the field inside it.
-        const field = el.querySelector('.av-field');
-        if (field && !field.placeholder) field.placeholder = this.res.string(get('hint'));
-      }
+      if (tag === 'TextInputLayout') this.textBox(el, node, get);
 
       // Generic appearance, after the widget defaults so that attributes win.
       const bg = get('background');
       if (bg) this.background(el, bg, node);
-      const tint = this.res.color(get('backgroundTint'));
+      const raw = node.attrs['app:backgroundTint'] || get('backgroundTint');
+      const tint = this.res.color(raw, 0, { enabled: get('enabled') !== 'false' });
+      const material = BUTTONS.test(tag) && this.materialButton(tag);
       // The stock button keeps its inset shape when it is tinted (see android.css).
-      if (tint && !bg && /^(Button|MaterialButton|ExtendedFloatingActionButton|ToggleButton)$/.test(tag)) s.setProperty('--btn', tint);
+      if (tint && !bg && (BUTTONS.test(tag) || tag === 'ToggleButton')) s.setProperty('--btn', tint);
+      // A Material button paints its own background in its tint, which is the main colour unless the project says "@null".
+      else if (bg && material && raw !== '@null') { if (s.background && !/^(none|transparent)$/.test(s.background)) s.background = tint || 'var(--main-a)'; if (s.borderColor) s.borderColor = tint || 'var(--main-a)'; }
       else if (tint) s.background = tint;
       const pad = this.padding(node);
       if (pad) for (const [side, v] of Object.entries(pad)) s['padding' + side] = v + 'px';
@@ -503,6 +572,8 @@
         else {
           const al = (vertical ? hAlign(lg) || hAlign(g) : vAlign(lg) || vAlign(g)) || 'start';
           s.alignSelf = al === 'center' ? 'center' : 'flex-' + al;
+          // A horizontal LinearLayout puts its texts on one line.
+          if (!vertical && al === 'start' && parentTag === 'LinearLayout' && (TEXT_TAGS.has(tag) || CHECK_TAGS[tag] || EDIT_TAGS.has(tag)) && this.a(parent, 'baselineAligned') !== 'false') s.alignSelf = 'baseline';
           if (typeof cross === 'number') s[vertical ? 'width' : 'height'] = cross + 'px';
           else if (vertical) s.maxWidth = '100%';
         }
@@ -551,6 +622,16 @@
 
     textStyle(el, node, get) {
       const s = el.style;
+      const look = get('textAppearance') && window.StudioTheme.text(get('textAppearance'), this.res.allStyles());
+      if (look) {
+        const own = look.items || {};
+        const px = (own.textSize && this.res.dim(own.textSize, this.fontScale)) || look.size * this.fontScale;
+        if (px) s.fontSize = px + 'px';
+        s.fontWeight = /bold/.test(own.textStyle || '') ? '700' : look.weight || '400';
+        if (/italic/.test(own.textStyle || '')) s.fontStyle = 'italic';
+        if (own.textAllCaps ? own.textAllCaps === 'true' : look.caps) s.textTransform = 'uppercase';
+        s.color = this.res.color(own.textColor) || (look.color ? `var(--an-text${look.color === 2 ? '2' : ''})` : s.color);
+      }
       const c = this.res.color(get('textColor'));
       if (c) s.color = c;
       const size = this.res.dim(get('textSize'), this.fontScale);
@@ -632,12 +713,13 @@
           if (!d || d.css) return;
           const i = document.createElement('span');
           i.className = 'av-icon';
-          if (d.svg) i.innerHTML = d.svg; else i.innerHTML = `<img src="${esc(d.url)}" alt="">`;
+          if (d.svg) i.innerHTML = '\u200b' + d.svg; else i.innerHTML = `\u200b<img src="${esc(d.url)}" alt="">`;
           if (column) s.flexDirection = 'column';
           s.gap = gap + 'px';
           if (after) el.append(i); else el.prepend(i);
         };
         el.appendChild(span);
+        if (BUTTONS.test(tag)) this.buttonLook(el, node, tag);
         icon('drawableStart'); icon('drawableLeft'); icon('drawableTop', false, true);
         icon('drawableEnd', true); icon('drawableRight', true); icon('drawableBottom', true, true);
         return;
@@ -686,14 +768,14 @@
       if (IMAGES.has(tag)) {
         const ref = node.src || get('src') || node.attrs['app:srcCompat'];
         const d = this.res.drawable(ref);
-        const c = this.res.color(get('tint') || node.attrs['app:tint']) || (d && d.url && d.tint) || '';
+        const c = this.res.color(get('tint') || node.attrs['app:tint']) || (d && d.url && d.tint) || (tag === 'FloatingActionButton' && this.res.theme.filled ? 'var(--fab-on)' : '');
         if (c) s.color = c;
         const st = get('scaleType') || (tag === 'ImageView' ? 'fitCenter' : 'center');
         el.dataset.scale = st;
         if (d && d.svg) el.innerHTML = c ? d.svg.replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"') : d.svg;
         else if (d && (d.url || d.ref)) this.photo(el, node, d, c, st, get);
         else if (d && d.css) { const b = document.createElement('i'); b.className = 'av-fill'; Object.assign(b.style, d.css); el.appendChild(b); }
-        else if (this.design || !ref && !node.draw) el.innerHTML = `<span class="av-noimg">${builtinIcon('image')}</span>`;
+        else if (this.design) el.innerHTML = `<span class="av-noimg">${builtinIcon('image')}</span>`;
         return;
       }
       if (tag === 'ProgressBar') {
@@ -711,8 +793,13 @@
         r.min = num(get('min'));
         r.max = num(get('max'), 100);
         r.value = num(get('progress'));
-        const tint = this.res.color(get('progressTint') || get('thumbTint'));
-        if (tint) r.style.accentColor = tint;
+        const tint = this.res.color(get('progressTint'));
+        const thumb = this.res.color(get('thumbTint'));
+        if (tint) s.setProperty('--tint', tint);
+        if (thumb) s.setProperty('--thumb', thumb);
+        const part = () => r.style.setProperty('--p', pct(r.value, r.max, r.min) + '%');
+        part();
+        r.addEventListener('input', part);
         if (this.design) r.tabIndex = -1;
         r.addEventListener('input', () => send({ type: 'progress', value: Number(r.value) }));
         el.appendChild(r);
@@ -780,10 +867,14 @@
       }
       if (tag === 'WebView') { el.innerHTML = `<span class="av-web">${esc(node.attrs['android:url'] || 'WebView')}</span>`; return; }
       if (tag === 'CardView' || tag === 'MaterialCardView') {
-        s.background = this.res.color(node.attrs['app:cardBackgroundColor']) || (this.dark ? '#2b2b2b' : '#fff');
-        s.borderRadius = (this.res.dim(node.attrs['app:cardCornerRadius']) || 2) + 'px';
+        s.background = this.res.color(node.attrs['app:cardBackgroundColor']) || (this.res.theme.filled ? 'var(--an-surface)' : this.dark ? '#424242' : '#fff');
+        const mat = tag === 'MaterialCardView' ? this.res.theme.kind : '';
+        const r = this.res.dim(node.attrs['app:cardCornerRadius']);
+        s.borderRadius = (r == null ? { m3: 12, '': 2 }[mat] || 4 : r) + 'px';
         const e = this.res.dim(node.attrs['app:cardElevation']);
-        const ev = e == null ? 2 : e;
+        const ev = e == null ? { m3: 0, '': 2 }[mat] === 0 ? 0 : mat ? 1 : 2 : e;
+        const line = this.res.dim(node.attrs['app:strokeWidth']);
+        if (line || (line == null && mat === 'm3')) s.outline = `${line || 1}px solid ${this.res.color(node.attrs['app:strokeColor']) || 'var(--an-out2)'}`, s.outlineOffset = `-${line || 1}px`;
         s.boxShadow = ev ? `0 ${ev / 2}px ${ev * 1.5}px rgba(0,0,0,.25)` : 'none';
         const cp = this.res.dim(node.attrs['app:contentPadding']);
         if (cp) s.padding = cp + 'px';
@@ -847,9 +938,9 @@
       const tint = this.res.color(get('buttonTint') || get('thumbTint'));
       if (tint) el.style.setProperty('--tint', tint);
       let label = this.res.string(get('text'));
-      if (kind === 'toggle') label = this.res.string(get(on ? 'textOn' : 'textOff')) || (on ? 'Açık' : 'Kapalı');
+      if (kind === 'toggle') label = this.res.string(get(on ? 'textOn' : 'textOff')) || (this.L ? this.L(on ? 'Açık' : 'Kapalı', on ? 'On' : 'Off') : on ? 'On' : 'Off');
       const text = `<span class="av-text">${esc(label)}</span>`;
-      el.innerHTML = kind === 'toggle' ? `${text}<i class="av-bar"></i>` : kind === 'switch' ? `${text}<i class="av-sw"></i>` : `<i class="av-${kind}"></i>${text}`;
+      el.innerHTML = kind === 'toggle' ? `${text}<i class="av-bar"></i>` : kind === 'switch' ? `${text}<i class="av-sw"></i>` : `<i class="av-${kind}">\u200b</i>${text}`;
     }
 
     /* ---------- RelativeLayout / ConstraintLayout ---------- */

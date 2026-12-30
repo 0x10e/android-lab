@@ -84,10 +84,12 @@ function themeFixes({ project, files, targetApi, platformApi, libs, log = () => 
             if (base) {
                 const colors = new Map();
                 for (const n of own) for (const k of ['colorPrimary', 'colorPrimaryDark', 'colorAccent']) { const v = main(n).items.get('android:' + k); if (v && !colors.has(k)) colors.set(k, v); }
+                // Without this the bottom menu of the library is black.
+                if (material) colors.set('bottomNavigationStyle', '@style/Widget.MaterialComponents.BottomNavigationView');
                 for (const [folder, st] of styles.get(base)) change(folder, base, libraryTheme(st.parent, material), colors);
             } else if (ref === used.application) {
                 theme = '@style/LabAppTheme';
-                change('values', 'LabAppTheme', libraryTheme(last, material), []);
+                change('values', 'LabAppTheme', libraryTheme(last, material), material ? [['bottomNavigationStyle', '@style/Widget.MaterialComponents.BottomNavigationView']] : []);
             } else continue;
             log(`Theme: ${base || 'the app'} now comes from ${libraryTheme(last, material)}, because AppCompatActivity and Material views need it.`);
         }

@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILES = ['xml', 'syntax', 'editor', 'android', 'render', 'workspace', 'intel', 'debug'];
+const FILES = ['xml', 'syntax', 'editor', 'android', 'theme', 'render', 'workspace', 'intel', 'debug'];
 const scripts = new Map();
 
 function loadScript(publicDir, name) {

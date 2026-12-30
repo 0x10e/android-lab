@@ -299,14 +299,16 @@
       this.frames = [];
       if (!this.tree) { this.surfaces.innerHTML = `<p class="ds-empty">${L('Önizleme için XML hatalarını düzelt', 'Fix the XML errors to see the preview')}</p>`; return; }
       const ctx = this.api.context();
+      ctx.res.setDark(p.dark);
       for (const kind of kinds) {
         const frame = el(`<div class="ds-frame ds-${kind}"><div class="ds-screen dev${p.dark ? ' dev-dark' : ''}" style="width:${w}px;height:${h}px">
           <div class="dev-status" style="background:${ctx.res.theme.primaryDark}"><span>9:30</span></div>
-          ${ctx.res.theme.actionBar ? `<div class="dev-bar" style="background:${ctx.res.theme.primary}">${esc(this.api.title())}</div>` : ''}
-          <div class="dev-content" style="--accent-a:${ctx.res.theme.accent}"></div><div class="dev-nav"><i></i></div></div><div class="ds-over"></div></div>`);
+          ${ctx.res.theme.actionBar ? `<div class="dev-bar" style="background:${ctx.res.theme.bar.background};color:${ctx.res.theme.bar.color}">${esc(this.api.title())}</div>` : ''}
+          <div class="dev-content"></div><div class="dev-nav"><i></i></div></div><div class="ds-over"></div></div>`);
+        window.StudioTheme.apply(frame.querySelector('.dev'), ctx.res.theme);
         this.surfaces.appendChild(frame);
         const r = new Renderer({ res: ctx.res, design: true, dark: p.dark, L });
-        frame.querySelector('.dev-content').appendChild(r.render(this.toView(this.tree, [])));
+        frame.querySelector('.dev-content').appendChild(r.render(window.StudioTheme.styleTree(this.toView(this.tree, []), ctx.res.allStyles(), ctx.res.themeName)));
         this.frames.push({ frame, renderer: r, screen: frame.querySelector('.ds-screen'), over: frame.querySelector('.ds-over') });
       }
       this.applyZoom();

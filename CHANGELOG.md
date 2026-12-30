@@ -2,6 +2,13 @@
 
 ## 2026-12-30
 
+- The virtual phone and the designer show themes the way a real phone does. Compared side by side with Android 17:
+  - Material 3, MaterialComponents, AppCompat and plain Android themes each have their own colours, title bar, buttons, tabs, chips, cards, bottom menu, round buttons and text sizes, in light and dark mode. `values-night` colours and styles are used in dark mode.
+  - Styles of the project work: `style="@style/..."`, inherited styles, `textAppearance`, and default styles set in the theme.
+  - Material buttons: outlined, text and tonal, `cornerRadius`, `icon`, `strokeColor`, `backgroundTint`. Text boxes: floating label, helper text, error, counter and the password eye.
+  - Texts in a row stand on one line, as `LinearLayout` does it.
+- APK: a bottom menu in an app with a plain Android theme is no longer black.
+
 - New **Libraries** window (site: `Alt+Shift+L`, VS Code: "Android Lab: Libraries"):
   - A list of about 40 common Android libraries by topic, with what each one is for and whether it runs on the virtual phone.
   - Search in Google Maven and Maven Central, or paste a line such as `implementation 'group:name:1.0'`. Pick a version, add, change or remove.

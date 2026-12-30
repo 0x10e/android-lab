@@ -63,6 +63,7 @@
     const nav = node.nav !== undefined ? node.nav : a['app:navigationIcon'];
     const tint = (k) => { const c = this.res.color(a[k]); return c ? ` style="color:${c}"` : ''; };
     if (/Dark/.test(get('theme') || '')) el.style.color = '#fff';
+    if (/Toolbar\.Primary(?!Surface)|Toolbar\.PrimarySurface/.test(a['lab:look'] || a.style || '')) { el.style.background = 'var(--main-a)'; el.style.color = 'var(--on-main)'; }
     if (nav) el.insertAdjacentHTML('beforeend', `<button type="button" class="nv-nav"${ev({ type: 'nav' })}${tint('app:navigationIconTint')} aria-label="Navigate">${this.glyph(nav, true)}</button>`);
     if (title || sub) el.insertAdjacentHTML('beforeend', `<span class="nv-title${a['app:titleCentered'] === 'true' ? ' nv-mid' : ''}"><b${tint('app:titleTextColor')}>${esc(title)}</b>${sub ? `<small${tint('app:subtitleTextColor')}>${esc(sub)}</small>` : ''}</span>`);
     kids();
@@ -76,7 +77,6 @@
     const selected = node.selected !== undefined ? node.selected : items[0] && items[0].id;
     const mode = a['app:labelVisibilityMode'] || 'auto';
     el.classList.add('nv-bar', rail ? 'nv-rail' : 'nv-bottom');
-    el.classList.toggle('nv-m3', Boolean(this.res.theme.material3));
     for (const i of items) {
       const on = i.id === selected;
       const c = (k) => this.res.color(a[k], 0, { checked: on, selected: on });
@@ -118,6 +118,7 @@
     const line = c('app:tabIndicatorColor');
     if (line) el.style.setProperty('--ind', line);
     const names = list.length || !this.design ? list : [{ text: 'Tab 1' }, { text: 'Tab 2' }, { text: 'Tab 3' }];
+    if (/TabLayout\.(Colored|PrimarySurface)/.test(a['lab:look'] || a.style || '')) el.classList.add('nv-colored');
     names.forEach((t, i) => {
       const color = (i === at && c('app:tabSelectedTextColor')) || c('app:tabTextColor');
       el.insertAdjacentHTML('beforeend', `<div class="nv-tab${i === at ? ' nv-on' : ''}"${color ? ` style="color:${color}"` : ''}${ev({ type: 'tab', position: i })}>${this.glyph(t.icon)}${t.text ? `<span>${esc(t.text)}</span>` : ''}${badge(this, t)}</div>`);
@@ -182,7 +183,10 @@
     el.classList.toggle('nv-on', on);
     const bg = this.res.color(a['app:chipBackgroundColor'], 0, { checked: on });
     if (bg) el.style.background = bg;
-    el.innerHTML = `${on ? '<span class="nv-ic">✓</span>' : a['app:chipIcon'] ? `<span class="nv-ic">${this.glyph(a['app:chipIcon'], true)}</span>` : ''}<span class="av-text">${esc(this.res.string(get('text')))}</span>${a['app:closeIconEnabled'] === 'true' || a['app:closeIconVisible'] === 'true' ? `<span class="nv-x"${ev({ type: 'chipClose' })}>×</span>` : ''}`;
+    const filter = /Filter/.test(a['lab:look'] || a.style || '');
+    const mark = this.res.theme.kind === 'm3' ? filter : !/Choice/.test(a['lab:look'] || a.style || '');
+    if (filter) el.classList.add('nv-filter');
+    el.innerHTML = `${on && mark && a['app:checkedIconVisible'] !== 'false' ? '<span class="nv-ic nv-mark">✓</span>' : a['app:chipIcon'] ? `<span class="nv-ic">${this.glyph(a['app:chipIcon'], true)}</span>` : ''}<span class="av-text">${esc(this.res.string(get('text')))}</span>${a['app:closeIconEnabled'] === 'true' || a['app:closeIconVisible'] === 'true' ? `<span class="nv-x"${ev({ type: 'chipClose' })}>×</span>` : ''}`;
   }
 
   Renderer.widgets = {
@@ -195,7 +199,8 @@
     DrawerLayout: drawer,
     CoordinatorLayout: coordinator,
     AppBarLayout(el, node, { get, kids }) {
-      if (!this.res.theme.material3) { el.style.background = this.res.theme.primary; el.style.color = '#fff'; }
+      const { kind, dark, primary } = this.res.theme;
+      if (kind !== 'm3' && !(kind === 'mc' && dark) && !/Surface/.test(node.attrs['lab:look'] || node.attrs.style || '')) el.style.background = primary;
       if (/Dark/.test(get('theme') || '')) el.style.color = '#fff';
       kids();
     },

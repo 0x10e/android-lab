@@ -5,8 +5,9 @@ import android.util.AttributeSet;
 import com.lab.LabAttrs;
 
 public class ToggleButton extends CompoundButton {
-    private CharSequence textOn = "AÇIK";
-    private CharSequence textOff = "KAPALI";
+    private static final boolean TURKISH = java.util.Locale.getDefault().getLanguage().equals("tr");
+    private CharSequence textOn = TURKISH ? "AÇIK" : "ON";
+    private CharSequence textOff = TURKISH ? "KAPALI" : "OFF";
 
     public ToggleButton() {
         this(null, null);

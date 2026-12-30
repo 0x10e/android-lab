@@ -335,7 +335,10 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             else map.set(p, { path: p, text });
         }
         const all = [...map.values()];
-        const resources = buildResources(all, relPrefix(project, project.resDir), project.packageName, project.rootDir, libs);
+        const resDir = relPrefix(project, project.resDir);
+        const manifest = map.get(resDir.replace(/res\/$/, 'AndroidManifest.xml'));
+        const theme = (/<application\b[^>]*\bandroid:theme\s*=\s*"@style\/([^"]+)"/.exec((manifest && manifest.text) || '') || [])[1] || '';
+        const resources = buildResources(all, resDir, project.packageName, project.rootDir, libs, theme);
         const srcPrefix = relPrefix(project, project.srcDir);
         const java = all.filter(f => f.path.startsWith(srcPrefix) && f.path.endsWith('.java') && f.text != null).map(f => ({ path: f.path, text: f.text }));
         java.push({ path: srcPrefix + project.packageName.split('.').join('/') + '/R.java', text: resources.rSource });

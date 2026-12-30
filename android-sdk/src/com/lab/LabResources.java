@@ -60,6 +60,7 @@ public final class LabResources {
         table(spec, "attrs", "attr", "values");
         table(spec, "styles", "style", null);
         theme = LabJson.str(spec.get("theme"));
+        if (spec.get("themeColors") != null) themeColors = LabJson.map(spec.get("themeColors"));
         for (Class<?> c : android.R.class.getDeclaredClasses()) {
             for (Field f : c.getFields()) {
                 try {
@@ -104,6 +105,8 @@ public final class LabResources {
         return null;
     }
 
+    /** What the library of the theme sets, such as the colours of Material 3. */
+    private Map<String, Object> themeColors = Map.of();
     private static final Map<String, String> THEME = Map.of("colorPrimary", "#212121", "colorAccent", "#009688", "colorSecondary", "#009688", "colorControlNormal", "#8A000000",
         "android:textColorPrimary", "#DE000000", "android:textColorSecondary", "#8A000000", "actionBarSize", "56dp", "android:colorBackground", "#FAFAFA", "colorOnPrimary", "#FFFFFF", "colorSurface", "#FFFFFF");
 
@@ -111,6 +114,7 @@ public final class LabResources {
     public String themed(String attr) {
         String bare = attr.startsWith("android:") ? attr.substring(8) : attr;
         for (String k : new String[]{attr, bare, "android:" + bare}) { String v = styled(theme, k); if (v != null) return v.startsWith("?") ? null : v; }
+        if (themeColors.containsKey(bare)) return LabJson.str(themeColors.get(bare));
         for (String k : new String[]{attr, bare, "android:" + bare}) if (THEME.containsKey(k)) return THEME.get(k);
         if (bare.startsWith("selectableItemBackground")) return "@android:drawable/list_selector_background";
         return null;

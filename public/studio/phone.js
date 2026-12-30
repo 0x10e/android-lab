@@ -557,9 +557,9 @@
       const field = act && this.el.contains(act) && act.closest('.av') ? { key: act.closest('.av').dataset.key, s: act.selectionStart, e: act.selectionEnd, tag: act.tagName } : null;
 
       const make = () => new Renderer({ res, dark: p.dark, fontScale: p.fontScale, pending: this.pending, painter: this.painter, L, onEvent: (ev) => this.send(ev) });
-      this.dev.style.setProperty('--accent-a', res.theme.accent);
-      this.$('.dev-status').style.background = res.theme.primaryDark;
       this.renderer = make();
+      window.StudioTheme.apply(this.dev, res.theme);
+      this.$('.dev-status').style.background = res.theme.primaryDark;
       this.drawBar(screen, res);
       if (screen.tree) {
         const root = this.renderer.render(screen.tree);
@@ -600,7 +600,8 @@
     drawBar(screen, res) {
       const b = screen.actionBar || {};
       this.bar.hidden = !res.theme.actionBar || b.visible === false || b.toolbar != null;
-      this.bar.style.background = res.color(b.background) || res.theme.primary;
+      this.bar.style.background = res.color(b.background) || res.theme.bar.background;
+      this.bar.style.color = res.theme.bar.color;
       const items = b.toolbar != null ? [] : screen.menu || [];
       this.bar.innerHTML = `${b.homeAsUp ? `<button type="button" class="nv-nav" data-ev="${esc(JSON.stringify({ type: 'menu', id: 16908332 }))}" aria-label="${L('Yukarı git', 'Navigate up')}">${this.renderer.glyph(b.homeIcon || '@lab/back', true)}</button>` : ''}<span class="ph-title">${b.hideTitle ? '' : esc(screen.title || '')}${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span>${this.renderer.actionButtons(items)}`;
     }
