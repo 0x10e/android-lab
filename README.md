@@ -79,6 +79,7 @@ More in the [extension README](vscode-extension/README.md).
 | **Debugger** | Breakpoints with conditions, stepping, call stack, variables, watches, changing values, pausing on the line that would crash the app. |
 | **Database window** | The app's SQLite tables, live. Search, sort, edit rows, run SQL, save as CSV or `.db`. |
 | **Signed APK** | Built in a few seconds without Gradle. Install it on a phone or emulator through ADB and read the device's Logcat. |
+| **Real libraries** | AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit and more go into the APK, without Gradle. |
 | **Project tools** | Templates, resource manager, local history, find in files, ZIP download. |
 | **Your layout** | Movable tool windows, themes, accent and editor colours, shortcuts, English and Turkish. |
 
@@ -95,10 +96,28 @@ More in the [extension README](vscode-extension/README.md).
 
 New projects are saved in the `projeler/` folder. You can also open an existing Android project written in Java. The language follows your browser and can be changed in the settings (the gear in the toolbar).
 
+## Libraries
+
+Write the import, the APK builder does the rest. For common libraries (AndroidX, Material, Room, Gson, Glide, Retrofit …) it finds the library from your code and layouts, downloads it once from Google's Maven repository or Maven Central and adds it to the APK. That needs the internet the first time only and can take half a minute; later builds use the local copy.
+
+Any other Java library goes into `android-project.json`:
+
+```json
+{
+  "dependencies": ["com.squareup.moshi:moshi:1.15.1"],
+  "annotationProcessors": []
+}
+```
+
+You can also put `.jar` and `.aar` files into `libs/`, files into `assets/` and native libraries into `jniLibs/<abi>/`.
+
 ## Limits
 
-- The virtual phone runs your Java code on the computer with a compatibility library. It is not a real Android system, so test on a real device before you publish an app.
-- Kotlin, Compose, Room, camera, sensors and most Google libraries do not run on it.
+- The virtual phone runs your Java code on the computer with a compatibility library. It is not a real Android system, so test on a real device before you publish an app. When an app uses a library the virtual phone does not have, it says so and offers to build the APK.
+- Room, camera, sensors and most Google libraries do not run on the virtual phone. They work in the APK on a device.
+- Kotlin and Compose are not supported.
+- The APK is signed with a debug key: right for your own phone and for sharing the file, not for Google Play.
+- APKs were tested on an Android 17 emulator.
 - The debugger and the database window work with apps on the virtual phone, not with apps on a device.
 - It has been tested on Windows. Other systems may need extra work.
 

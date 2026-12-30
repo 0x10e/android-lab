@@ -86,6 +86,8 @@
         if (key === 'windowActionBar' && v === 'false') t.actionBar = false;
         if (key === 'windowNoTitle' && v === 'true') t.actionBar = false;
       }
+      // Material libraries paint buttons, fields and switches with the main colour.
+      if (chain.some(c => /Material3|MaterialComponents/.test(c.parent)) && chain.some(c => c.items.colorPrimary)) t.accent = t.primary;
       this.theme = t;
     }
     nameLists() { return Object.fromEntries(Object.entries(this.names).map(([k, v]) => [k, [...v]])); }
@@ -245,6 +247,11 @@
 
       this.box(el, node, tag, parent, parentTag, dim, get);
       this.content(el, node, tag, dim, get);
+      if (tag === 'TextInputLayout') {
+        // The hint of the layout is the label of the field inside it.
+        const field = el.querySelector('.av-field');
+        if (field && !field.placeholder) field.placeholder = this.res.string(get('hint'));
+      }
 
       // Generic appearance, after the widget defaults so that attributes win.
       const bg = get('background');

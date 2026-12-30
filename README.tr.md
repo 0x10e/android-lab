@@ -38,10 +38,11 @@ Android SDK yalnızca APK üretmek için gerekir.
 - **Hata ayıklama:** kesme noktaları, adım adım ilerleme, değişkenler.
 - **Veritabanı:** uygulamanın SQLite tablolarını canlı gösterir ve düzenler.
 - **APK:** Gradle olmadan imzalı APK üretir.
+- **Gerçek kütüphaneler:** AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit ve benzerleri koddan anlaşılır, ilk seferde internetten indirilir ve APK'ya eklenir. Diğerlerini `android-project.json` içindeki `"dependencies"` listesine yaz ya da `.jar` / `.aar` dosyasını `libs/` klasörüne koy.
 
 ## Sınırlar
 
-Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Kotlin, Compose, Room, kamera, sensörler ve çoğu Google kütüphanesi orada çalışmaz. Windows'ta denendi.
+Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Room, kamera, sensörler ve çoğu Google kütüphanesi orada çalışmaz, ama telefona kurduğun APK'da çalışır. Kotlin ve Compose desteklenmez. APK hata ayıklama anahtarıyla imzalanır: kendi telefonun için uygundur, Google Play için değil. APK'lar Android 17 emülatöründe, program Windows'ta denendi.
 
 ## Lisans
 

@@ -121,7 +121,7 @@
         },
         onLogs: (l, clear) => { if (this.logcat.source === 'phone') this.logcat.add(l, clear); },
         goTo: (file, line) => this.openSource(file, line),
-        startDebug: () => { if (solo) bridge.post('debug'); else this.debugApp(); }, where: (f) => this.debug.where(f),
+        startDebug: () => { if (solo) bridge.post('debug'); else this.debugApp(); }, onBuild: () => { if (solo) bridge.post('build'); else this.buildApk(); }, where: (f) => this.debug.where(f),
         onState: (on) => { const b = this.root.querySelector('.sb-play'); b.classList.toggle('sb-live', on); b.innerHTML = `${icon(on ? 'refresh' : 'run', 15)}<span>${on ? L('Yeniden başlat', 'Restart') : L('Çalıştır', 'Run')}</span>`; this.drawToolbar(); }
       });
       const tool = (id, home, ic, tr, en, view, key, onShow) => ({ id, home, icon: ic, title: L(tr, en), el: view.el, actions: view.actions, key: () => this.keyOf(key), onShow });
@@ -211,6 +211,10 @@
       ws.on('debug', (state) => { if (!solo) this.debug.event(state); this.phone.debug(state); });
       ws.on('data', () => this.database.changed());
       ws.on('build', ({ line }) => this.build.line(line));
+      ws.on('libraries', ({ state, error }) => {
+        if (state === 'loading') toast(L('Kütüphaneler indiriliyor… Kod önerileri bitince tamamlanır.', 'Downloading libraries… Code help is complete once they are here.'));
+        else if (state === 'ready') { toast(L('Kütüphaneler hazır', 'Libraries are ready')); ws.checkJava(); } else toast(error, 'error');
+      });
       ws.on('logcat', ({ line }) => this.logcat.device(line));
       ws.on('logcat-end', () => { if (this.logcat.source !== 'phone') this.logcat.device(L('--- Logcat bağlantısı kapandı ---', '--- Logcat stream ended ---')); });
 
@@ -502,7 +506,7 @@
         title: () => { const c = ws.layoutOwner(path); const a = ws.project.activities.find(x => c && c.endsWith('/' + x.name.split('.').pop() + '.java')); return a && a.label ? ws.res.string(a.label) : ws.project.name; },
         context: () => {
           const lint = ws.diags.get(path) || [];
-          if (ctxKey !== ws.version || ctx.lint !== lint) { ctxKey = ws.version; ctx = { res: ws.res, lint, androidx: ws.project.kind === 'gradle', methods: ws.clickMethods(), layout: (n) => ws.layoutTree(n) }; }
+          if (ctxKey !== ws.version || ctx.lint !== lint) { ctxKey = ws.version; ctx = { res: ws.res, lint, methods: ws.clickMethods(), layout: (n) => ws.layoutTree(n) }; }
           return ctx;
         },
         goToCode: (n) => this.open(path, { start: n.nameStart, end: n.nameEnd, mode: 'code' }),

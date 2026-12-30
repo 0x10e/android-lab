@@ -56,7 +56,7 @@ for (const id of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes
 }
 
 test('templates in English: no Turkish text left, no problems, they run', async () => {
-    for (const template of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes', 'database']) {
+    for (const template of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes', 'database', 'material']) {
         const { id } = await call('create', { template, lang: 'en', appName: 'Demo ' + template, packageName: 'com.example.en' + template, minSdk: 24 });
         const { files } = await call('load', { id });
         for (const f of files.filter(f => /\.(java|xml)$/.test(f.path))) assert.doesNotMatch(f.text, /[çğıöşüÇĞİÖŞÜ]/, template + ' ' + f.path);

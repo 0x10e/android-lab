@@ -467,7 +467,7 @@ function sendJson(res, status, obj) {
 }
 
 ensureSdkCompiled();
-const studio = createStudioApi({ root: ROOT, sdkBuildDir: SDK_BUILD, loadExamples });
+const studio = createStudioApi({ root: ROOT, sdkBuildDir: SDK_BUILD, loadExamples, fetchLibraries: true });
 
 /** Completion, live errors and the rest of the studio's code help for the lesson editor. */
 const lessonLang = createLessonLang({ getLang: studio.getLang, prepareSources });

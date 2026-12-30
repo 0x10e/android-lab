@@ -12,7 +12,7 @@ const lib = require('./libDir');
 const { locateToolchain } = require(path.join(lib, 'sdkLocator'));
 const pm = require(path.join(lib, 'projectManager'));
 const { generateLayoutXml } = require(path.join(lib, 'xmlLayout'));
-const { buildProjectApk } = require(path.join(lib, 'apkBuilder'));
+const { buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries } = require(path.join(lib, 'apkBuilder'));
 const adb = require(path.join(lib, 'adbManager'));
 const { buildResources } = require('./resources');
 const templates = require('./templates');
@@ -38,8 +38,9 @@ class ApiError extends Error {
 /**
  * root: folder of the site. sdkBuildDir: compiled Android compatibility SDK. prepareSdk: compiles it on first use.
  * projectsDir, cacheRoot and toolchain() -> { jdkPath, androidSdkPath } are set by the VS Code extension.
+ * fetchLibraries: download the libraries of a project while it is edited, not only for an APK.
  */
-function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.join(root, 'projeler'), cacheRoot = path.join(root, '.cache', 'studio'), toolchain = () => ({}), prepareSdk = async () => {} }) {
+function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.join(root, 'projeler'), cacheRoot = path.join(root, '.cache', 'studio'), toolchain = () => ({}), prepareSdk = async () => {}, fetchLibraries = false }) {
     fs.mkdirSync(cacheRoot, { recursive: true });
     const toolPath = (p) => (p.startsWith(root + path.sep) ? path.join(asciiPath(root), path.relative(root, p)) : asciiPath(p));
     const cacheDir = toolPath(cacheRoot);
@@ -271,6 +272,49 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         return lang;
     }
 
+    /**
+     * The classes the code of a project may use. Real libraries as soon as they are on this computer; until then
+     * the classes of the virtual phone stand in for them.
+     */
+    const fetching = new Map(); // project id -> { key, timer, start, work, failed }
+    function classpathOf(engine, project, files) {
+        if (project.kind === 'gradle') return 'gradle';
+        const want = wantedLibraries(project, files);
+        if (!want.roots.length && !isDir(path.join(project.rootDir, 'libs'))) { cancelFetch(project.id); return 'android'; }
+        if (!tc.canBuildApk) return 'gradle';
+        const set = preparedLibraries(project, tc, want);
+        if (set) { cancelFetch(project.id); return engine.addClasspath('libraries-' + set.key, [tc.sdk.androidJar, ...set.jars]); }
+        fetchSoon(project, want);
+        return want.roots.length ? 'gradle' : 'android';
+    }
+    function cancelFetch(id) { if (fetching.has(id)) { clearTimeout(fetching.get(id).timer); fetching.delete(id); } }
+    /** Waits until the list of libraries stops changing: a half-typed import must not start a download. */
+    function fetchSoon(project, want) {
+        const key = JSON.stringify(want.roots);
+        if (!fetchLibraries || (fetching.has(project.id) && fetching.get(project.id).key === key)) return;
+        cancelFetch(project.id);
+        const entry = { key };
+        entry.start = async () => {
+            clearTimeout(entry.timer);
+            entry.failed = false;
+            emit(project.id, 'libraries', { state: 'loading' });
+            try {
+                await prepareLibraries(project, tc, want, (line) => emit(project.id, 'build', { line }));
+                emit(project.id, 'libraries', { state: 'ready' });
+            } catch (e) { entry.failed = true; emit(project.id, 'libraries', { state: 'failed', error: e.message }); }
+        };
+        entry.timer = setTimeout(() => { entry.work = entry.start(); }, 2500);
+        entry.timer.unref();
+        fetching.set(project.id, entry);
+    }
+    /** Ends when the download for this project is over, also when it failed. */
+    async function fetchNow(id) {
+        const entry = fetching.get(id);
+        if (!entry) return;
+        if (!entry.work || entry.failed) entry.work = entry.start();
+        await entry.work;
+    }
+
     /** Disk state with the editor's unsaved buffers on top. */
     function snapshot(project, overlay = {}) {
         const { files } = scan(project);
@@ -296,8 +340,8 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         if (op === 'format') return engine.format({ text: String(body.text || '') });
         if (!LANG_OPS.has(op)) throw new ApiError('bad-op');
         const project = getProject(body.id);
-        const { java } = snapshot(project, body.overlay || {});
-        const cp = project.kind === 'gradle' ? 'gradle' : 'android';
+        const { java, all } = snapshot(project, body.overlay || {});
+        const cp = classpathOf(engine, project, all);
         const generated = java[java.length - 1].path;
         const result = await engine[op]({ files: java, cp, path: body.path, offset: Number(body.offset) || 0, key: project.id + String(body.client || '') });
         if (op === 'check') result.diagnostics = result.diagnostics.filter(d => d.path !== generated);
@@ -401,7 +445,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         const started = Date.now();
         stopSession(project.id);
         const engine = await getLang();
-        const { java, resources } = snapshot(project);
+        const { java, resources, all } = snapshot(project);
         const outDir = path.join(cacheDir, 'run', project.id);
         const hash = sha(JSON.stringify(java));
         const stamp = path.join(outDir, 'ok.txt');
@@ -411,7 +455,16 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             fs.rmSync(outDir, { recursive: true, force: true });
             fs.mkdirSync(classesDir, { recursive: true });
             const res = await engine.compile({ files: java, cp: 'sim', outDir: classesDir });
-            if (!res.ok) return { ok: false, stage: 'compile', diagnostics: res.diagnostics, ms: Date.now() - started };
+            if (!res.ok) {
+                // Correct code can still use a library class the virtual phone does not have.
+                let cp = classpathOf(engine, project, all);
+                if (cp === 'gradle' && res.diagnostics.some(d => /does not exist|cannot find symbol/.test(d.message))) {
+                    await fetchNow(project.id);
+                    cp = classpathOf(engine, project, all);
+                }
+                const onlyOnDevice = cp.startsWith('libraries-') && !(await engine.check({ files: java, cp, key: project.id + 'run' })).diagnostics.some(d => d.severity === 'error');
+                return { ok: false, stage: 'compile', diagnostics: res.diagnostics, onlyOnDevice, ms: Date.now() - started };
+            }
             fs.writeFileSync(stamp, hash);
             compiled = true;
         }
@@ -462,8 +515,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         if (building.has(project.id)) throw new ApiError('build-running');
         building.add(project.id);
         try {
-            const { java } = snapshot(project);
-            project.extraJava = project.kind === 'native' && java.some(f => /\bimport\s+androidx\./.test(f.text)) ? templates.shimSources() : [];
+            project.extraJava = templates.shimSources();
             emit(project.id, 'build', { line: `${project.kind === 'gradle' ? 'Gradle' : 'Zero-Gradle'}: ${project.packageName}` });
             const res = await buildProjectApk(project, tc, (line) => emit(project.id, 'build', { line }));
             const rel = (p) => path.relative(project.rootDir, path.resolve(p)).split(path.sep).join('/');

@@ -94,6 +94,14 @@ class LangClient {
         this._kill();
     }
 
+    /** Adds a named list of jars while the engine runs. Returns the name. */
+    addClasspath(name, paths) {
+        if (this.classpaths[name]) return name;
+        this.classpaths[name] = paths;
+        if (this.proc) this._request('init', { classpaths: { [name]: paths } }).catch(() => { /* a restarted engine gets the whole list */ });
+        return name;
+    }
+
     // ------------------------------------------------------------------ queue
 
     _request(method, params, key) {

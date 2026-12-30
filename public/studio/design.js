@@ -28,7 +28,7 @@
 
   class LayoutEditor {
     /**
-     * host: element. api: { getText(), setText(text), context() -> { res, lint, androidx, methods }, L(tr,en), prefs, savePrefs(),
+     * host: element. api: { getText(), setText(text), context() -> { res, lint, methods }, L(tr,en), prefs, savePrefs(),
      *   createMethod(name), goToCode(node), goToMethod(name), pickResource(types, current) -> Promise, setString(name, value), extractString(value) -> Promise<ref>, renameId(old, new), title }
      */
     constructor(host, api) {
@@ -213,10 +213,9 @@
     /* ---------- palette ---------- */
     renderPalette() {
       const q = this.$('.ds-palette input').value.trim().toLowerCase();
-      const androidx = this.api.context().androidx;
       this.$('.ds-cats').querySelectorAll('button').forEach(b => { b.classList.toggle('ds-on', !q && b.dataset.c === this.cat); b.setAttribute('aria-selected', String(!q && b.dataset.c === this.cat)); });
       const items = A.PALETTE.map((p, i) => ({ p, i })).filter(({ p }) => (q ? (p.label + p.tag).toLowerCase().includes(q) : this.cat === 'common' ? p.common : p.cat === this.cat));
-      this.$('.ds-items').innerHTML = items.map(({ p, i }) => `<button type="button" data-p="${i}" title="${esc(p.tag)}${p.androidx && !androidx ? ' · ' + this.L('APK için Gradle gerekir', 'APK needs Gradle') : ''}">${tagIcon(p.tag)}<span>${esc(p.label)}</span>${p.androidx && !androidx ? '<em>X</em>' : ''}</button>`).join('') || `<p class="ds-empty">${this.L('Sonuç yok', 'No results')}</p>`;
+      this.$('.ds-items').innerHTML = items.map(({ p, i }) => `<button type="button" data-p="${i}" title="${esc(p.tag)}">${tagIcon(p.tag)}<span>${esc(p.label)}</span></button>`).join('') || `<p class="ds-empty">${this.L('Sonuç yok', 'No results')}</p>`;
     }
     addItem(item) {
       let target = this.node() || this.tree;
@@ -819,7 +818,6 @@
       const container = A.isContainer(n.tag);
       const size = (attr, label) => ({ label, items: ['match_parent', 'wrap_content', '0dp'].map(v => ({ label: v, checked: X.getAttr(n, attr) === v, run: () => this.setAttrs({ [attr]: v }) })) });
       const onClick = X.getAttr(n, 'android:onClick');
-      const androidx = this.api.context().androidx;
       menu(x, y, [
         { label: L('Kes', 'Cut'), key: 'Ctrl+X', disabled: root, run: () => { this.copy(); this.remove(); } },
         { label: L('Kopyala', 'Copy'), key: 'Ctrl+C', run: () => this.copy() },
@@ -831,10 +829,10 @@
         !container && (onClick ? { label: L('Metoda git: ', 'Go to method: ') + onClick, run: () => this.api.goToMethod(onClick) } : { label: L('onClick metodu oluştur…', 'Create onClick handler…'), run: () => this.makeHandler() }), '-',
         { label: L('İçine al', 'Wrap in'), items: [
           ['LinearLayout', L('LinearLayout (dikey)', 'LinearLayout (vertical)'), { 'android:orientation': 'vertical' }], ['LinearLayout', L('LinearLayout (yatay)', 'LinearLayout (horizontal)'), { 'android:orientation': 'horizontal' }],
-          ['FrameLayout', 'FrameLayout'], ['RelativeLayout', 'RelativeLayout'], ['ScrollView', 'ScrollView'], ['HorizontalScrollView', 'HorizontalScrollView'], ...(androidx ? [[A.CL, 'ConstraintLayout'], ['androidx.cardview.widget.CardView', 'CardView']] : [])
+          ['FrameLayout', 'FrameLayout'], ['RelativeLayout', 'RelativeLayout'], ['ScrollView', 'ScrollView'], ['HorizontalScrollView', 'HorizontalScrollView'], [A.CL, 'ConstraintLayout'], ['androidx.cardview.widget.CardView', 'CardView']
         ].map(([tag, label, ex]) => ({ label, run: () => this.wrap(tag, ex) })) },
         container && !root && { label: L('Kapsayıcıyı kaldır', 'Remove container (unwrap)'), disabled: !n.children.length, run: () => this.unwrap() },
-        { label: L('Dönüştür', 'Convert view'), items: (container ? ['LinearLayout', 'FrameLayout', 'RelativeLayout', 'TableLayout', 'GridLayout', ...(androidx ? [A.CL] : [])] : ['TextView', 'EditText', 'Button', 'CheckBox', 'RadioButton', 'Switch', 'ToggleButton', 'ImageView', 'ImageButton']).filter(v => short(v) !== t).map(v => ({ label: short(v), run: () => this.convert(v) })) }, '-',
+        { label: L('Dönüştür', 'Convert view'), items: (container ? ['LinearLayout', 'FrameLayout', 'RelativeLayout', 'TableLayout', 'GridLayout', A.CL] : ['TextView', 'EditText', 'Button', 'CheckBox', 'RadioButton', 'Switch', 'ToggleButton', 'ImageView', 'ImageButton']).filter(v => short(v) !== t).map(v => ({ label: short(v), run: () => this.convert(v) })) }, '-',
         { label: L('Yukarı taşı', 'Move up'), key: 'Alt+↑', disabled: root, run: () => this.shift(-1) }, { label: L('Aşağı taşı', 'Move down'), key: 'Alt+↓', disabled: root, run: () => this.shift(1) }, '-',
         { label: L('XML’e git', 'Go to XML'), icon: 'xml', run: () => this.api.goToCode(this.node()) }
       ]);

@@ -78,14 +78,30 @@ function launchEmulator(tc, avdName) {
     return { ok: true, avdName, pid: child.pid };
 }
 
+/** What the phone answered, with a plain sentence in front for the usual reasons. */
+function installError(text, packageName) {
+    const reason = [
+        [/UPDATE_INCOMPATIBLE|signatures do not match/i, `Another copy of this app (${packageName}), signed with a different key, is already on the phone. Uninstall it there and try again.`],
+        [/VERSION_DOWNGRADE/, 'The phone already has a newer version of this app. Uninstall it there, or raise versionCode.'],
+        [/OLDER_SDK/, 'The Android version of this phone is older than the minSdk of the app. Lower minSdk in the project settings.'],
+        [/NO_MATCHING_ABIS/, 'The native libraries (.so) in this app are not made for the processor of this phone.'],
+        [/INSUFFICIENT_STORAGE/, 'There is not enough free space on the phone.'],
+        [/USER_RESTRICTED|INSTALL_CANCELED/i, 'The phone refused the installation. Accept the question on its screen; Xiaomi phones also need "Install via USB" in the developer options.'],
+        [/VERIFICATION_FAILURE/, 'Google Play Protect or the USB app check on the phone blocked the installation.'],
+        [/unauthorized/i, 'Unlock the phone and accept the "Allow USB debugging" question.'],
+        [/device .*(offline|not found)/i, 'The phone is not connected any more. Check the cable or the Wi-Fi connection.']
+    ].find(([pattern]) => pattern.test(text));
+    return reason ? `${reason[1]}\n${text}` : text;
+}
+
 async function installAndLaunchApk(tc, serial, apkPath, packageName, launcherActivity, onLog = () => {}) {
     if (!tc.sdk.adb) return { ok: false, error: 'ADB not found.' };
     if (!fs.existsSync(apkPath)) return { ok: false, error: `APK not found: ${apkPath}` };
 
     onLog(`Installing ${path.basename(apkPath)} on ${serial}...`);
-    const inst = await execAdb(tc.sdk.adb, ['-s', serial, 'install', '-r', '-t', apkPath], { timeout: 60000 });
+    const inst = await execAdb(tc.sdk.adb, ['-s', serial, 'install', '-r', '-t', apkPath], { timeout: 180000 });
     if (!inst.ok || /Failure\s*\[/i.test(inst.stdout + inst.stderr)) {
-        return { ok: false, error: (inst.stderr || inst.stdout || inst.message).trim() };
+        return { ok: false, error: installError(`${inst.stderr}\n${inst.stdout}`.trim() || inst.message, packageName) };
     }
     onLog(inst.stdout.trim() || 'Installed.');
 

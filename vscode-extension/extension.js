@@ -344,7 +344,7 @@ function activate(context) {
     const { createStudioApi } = require(path.join(baseDir, 'studio', 'api'));
     const api = createStudioApi({
         root: baseDir, sdkBuildDir: runner.sdkBuildDir, projectsDir, cacheRoot: path.join(context.globalStorageUri.fsPath, 'studio'),
-        toolchain: toolPaths, prepareSdk: () => runner.prepareSdk(), loadExamples: () => { examplesProvider.load(); return examplesProvider.examples; }
+        toolchain: toolPaths, prepareSdk: () => runner.prepareSdk(), fetchLibraries: true, loadExamples: () => { examplesProvider.load(); return examplesProvider.examples; }
     });
     const LOOK = 'mobil11_lab_prefs_v4';
     const store = {

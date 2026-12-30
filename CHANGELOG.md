@@ -2,6 +2,17 @@
 
 ## 2026-12-30
 
+- Apps now work on a real phone the way they do with Android Studio. Extension **v3.4.0**, same builder on the site:
+  - Fixed the first rows of the screen being hidden behind the title bar, and the last ones behind the gesture bar, on Android 15 and later.
+  - Real libraries without Gradle: AndroidX, Material, Room (with its code generator), Gson, Glide, Retrofit and others are found from the code and layouts, downloaded once, checked and added to the APK with their resources, manifest entries and native code. Before, such projects could not be built here.
+  - Other libraries: `"dependencies"` and `"annotationProcessors"` in `android-project.json`, or `.jar` and `.aar` files in `libs/`. `assets/` and `jniLibs/` are packed too.
+  - Code help and error checks know the classes of these libraries.
+  - An `AppCompatActivity` or Material view with a plain Android theme no longer stops the app: it gets the matching library theme.
+  - The virtual phone says when an app needs a real device and offers to build the APK.
+  - Clear reasons when a phone refuses an installation, such as another copy signed with a different key.
+- New project template "Material Activity": Material 3, ConstraintLayout, RecyclerView, dark mode, and notes that survive turning the phone.
+
+
 - The project is now called **Android Lab** and is public. The extension is **v3.3.0** with the new id `0x10e.android-lab`; its commands and settings start with `androidLab`. `INSTALL_VSCODE_EXTENSION.bat` removes the old one first.
 - The extension speaks English and Turkish and follows the language of VS Code. The site follows the language of the browser.
 - Project templates and new files are written in English when the interface is English.

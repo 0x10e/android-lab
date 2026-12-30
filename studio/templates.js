@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { asciiPath } = require('./asciiPath');
-const { toEnglish, WORDS } = require('./english');
+const { toEnglish } = require('./english');
 
 const NS = 'xmlns:android="http://schemas.android.com/apk/res/android"';
 const HEAD = '<?xml version="1.0" encoding="utf-8"?>\n';
@@ -24,6 +24,7 @@ function shimSources(dir = path.join(asciiPath(__dirname), 'shim')) {
 
 const list = () => [
     { id: 'empty', tr: ['Boş Activity', 'Bir metin kutusu, bir düğme ve çalışan ilk kodun'], en: ['Empty Activity', 'A text field, a button and your first working code'] },
+    { id: 'material', tr: ['Material Ekran', 'AppCompat, ConstraintLayout ve RecyclerView: Android Studio’nun başlangıç düzeni'], en: ['Material Activity', 'AppCompat, ConstraintLayout and RecyclerView, the way Android Studio starts'] },
     { id: 'login', tr: ['Giriş Ekranı', 'Kullanıcı adı ve şifre kontrolü, ikinci ekrana geçiş'], en: ['Login Screen', 'Username and password check, opens a second screen'] },
     { id: 'calculator', tr: ['Hesap Makinesi', 'İç içe LinearLayout ve ağırlıklı düğme ızgarası'], en: ['Calculator', 'Nested LinearLayouts with a weighted button grid'] },
     { id: 'timer', tr: ['Kronometre', 'Handler ile saniyede bir güncellenen ekran'], en: ['Stopwatch', 'A screen updated every second with a Handler'] },
@@ -655,6 +656,201 @@ public class MainActivity extends Activity {
 }
 `;
 
+const materialTheme = `${HEAD}<resources>
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+    </style>
+</resources>
+`;
+const materialThemeNight = `${HEAD}<resources>
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#7BD9AE</item>
+        <item name="colorOnPrimary">#003823</item>
+    </style>
+</resources>
+`;
+const materialLayout = `${HEAD}<androidx.constraintlayout.widget.ConstraintLayout ${NS}
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/textView_Baslik"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:text="@string/app_name"
+        android:textSize="28sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/kutu_Not"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:hint="Yeni not"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/textView_Baslik">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/editText_Not"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textCapSentences" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_Ekle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:text="Ekle"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/kutu_Not" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView_Notlar"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/button_Ekle" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+`;
+const materialRow = `${HEAD}<com.google.android.material.card.MaterialCardView ${NS}
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="16dp"
+    android:layout_marginTop="8dp"
+    android:layout_marginEnd="16dp">
+
+    <TextView
+        android:id="@+id/textView_Satir"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp"
+        android:textSize="16sp" />
+
+</com.google.android.material.card.MaterialCardView>
+`;
+const materialJava = (pkg) => `package ${pkg};
+
+import android.os.Bundle;
+import android.widget.EditText;
+import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.snackbar.Snackbar;
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+    private final List<String> notlar = new ArrayList<>();
+    private NotAdapter adapter;
+    private EditText editText_Not;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        setContentView(R.layout.activity_main);
+        if (savedInstanceState != null) notlar.addAll(savedInstanceState.getStringArrayList("notlar"));
+        // Durum çubuğu ve klavye ekranın üstünü örtmesin
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+
+        editText_Not = findViewById(R.id.editText_Not);
+        adapter = new NotAdapter(notlar);
+        RecyclerView recyclerView_Notlar = findViewById(R.id.recyclerView_Notlar);
+        recyclerView_Notlar.setLayoutManager(new LinearLayoutManager(this));
+        recyclerView_Notlar.setAdapter(adapter);
+        findViewById(R.id.button_Ekle).setOnClickListener(view -> notEkle());
+    }
+
+    // Telefon döndürülünce ekran yeniden kurulur, notlar burada saklanır
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putStringArrayList("notlar", new ArrayList<>(notlar));
+    }
+
+    private void notEkle() {
+        String metin = editText_Not.getText().toString().trim();
+        if (metin.isEmpty()) {
+            Snackbar.make(editText_Not, "Bos not eklenemez", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        notlar.add(metin);
+        adapter.notifyItemInserted(notlar.size() - 1);
+        editText_Not.setText("");
+    }
+}
+`;
+const materialAdapter = (pkg) => `package ${pkg};
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+import java.util.List;
+
+public class NotAdapter extends RecyclerView.Adapter<NotAdapter.Holder> {
+    private final List<String> notlar;
+
+    public NotAdapter(List<String> notlar) {
+        this.notlar = notlar;
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.satir_not, parent, false));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position) {
+        holder.textView_Satir.setText(notlar.get(position));
+    }
+
+    @Override
+    public int getItemCount() {
+        return notlar.size();
+    }
+
+    static class Holder extends RecyclerView.ViewHolder {
+        final TextView textView_Satir;
+
+        Holder(View view) {
+            super(view);
+            textView_Satir = view.findViewById(R.id.textView_Satir);
+        }
+    }
+}
+`;
+
 function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
     const base = { multiscreen: 'native-multiscreen', notes: 'native-notes' }[template] || 'native-empty';
     pm.scaffoldProject(dir, { ...opts, template: base });
@@ -683,6 +879,14 @@ function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
         put(path.join(src, 'Ogrenci.java'), databaseModel(opts.packageName));
         put(path.join(src, 'Veritabani.java'), databaseHelper(opts.packageName));
         put(path.join(src, 'MainActivity.java'), databaseJava(opts.packageName));
+    } else if (template === 'material') {
+        put(path.join(dir, 'res', 'values', 'styles.xml'), materialTheme);
+        fs.mkdirSync(path.join(dir, 'res', 'values-night'), { recursive: true });
+        put(path.join(dir, 'res', 'values-night', 'styles.xml'), materialThemeNight);
+        put(layout('activity_main'), materialLayout);
+        put(layout('satir_not'), materialRow);
+        put(path.join(src, 'MainActivity.java'), materialJava(opts.packageName));
+        put(path.join(src, 'NotAdapter.java'), materialAdapter(opts.packageName));
     } else if (template === 'example' && example) {
         importExample({ dir, src, layout, put, opts, example, generateLayoutXml });
         return;
@@ -691,7 +895,8 @@ function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
     for (const f of [...fs.readdirSync(src).map(n => path.join(src, n)), ...fs.readdirSync(path.join(dir, 'res', 'layout')).map(n => path.join(dir, 'res', 'layout', n)), path.join(dir, 'res', 'values', 'strings.xml')]) {
         const name = path.basename(f, path.extname(f));
         put(f, toEnglish(fs.readFileSync(f, 'utf8'), [`>${esc(opts.appName)}<`]));
-        if (WORDS.has(name)) fs.renameSync(f, path.join(path.dirname(f), WORDS.get(name) + path.extname(f)));
+        const renamed = toEnglish(name);
+        if (renamed !== name) fs.renameSync(f, path.join(path.dirname(f), renamed + path.extname(f)));
     }
 }
 

@@ -265,7 +265,7 @@
       return this._methods;
     }
     xmlContext(path) {
-      return { kind: this.kind(path), res: this.res.nameLists(), methods: this.clickMethods(), activities: this.classNames().filter(n => /Activity$/.test(n)), allClasses: this.classNames(), androidx: this.project.kind === 'gradle', colors: this.res.values.color, L };
+      return { kind: this.kind(path), res: this.res.nameLists(), methods: this.clickMethods(), activities: this.classNames().filter(n => /Activity$/.test(n)), allClasses: this.classNames(), colors: this.res.values.color, L };
     }
 
     /* ---------- diagnostics ---------- */

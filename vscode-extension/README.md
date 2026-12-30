@@ -14,8 +14,9 @@ Write, design, run, debug and build Android (Java) apps **inside VS Code without
 - **Databases:** *Android Lab: Open Databases (SQLite)* shows the SQLite databases of the app while it runs. Browse, search, sort and edit rows, see the table structure, run SQL, and save a table as CSV or the whole `.db` file.
 - **Full studio panel:** the complete Project Studio in one VS Code tab.
 - **Signed APK without Gradle (`Ctrl+Alt+B`):** about 3 seconds with the local Android SDK. Projects that need Gradle are built with `gradlew assembleDebug`.
+- **Real libraries without Gradle:** AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit and more are found from your code, downloaded once and added to the APK. Others go into `"dependencies"` in `android-project.json` (`"group:name:version"`) or as `.jar` / `.aar` into `libs/`.
 - **Devices:** USB and Wi-Fi ADB devices, emulators, install (`Ctrl+Alt+D`), screenshots, live device Logcat.
-- **New project wizard** with seven templates, from an empty screen to a list with a database.
+- **New project wizard** with eight templates, from an empty screen to a Material 3 screen and a list with a database.
 - **English and Turkish.** The language follows VS Code.
 
 ## Install
@@ -77,4 +78,4 @@ Run an app that uses `SQLiteOpenHelper`, for example the *Student Records* templ
 
 ## Limits
 
-The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a device or an emulator for those. The debugger works with apps on the virtual phone. It does not debug apps on a device or single Java files outside a project. The database tab also shows only apps on the virtual phone, and Room does not run there.
+The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Room, camera, sensors and most Google libraries do not run there; they work in the APK on a device or an emulator. Kotlin and Compose are not supported. The APK is signed with a debug key, which is not accepted by Google Play. The debugger works with apps on the virtual phone. It does not debug apps on a device or single Java files outside a project. The database tab also shows only apps on the virtual phone.

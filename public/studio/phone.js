@@ -9,7 +9,7 @@
   const { api, errorText, prefs, savePrefs, L } = window.StudioCore;
 
   class Phone {
-    /** hooks: { ws, beforeRun(): Promise<bool>, onCompileError(diags), onLogs(list), goTo(file, line), onState(running), startDebug(), where(frame) -> { path, line } } */
+    /** hooks: { ws, beforeRun(): Promise<bool>, onCompileError(diags), onLogs(list), goTo(file, line), onState(running), startDebug(), onBuild(), where(frame) -> { path, line } } */
     constructor(hooks) {
       Object.assign(this, hooks);
       this.pending = new Map();
@@ -119,6 +119,12 @@
         if (!this.ws.project || this.ws.project.id !== id) return false;
         if (!r.ok) {
           this.setRunning(false);
+          if (r.onlyOnDevice) {
+            const first = r.diagnostics.find(d => d.severity === 'error');
+            this.message(`<b class="ph-bad">${L('Bu uygulama gerçek cihaz istiyor', 'This app needs a real device')}</b><p>${L('Kodda hata yok, ama sanal telefon kullandığın bir kütüphaneyi tanımıyor. APK derleyip telefonda veya emülatörde çalıştır.', 'The code is fine, but the virtual phone does not know one of its libraries. Build the APK and run it on a phone or an emulator.')}</p><p><small>${esc(first ? first.message : '')}</small></p><button type="button" class="st-btn" data-p>${L('APK derle', 'Build APK')}</button>`);
+            this.layer.querySelector('[data-p]').addEventListener('click', () => this.onBuild());
+            return false;
+          }
           const n = r.diagnostics.filter(d => d.severity === 'error').length;
           this.message(`<b class="ph-bad">${L(`${n} derleme hatası`, `${n} compile error${n === 1 ? '' : 's'}`)}</b><p>${esc(r.diagnostics[0] ? r.diagnostics[0].message : '')}</p><button type="button" class="st-btn" data-p>${L('Hatalara git', 'Show problems')}</button>`);
           this.layer.querySelector('[data-p]').addEventListener('click', () => this.onCompileError(r.diagnostics));

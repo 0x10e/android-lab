@@ -49,11 +49,11 @@
     P('GridLayout', 'layouts', 'gridLayout', M, W, { 'android:columnCount': '2' }, { container: 1 }),
     P('ScrollView', 'containers', 'scrollView', M, M, {}, { container: 1, children: ['LinearLayout'] }),
     P('HorizontalScrollView', 'containers', 'horizontalScrollView', M, W, {}, { container: 1, children: ['LinearLayout'] }),
-    P(CL, 'layouts', 'constraintLayout', M, '200dp', {}, { container: 1, androidx: 1 }),
-    P(CARD, 'containers', 'cardView', M, W, { 'app:cardCornerRadius': '12dp', 'app:cardElevation': '4dp' }, { container: 1, androidx: 1 }),
-    P(RV, 'containers', 'recyclerView', M, '200dp', {}, { androidx: 1 }),
-    P('com.google.android.material.button.MaterialButton', 'buttons', 'materialButton', W, W, { 'android:text': 'Button' }, { androidx: 1 }),
-    P('com.google.android.material.floatingactionbutton.FloatingActionButton', 'buttons', 'fab', W, W, { 'android:contentDescription': 'Ekle', 'app:srcCompat': '@android:drawable/ic_input_add' }, { androidx: 1 })
+    P(CL, 'layouts', 'constraintLayout', M, '200dp', {}, { container: 1 }),
+    P(CARD, 'containers', 'cardView', M, W, { 'app:cardCornerRadius': '12dp', 'app:cardElevation': '4dp' }, { container: 1 }),
+    P(RV, 'containers', 'recyclerView', M, '200dp', {}, {}),
+    P('com.google.android.material.button.MaterialButton', 'buttons', 'materialButton', W, W, { 'android:text': 'Button' }, {}),
+    P('com.google.android.material.floatingactionbutton.FloatingActionButton', 'buttons', 'fab', W, W, { 'android:contentDescription': 'Ekle', 'app:srcCompat': '@android:drawable/ic_input_add' }, {})
   ];
   const CATS = [
     ['common', 'Sık Kullanılan', 'Common'], ['text', 'Metin', 'Text'], ['buttons', 'Düğmeler', 'Buttons'],
@@ -197,7 +197,7 @@
   }
 
   /**
-   * XML completion. ctx = { kind:'layout'|'manifest'|..., res: names by type, methods: [], activities: [], androidx: bool }
+   * XML completion. ctx = { kind:'layout'|'manifest'|..., res: names by type, methods: [], activities: [] }
    */
   function complete(text, offset, ctx) {
     const before = text.slice(0, offset);
@@ -285,7 +285,7 @@
       return names.map(n => ({ label: n, insert: named[n] || (TREE[n] ? `${n}>\n    $0\n</${n}>` : `${n} $0/>`), kind: 'tag' }));
     }
     const seen = new Set();
-    return [...PALETTE.filter(p => (ctx.androidx || !p.androidx) && !p.children && !seen.has(p.tag) && seen.add(p.tag)).map(p => ({
+    return [...PALETTE.filter(p => !p.children && !seen.has(p.tag) && seen.add(p.tag)).map(p => ({
       label: p.tag, kind: 'tag', detail: p.container ? 'layout' : 'view',
       insert: `${p.tag}\n    android:layout_width="${p.container ? M : p.w}"\n    android:layout_height="${W}"` + (p.container ? `>\n\n    $0\n\n</${p.tag}>` : (p.attrs['android:text'] ? '\n    android:text="$0" />' : '$0 />'))
     })), { label: 'include', kind: 'tag', insert: 'include layout="@layout/$0" />' }];
@@ -391,7 +391,6 @@
         const guess = [...KNOWN].find(k => k.toLowerCase() === n.tag.toLowerCase()) || [...KNOWN].filter(k => !k.includes('.')).map(k => [dist(k, n.tag), k]).sort((a, b) => a[0] - b[0]).filter(x => x[0] <= 2).map(x => x[1])[0];
         add('error', 'view.unknown', nameOf(n), `Bilinmeyen bileşen: ${n.tag}${guess ? ` (${guess} mi demek istedin?)` : ''}`, `Unknown view: ${n.tag}${guess ? ` (did you mean ${guess}?)` : ''}`, { guess });
       }
-      if (/^(androidx|com\.google\.android\.material)\./.test(n.tag) && !ctx.androidx) add('warning', 'view.androidx', nameOf(n), `${t} sanal telefonda çalışır, ama APK için Gradle projesi gerekir`, `${t} works on the virtual phone, but building an APK needs a Gradle project`);
       for (const [a, v] of [['android:layout_width', M], ['android:layout_height', W]]) {
         if (!n.attrs.some(x => x.name === a) && n.parent && !n.attrs.some(x => x.name === 'style') && short(n.parent.tag) !== 'TableRow' && t !== 'TableRow') add('error', 'attr.required', nameOf(n), `${a} eksik`, `${a} is missing`, { attr: a, value: v });
       }

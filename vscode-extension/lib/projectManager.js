@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseStringsXml } = require('./xmlLayout');
+const { sdkLevels } = require('./manifest');
 
 function walkFiles(dir, ext, out = []) {
     if (!fs.existsSync(dir)) return out;
@@ -114,6 +115,9 @@ function buildProjectInfo(rootDir, kind, manifestPath, resDir, srcDir, buildDir)
         ? path.join(buildDir, 'outputs', 'apk', 'debug', 'app-debug.apk')
         : path.join(buildDir, 'app-debug.apk');
 
+    const sdk = sdkLevels(manifestText);
+    const names = (v) => (Array.isArray(v) ? v.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim()) : []);
+
     return {
         rootDir,
         kind,
@@ -123,8 +127,10 @@ function buildProjectInfo(rootDir, kind, manifestPath, resDir, srcDir, buildDir)
         buildDir,
         packageName,
         appName: appName || path.basename(rootDir),
-        minSdk: Number(meta.minSdk) || 24,
-        targetSdk: Number(meta.targetSdk) || 35,
+        minSdk: sdk.min || Number(meta.minSdk) || 24,
+        targetSdk: sdk.target || Number(meta.targetSdk) || 35,
+        dependencies: names(meta.dependencies),
+        annotationProcessors: names(meta.annotationProcessors),
         launcherActivity: meta.launcherActivity || parsed.launcherActivity || `${packageName}.MainActivity`,
         activities: parsed.activities,
         layouts,

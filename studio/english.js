@@ -15,6 +15,8 @@ const PHRASES = Object.entries({
     'düzenlenen öğrenci, yeni kayıtta null': 'the student being edited, null for a new one', 'Ad ve not boş bırakılamaz': 'Enter a name and a grade', 'Not 0 ile 100 arasında olmalı': 'The grade must be between 0 and 100',
     'Kaydı sil': 'Delete student', '.ad + " silinsin mi?"': '.ad + " will be deleted."', 'Henüz kayıt yok': 'No students yet',
     '%d öğrenci, ortalama %.1f. Düzenlemek için dokun, silmek için basılı tut.': '%d students, average %.1f. Tap to edit, hold to delete.', Güncelle: 'Update', Vazgeç: 'Cancel',
+    // material
+    'Durum çubuğu ve klavye ekranın üstünü örtmesin': 'Keep the content clear of the status bar and the keyboard', 'Telefon döndürülünce ekran yeniden kurulur, notlar burada saklanır': 'Turning the phone builds the screen again, the notes are kept here', 'Yeni not': 'New note', NotAdapter: 'NoteAdapter', satir_not: 'row_note',
     // two screens, notes, empty, new activity
     'Adini yaz': 'Your name', '"Ali"': '"Alex"', 'Detay Ekranina Git': 'Open Details', 'Gelen veri burada gorunur': 'The received data appears here', 'Geri Dön': 'Back', 'Lutfen bir ad gir!': 'Please enter a name!',
     'Detay Ekrani': 'Details', 'Hos geldin': 'Welcome', 'Veri alindi': 'Received', 'Yeni gorev veya not yaz': 'New task or note', 'Android Studio olmadan ilk APK': 'My first note', 'Listeye Ekle': 'Add to List',
@@ -30,7 +32,7 @@ const WORDS = new Map(Object.entries({
     Sure: 'Time', Baslat: 'Start', Sifirla: 'Reset', sifirla: 'reset', saniye: 'seconds', calisiyor: 'running', sayac: 'counter', ekraniGuncelle: 'updateDisplay',
     Ad: 'Name', ad: 'name', Puan: 'Grade', puan: 'grade', Kaydet: 'Save', kaydet: 'save', Vazgec: 'Cancel', vazgec: 'cancel', Durum: 'Status', Ogrenci: 'Student', ogrenci: 'student', Ogrenciler: 'Students', ogrenciler: 'students',
     Veritabani: 'StudentDatabase', veritabani: 'database', DOSYA: 'FILE', SURUM: 'VERSION', okul: 'school', uygulama: 'app', kayitlar: 'records', eskiSurum: 'oldVersion', yeniSurum: 'newVersion',
-    Ekle: 'Add', ekle: 'add', guncelle: 'update', Sil: 'Delete', sil: 'delete', hepsi: 'all', liste: 'list', ortalama: 'average', degerler: 'values', secili: 'selected', secilen: 'selected', satir: 'row', sira: 'position',
+    Ekle: 'Add', ekle: 'add', guncelle: 'update', Sil: 'Delete', sil: 'delete', hepsi: 'all', liste: 'list', ortalama: 'average', degerler: 'values', secili: 'selected', secilen: 'selected', satir: 'row', Satir: 'Row', kutu: 'box', sira: 'position',
     sec: 'select', silmeyiSor: 'confirmDelete', listele: 'showList', metin: 'text',
     Ileri: 'Next', detayaGit: 'openDetails', Detay: 'Details', Geri: 'Back', geriDon: 'goBack', Kapat: 'Close', Misafir: 'Guest', Not: 'Note', not: 'note', Notlar: 'Notes', notlar: 'notes', notEkle: 'addNote', defteri: 'list',
     son: 'last', kayitli: 'saved', guncelleDurum: 'updateStatus', Mesaj: 'Message', mesajGoster: 'showMessage', Goster: 'Show', cikti: 'output'
@@ -47,4 +49,4 @@ function toEnglish(text, keep = []) {
     return t.replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i]);
 }
 
-module.exports = { toEnglish, WORDS };
+module.exports = { toEnglish };

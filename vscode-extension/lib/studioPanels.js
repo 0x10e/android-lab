@@ -140,6 +140,7 @@ class StudioPanels {
             break;
         }
         case 'run': await this.run(p.root); break;
+        case 'build': await vscode.commands.executeCommand('androidLab.buildApk'); break;
         case 'debug': await this.debug(p.root); break;
         case 'create': await this.create(p.root, m.kind); break;
         case 'ran': if (p.runs.has(m.id)) { p.runs.get(m.id)(m.ok); p.runs.delete(m.id); } break;
