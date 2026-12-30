@@ -2,6 +2,13 @@
 
 ## 2026-12-30
 
+- Project Studio has a Database window (`Alt+Shift+S`), and the VS Code extension **v3.2.0** has the same window in its own tab:
+  - Shows the SQLite databases of the app on the virtual phone and updates while the app writes to them.
+  - Browse in pages, search, sort, change a value with a double click, set it to NULL, add and delete rows.
+  - Table structure with the `CREATE` statement, and an SQL box (`Ctrl+Enter`) that remembers the last 20 queries of each project.
+  - Saves a table or a query result as CSV, or the whole `.db` file.
+  - VS Code: new commands to open the databases and to add an SQLite class to the project.
+
 - Apps on the virtual phone can use SQLite databases and private files:
   - `SQLiteOpenHelper`, `SQLiteDatabase`, `Cursor`, `ContentValues`, transactions, `SimpleCursorAdapter` and related classes work with a real SQLite engine and give Android's error messages. They also work in single lesson files.
   - `openFileOutput`, `openFileInput`, `getFilesDir` and `getCacheDir` keep their files in a private folder per project. "Clear app data" also deletes databases and files.

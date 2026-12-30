@@ -197,6 +197,44 @@
   .dbg-cols > section + section { border-left: 0; border-top: 1px solid var(--hairline); }
   .dbg-list, .dbg-tree { flex: none; overflow: visible; }
 }
+.dbx { container-type: inline-size; }
+.dbx-cols { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); }
+.dbx-tree { overflow: auto; padding: 4px 0 10px; border-right: 1px solid var(--hairline); outline: none; }
+.dbx-tree .tree-row > svg { color: var(--muted); }
+.dbx-main { min-width: 0; min-height: 0; display: grid; }
+.dbx-main > section { grid-area: 1 / 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.dbx-bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; }
+.dbx-bar .tw-in { flex: 0 1 200px; min-width: 70px; }
+.dbx-bar .st-tb:disabled { opacity: .35; pointer-events: none; }
+.dbx-count { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dbx-prev svg { rotate: 180deg; }
+.dbx-grid { flex: 1 1 0; min-height: 0; overflow: auto; }
+.dbx-grid table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.dbx-grid :is(th, td) { height: var(--row); padding: 0 10px; border: solid var(--hairline); border-width: 0 1px 1px 0; text-align: left; white-space: pre; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+.dbx-grid thead th { position: sticky; top: 0; z-index: 1; background: var(--pane-elev); border-top-width: 1px; font-weight: 600; }
+.dbx-grid thead th button { display: flex; align-items: center; gap: 5px; width: calc(100% + 20px); height: 100%; margin: 0 -10px; padding: 0 10px; border: 0; background: none; font-weight: 600; cursor: pointer; white-space: pre; }
+.dbx-grid thead th button:hover { background: var(--pane-hover); }
+.dbx-grid .dbx-no { position: sticky; left: 0; min-width: 34px; background: var(--pane-elev); color: var(--muted); font-weight: 400; text-align: right; cursor: default; user-select: none; }
+.dbx-grid thead .dbx-no { z-index: 2; }
+.dbx-grid tbody tr:hover > td { background: var(--pane-hover); }
+.dbx-grid td i { color: var(--dim); }
+.dbx-grid .dbx-num { text-align: right; }
+.dbx-grid td:has(.dbx-edit) { padding: 0; max-width: none; }
+.dbx-grid .dbx-edit { display: block; min-height: var(--row); padding: 3px 9px; border: 1px solid var(--accent); border-radius: 0; resize: none; outline: none; }
+.dbx-grid pre { margin: 0; padding: 14px 12px; font: 12px/1.6 var(--font-mono); white-space: pre-wrap; user-select: text; }
+.dbx-sql { display: flex; gap: 6px; padding: 6px 8px; }
+.dbx-sql textarea { flex: 1 1 0; min-width: 0; height: 58px; min-height: 40px; max-height: 40cqh; resize: vertical; font: 12px/1.5 var(--font-mono) !important; }
+.dbx-sql > div { display: flex; align-items: flex-start; gap: 4px; }
+.dbx-msg { padding: 0 11px 6px; color: var(--muted); overflow-wrap: anywhere; user-select: text; } .dbx-msg:empty { display: none; }
+.dbx-bad { color: var(--danger-text) !important; }
+.dbx-none { max-width: 62ch; } .dbx-none p { margin: 0 0 12px; } .dbx-none code { font: 12px var(--font-mono); }
+/* In a narrow column the header only has room for the three views. */
+.dk-col .dbx-tools .tw-seg { padding: 0; } .dk-col .dbx-tools .tw-seg button { padding: 0 5px; } .dk-col .dbx-tools [data-a=refresh] { display: none; }
+@container (max-width: 520px) {
+  .dbx-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .dbx-tree { max-height: 104px; border-right: 0; border-bottom: 1px solid var(--hairline); }
+  .dbx-bar .st-tb span { display: none; }
+}
 .dk-badge.dk-pause { background: var(--exec); color: #fff; font-weight: 700; }
 .fd-bar { padding: 7px 8px 3px; display: grid; gap: 5px; }
 .fd-row { display: flex; gap: 4px; align-items: center; }
@@ -430,9 +468,10 @@ html[data-corners=sharp] .ph-dev { border-radius: 12px; }
 .st-embed .sb-lessons { display: none; }
 .st-solo > :is(.sb, .ss), .st-solo :is(.dk-stripe, .ed-bar, .ed-empty) { display: none; }
 #studio.st-solo { grid-template-rows: minmax(0,1fr); }
-.st-solo > :is(.st-work, .solo-phone) { grid-area: 1 / 1; min-height: 0; }
-.solo-phone { position: relative; z-index: 2; display: grid; grid-template-rows: auto minmax(0,1fr); background: var(--pane); }
-.solo-phone > header { display: flex; justify-content: center; padding: 4px; border-bottom: 1px solid var(--hairline); }
+.st-solo > :is(.st-work, .solo-tool) { grid-area: 1 / 1; min-height: 0; }
+.solo-tool { position: relative; z-index: 2; display: grid; grid-template-rows: auto minmax(0,1fr); background: var(--pane); }
+.solo-tool > header { display: flex; justify-content: center; padding: 4px; border-bottom: 1px solid var(--hairline); }
+.solo-tool .dbx-tools { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-start; } .solo-tool .dbx-tools .tw-seg { margin-right: auto; }
 
 /* ---------- start page ---------- */
 .st-welcome { overflow: auto; }

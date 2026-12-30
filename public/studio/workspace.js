@@ -18,7 +18,7 @@
     keymap: {}, toolbar: null, dock: null,
     design: { sideW: 210, propsW: 268, paletteH: 46, showSide: true, showProps: true, device: 'medium', landscape: false, dark: false, surface: 'design', zoom: 'fit' },
     phone: { device: 'medium', dark: false, fontScale: 1, zoom: 'fit', landscape: false },
-    session: {}, breakpoints: {}, recent: []
+    session: {}, breakpoints: {}, sql: {}, recent: []
   };
   const STORE = window.STUDIO_STORE; // preferences kept by the VS Code extension instead of the browser
   const readJson = (k) => { if (STORE) return { ...(STORE[k] || {}) }; try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (_) { return {}; } };
@@ -64,6 +64,7 @@
     'folder-not-found': ['Klasör bulunamadı', 'Folder not found'], 'not-android-project': ['Bu klasörde AndroidManifest.xml bulunamadı', 'No AndroidManifest.xml found in this folder'], 'external-project': ['Dışarıdan açılan projeler buradan silinmez', 'Projects opened from another folder are not deleted here'],
     'jdk-missing': ['JDK bulunamadı. JDK 17 veya üstünü kur, sonra Ayarlar > Araçlar bölümünden yeniden tara.', 'No JDK found. Install JDK 17 or newer, then rescan in Settings > Tools.'], 'build-running': ['Derleme zaten sürüyor', 'A build is already running'], 'not-running': ['Uygulama çalışmıyor', 'The app is not running'],
     'not-debugging': ['Uygulama hata ayıklama ile çalışmıyor', 'The app is not running in the debugger'], 'not-paused': ['Uygulama duraklatılmış değil', 'The app is not paused'], 'no-code': ['Bu satırda çalışan kod yok', 'There is no code to run on this line'],
+    sql: ['SQL hatası', 'SQL error'], 'db-not-found': ['Veritabanı bulunamadı', 'Database not found'], 'table-not-found': ['Tablo bulunamadı', 'Table not found'], 'not-editable': ['Bu tablonun satırları burada değiştirilemez', 'The rows of this table cannot be changed here'], 'row-gone': ['Bu satır artık yok', 'This row no longer exists'],
     'device-not-found': ['Cihaz bulunamadı', 'Device not found'], 'device-unauthorized': ['Telefonda USB hata ayıklama iznini onayla', 'Accept the USB debugging prompt on the phone'], 'device-offline': ['Cihaz çevrimdışı', 'The device is offline'], 'bad-address': ['Adres 192.168.1.20:5555 biçiminde olmalı', 'The address must look like 192.168.1.20:5555'],
     'connect-failed': ['Bağlanılamadı', 'Could not connect'], 'install-failed': ['Kurulum başarısız', 'Installation failed'], 'screenshot-failed': ['Ekran görüntüsü alınamadı', 'Could not take a screenshot'], 'zip-failed': ['ZIP oluşturulamadı', 'Could not create the ZIP'],
     'bad-class-name': ['Sınıf adı harfle başlamalı, boşluk ve Türkçe karakter içermemeli', 'A class name must start with a letter and contain no spaces'], 'bad-resource-name': ['Kaynak adı yalnızca küçük harf, rakam ve _ içerebilir', 'Resource names may only contain lowercase letters, digits and _']
@@ -366,8 +367,8 @@
 
   const bridge = window.StudioBridge;
   const openUrl = (url) => { if (bridge) bridge.post('external', { url }); else window.open(url, '_blank', 'noopener'); };
-  /** kind: "apk" or "zip". */
-  const download = (kind, id) => { if (bridge) bridge.post('download', { kind, project: id }); else location.href = `/api/studio/${kind}?id=${id}`; };
+  /** kind: "apk", "zip" or "db" (name: the database). */
+  const download = (kind, id, name = '') => { if (bridge) bridge.post('download', { kind, project: id, name }); else location.href = `/api/studio/${kind}?id=${id}${name ? '&name=' + encodeURIComponent(name) : ''}`; };
 
   /** Saves something the page made itself. content: text, or a data: URL. */
   const saveAs = (name, content) => {

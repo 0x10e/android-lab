@@ -31,6 +31,7 @@
     resume: '<path d="M3 3v10" stroke-width="2"/><path d="M6.500 3v10L14 8z" fill="currentColor"/>', pause: '<path d="M5.500 3.500v9M10.500 3.500v9" stroke-width="2.600"/>',
     stepOver: '<path d="M2.500 8.500a5.500 5.500 0 0110.600-1.800M13.500 3v4h-4"/><circle cx="8" cy="12" r="1.300" fill="currentColor"/>', stepInto: '<path d="M8 2v6.500M5 5.700l3 3 3-3"/><circle cx="8" cy="12.500" r="1.300" fill="currentColor"/>', stepOut: '<path d="M8 9V2.300M5 5.200l3-3 3 3"/><circle cx="8" cy="12.500" r="1.300" fill="currentColor"/>',
     toCursor: '<path d="M2 8h6.500M6 5.200L8.800 8 6 10.800M12 3v10M10.500 3h3M10.500 13h3"/>', dot: '<circle cx="8" cy="8" r="4.500" fill="currentColor"/>', mute: '<circle cx="8" cy="8" r="4.500"/><path d="M3 13L13 3"/>', condition: '<path d="M6 6a2 2 0 113 1.700c-.7.500-1 .900-1 1.700M8 11.800v.1"/><circle cx="8" cy="8" r="5.900"/>',
+    database: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.100 2.200 2 5 2s5-.9 5-2V4M3 8c0 1.100 2.200 2 5 2s5-.9 5-2"/>', table: '<rect x="2.500" y="3" width="11" height="10" rx="1.500"/><path d="M2.500 6.300h11M2.500 9.700h11M6.500 6.300V13"/>',
     pin: '<path d="M8 9.500V14M5 9.500h6L10 7V3H6v4z"/>'
   };
   const icon = (n, size = 16) => `<svg class="ic" viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;

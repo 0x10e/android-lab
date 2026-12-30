@@ -10,7 +10,7 @@
   const { base, dirOf, fileIcon } = T;
 
   const DOCK = {
-    place: { lt: ['project', 'resources'], lb: ['structure'], rt: ['phone'], rb: ['devices'], b: ['problems', 'debug', 'logcat', 'build', 'find', 'todo'] },
+    place: { lt: ['project', 'resources'], lb: ['structure'], rt: ['phone'], rb: ['devices'], b: ['problems', 'debug', 'database', 'logcat', 'build', 'find', 'todo'] },
     open: { lt: 'project', lb: null, rt: 'phone', rb: null, b: null }, size: { left: 262, right: 330, bottom: 190, lsplit: 60, rsplit: 60 }, labels: false
   };
   const PRESETS = {
@@ -108,6 +108,7 @@
       this.resources = new T.ResourceManager(this);
       this.devices = new T.Devices(this);
       this.debug = new window.StudioDebug(this);
+      this.database = new window.StudioDatabase({ ws: this.ws, visible: () => solo === 'data' || this.dock.isOpen('database'), addClass: () => { if (solo) bridge.post('create', { kind: 'sqlite' }); else this.createItem('sqlite'); } });
       this.phone = new window.StudioPhone({
         ws: this.ws,
         beforeRun: () => this.ws.saveAll(),
@@ -134,6 +135,7 @@
           tool('devices', 'rb', 'devices', 'Cihazlar', 'Devices', this.devices, 'view.devices', () => this.devices.refresh()),
           tool('problems', 'b', 'problems', 'Sorunlar', 'Problems', this.problems, 'view.problems', () => this.problems.render()),
           tool('debug', 'b', 'bug', 'Hata Ayıklama', 'Debug', this.debug, 'debug.view', () => this.debug.draw()),
+          tool('database', 'b', 'database', 'Veritabanı', 'Database', this.database, 'view.database', () => this.database.refresh()),
           tool('logcat', 'b', 'logcat', 'Logcat', 'Logcat', this.logcat, 'view.logcat', () => this.logcat.render()),
           tool('build', 'b', 'build', 'Derleme', 'Build', this.build, 'view.build'),
           tool('find', 'b', 'find', 'Bul', 'Find', this.find, 'nav.findFiles'),
@@ -207,6 +209,7 @@
       ws.on('save-failed', ({ path, error }) => toast(`${base(path)}: ${errorText(error)}`, 'error'));
       ws.on('screen', ({ screen }) => this.phone.apply(screen));
       ws.on('debug', (state) => { if (!solo) this.debug.event(state); this.phone.debug(state); });
+      ws.on('data', () => this.database.changed());
       ws.on('build', ({ line }) => this.build.line(line));
       ws.on('logcat', ({ line }) => this.logcat.device(line));
       ws.on('logcat-end', () => { if (this.logcat.source !== 'phone') this.logcat.device(L('--- Logcat bağlantısı kapandı ---', '--- Logcat stream ended ---')); });
@@ -236,11 +239,14 @@
       bridge.on('run', async ({ activity, debug, id }) => { const ok = ws.project ? await this.phone.run(activity, { debug }) : false; bridge.post('ran', { id, ok }); });
       bridge.on('stopped', () => { this.phone.setRunning(false); this.phone.idle(); });
       bridge.on('select', ({ offset }) => { const t = this.active; const n = t && t.design && t.design.tree && X.nodeAtOffset(t.design.tree, offset); if (n) { this.fromCode = true; t.design.select(X.pathOf(n)); this.fromCode = false; } });
-      if (solo === 'phone') {
-        const box = el('<div class="solo-phone"><header></header></div>');
-        box.firstElementChild.appendChild(this.phone.actions);
-        box.appendChild(this.phone.el);
+      const view = { phone: this.phone, data: this.database }[solo];
+      if (view) {
+        const box = el('<div class="solo-tool"><header></header></div>');
+        box.firstElementChild.appendChild(view.actions);
+        box.appendChild(view.el);
         this.root.appendChild(box);
+      }
+      if (solo === 'phone') {
         const add = this.phone.onLogs;
         this.phone.onLogs = (lines, clear) => { add(lines, clear); bridge.post('logs', { lines }); };
       }
@@ -293,6 +299,8 @@
         this.tree.render();
         this.phone.applyPrefs();
         this.debug.reset();
+        this.database.reset();
+        if (this.database.visible()) this.database.refresh();
         this.phone.attach(data.running, data.debug);
         if (solo) { if (solo === 'design' && this.ws.files.has(bridge.path)) this.open(bridge.path, { mode: 'design' }); bridge.post('ready', { project: id }); return; }
         const s = prefs.session[id] || {};
@@ -676,15 +684,15 @@
       const j = (kind, tr, en) => ({ label: L(tr, en), icon: 'java', group: 'java', run: make(kind) });
       const r = (kind, tr, en, ic = 'xml') => ({ label: L(tr, en), icon: ic, group: 'res', run: make(kind) });
       return [
-        { ...j('activity', 'Activity (ekran)…', 'Activity (screen)…'), icon: 'phone' }, j('class', 'Java sınıfı…', 'Java class…'), j('interface', 'Interface…', 'Interface…'), j('enum', 'Enum…', 'Enum…'), j('adapter', 'Liste adaptörü…', 'List adapter…'), '-',
+        { ...j('activity', 'Activity (ekran)…', 'Activity (screen)…'), icon: 'phone' }, j('class', 'Java sınıfı…', 'Java class…'), j('interface', 'Interface…', 'Interface…'), j('enum', 'Enum…', 'Enum…'), j('adapter', 'Liste adaptörü…', 'List adapter…'), { ...j('sqlite', 'SQLite veritabanı sınıfı…', 'SQLite database class…'), icon: 'database' }, '-',
         r('layout', 'Layout…', 'Layout…', 'design'), r('menu', 'Menü…', 'Menu…'), r('shape', 'Şekil (shape)…', 'Shape drawable…', 'image'), r('selector', 'Durum listesi (selector)…', 'State list (selector)…', 'image'), r('vector', 'Vektör simge…', 'Vector drawable…', 'image'), r('values', 'Values dosyası…', 'Values file…'), '-',
         { label: L('Klasör…', 'Folder…'), icon: 'folder', run: () => this.newFolder(folder) }, { label: L('Dosya…', 'File…'), icon: 'file', run: () => this.newFile(folder) }
       ];
     }
     newMenu(anchor, folder) { menu(0, 0, this.newItems(folder), { anchor }); }
     async createItem(kind, name, folder = '') {
-      const java = ['activity', 'class', 'interface', 'enum', 'adapter'].includes(kind);
-      const sample = { activity: 'IkinciActivity', class: 'Ogrenci', interface: 'Dinleyici', enum: 'Durum', adapter: 'OgrenciAdapter', layout: 'satir_ogrenci', menu: 'ana_menu', shape: 'arka_plan', selector: 'dugme', vector: 'ic_simge', values: 'dimens' }[kind] || 'yeni';
+      const java = ['activity', 'class', 'interface', 'enum', 'adapter', 'sqlite'].includes(kind);
+      const sample = { activity: 'IkinciActivity', class: 'Ogrenci', interface: 'Dinleyici', enum: 'Durum', adapter: 'OgrenciAdapter', sqlite: 'Veritabani', layout: 'satir_ogrenci', menu: 'ana_menu', shape: 'arka_plan', selector: 'dugme', vector: 'ic_simge', values: 'dimens' }[kind] || 'yeni';
       const submit = async (v, k = kind) => {
         await this.ws.saveAll();
         const r = await api('newItem', { id: this.ws.project.id, kind: k, name: v, folder });
@@ -869,7 +877,7 @@
       add('edit.moveUp', 'edit', 'Satırı yukarı taşı', 'Move line up', 'Alt+Shift+ArrowUp', '', at(e => e.moveLine(-1)), inEd);
       add('edit.moveDown', 'edit', 'Satırı aşağı taşı', 'Move line down', 'Alt+Shift+ArrowDown', '', at(e => e.moveLine(1)), inEd);
 
-      const V = [['project', 'Proje', 'Project', 'Alt+1', 'folder'], ['resources', 'Kaynaklar', 'Resources', 'Alt+2', 'resources'], ['find', 'Bul', 'Find', 'Alt+3', 'find'], ['phone', 'Sanal Telefon', 'Virtual Phone', 'Alt+4', 'phone'], ['devices', 'Cihazlar', 'Devices', 'Alt+5', 'devices'], ['problems', 'Sorunlar', 'Problems', 'Alt+6', 'problems'], ['structure', 'Yapı', 'Structure', 'Alt+7', 'structure'], ['logcat', 'Logcat', 'Logcat', 'Alt+8', 'logcat'], ['build', 'Derleme', 'Build', 'Alt+9', 'build'], ['todo', 'TODO', 'TODO', 'Alt+0', 'todo']];
+      const V = [['project', 'Proje', 'Project', 'Alt+1', 'folder'], ['resources', 'Kaynaklar', 'Resources', 'Alt+2', 'resources'], ['find', 'Bul', 'Find', 'Alt+3', 'find'], ['phone', 'Sanal Telefon', 'Virtual Phone', 'Alt+4', 'phone'], ['devices', 'Cihazlar', 'Devices', 'Alt+5', 'devices'], ['problems', 'Sorunlar', 'Problems', 'Alt+6', 'problems'], ['structure', 'Yapı', 'Structure', 'Alt+7', 'structure'], ['database', 'Veritabanı', 'Database', 'Alt+Shift+S', 'database'], ['logcat', 'Logcat', 'Logcat', 'Alt+8', 'logcat'], ['build', 'Derleme', 'Build', 'Alt+9', 'build'], ['todo', 'TODO', 'TODO', 'Alt+0', 'todo']];
       for (const [id, tr, en, k, ic] of V) add('view.' + id, 'view', tr, en, k, ic, () => this.dock.toggle(id), proj);
       add('layout.toggleAll', 'view', 'Tüm araç pencerelerini gizle / göster', 'Hide or restore all tool windows', 'Ctrl+Shift+F12', 'dock', () => this.dock.toggleAll(), proj);
       add('view.mode', 'view', 'Kod / Böl / Tasarım', 'Code / Split / Design', 'Alt+Shift+D', 'split', () => { const t = this.active; const o = t.kind === 'layout' ? ['code', 'split', 'design'] : ['code', 'split']; this.setMode(t.path, o[(o.indexOf(t.mode) + 1) % o.length]); }, () => Boolean(this.active && ['layout', 'drawable'].includes(this.active.kind)));

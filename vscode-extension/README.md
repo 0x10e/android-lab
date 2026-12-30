@@ -1,4 +1,4 @@
-# Mobil Android Studio — VS Code Android IDE (v3.1.0)
+# Mobil Android Studio — VS Code Android IDE (v3.2.0)
 
 Write, design, preview and build Android (Java) apps **inside VS Code without opening Android Studio**. The extension uses the same engine as the Project Studio web page of this repository, so both have the same features.
 
@@ -9,6 +9,7 @@ Write, design, preview and build Android (Java) apps **inside VS Code without op
 - **Layout designer (`Alt+Shift+D`):** component palette, drag and drop, resize handles, `ConstraintLayout` anchors, component tree, attributes panel, blueprint and device sizes. It edits the open XML document, so VS Code's undo and unsaved changes keep working.
 - **Virtual phone (`Ctrl+Alt+R`):** runs the app and keeps it running between taps: several screens, dialogs, menus, lists, saved preferences and Logcat.
 - **Debugger (`F5`):** breakpoints with conditions, stepping, call stack, variables, watches, debug console and changing values in VS Code's own debug windows. The phone shows when the app is paused.
+- **Databases:** *Mobil Lab: Veritabanlarını Aç (SQLite)* shows the SQLite databases of the app while it runs. Browse, search, sort and edit rows, see the table structure, run SQL, and save a table as CSV or the whole `.db` file.
 - **Full studio panel:** the complete Project Studio in one VS Code tab.
 - **Signed APK without Gradle (`Ctrl+Alt+B`):** about 3 seconds with the local Android SDK. Projects that need Gradle are built with `gradlew assembleDebug`.
 - **Devices:** USB and Wi-Fi ADB devices, emulators, install (`Ctrl+Alt+D`), screenshots, live device Logcat.
@@ -20,7 +21,7 @@ On Windows, run `VSCODE_EKLENTI_KUR.bat` in the repository folder. Or:
 
 ```bash
 node build-vsix.js
-code --install-extension mobil-uygulamalar-lab-3.1.0.vsix --force
+code --install-extension mobil-uygulamalar-lab-3.2.0.vsix --force
 ```
 
 You need a JDK (17 or newer). The Android SDK is needed for APK builds; without it, code help uses the built-in compatibility classes instead of the real `android.jar`.
@@ -54,6 +55,12 @@ To always start one screen, add a `launch.json`:
 { "type": "mobilLab", "request": "launch", "name": "Second screen", "activity": "com.example.app.SecondActivity" }
 ```
 
+## Databases
+
+Run an app that uses `SQLiteOpenHelper`, for example the *Öğrenci Kayıt* template, and open the database tab from the project view, the editor menu or the command palette. The tables update by themselves when the app writes to them. Double-click a value to change it. The app shows your change the next time it reads the table.
+
+*Projeye SQLite Veritabanı Sınıfı Ekle* adds a ready `SQLiteOpenHelper` class. "Uygulama verisini temizle" in the phone menu deletes the databases.
+
 ## Settings (optional)
 
 - `mobilLab.jdkPath`: JDK folder. Empty: found automatically.
@@ -66,4 +73,4 @@ To always start one screen, add a `launch.json`:
 
 ## Limits
 
-The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a device or an emulator for those. The debugger works with apps on the virtual phone. It does not debug apps on a device or single lesson files.
+The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a device or an emulator for those. The debugger works with apps on the virtual phone. It does not debug apps on a device or single lesson files. The database tab also shows only apps on the virtual phone, and Room does not run there.

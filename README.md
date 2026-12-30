@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2BD987.svg?style=for-the-badge)](LICENSE)
 [![JDK](https://img.shields.io/badge/JDK-17%2B%20%2F%2021%2B%20%2F%2025-5CB6FF.svg?style=for-the-badge&logo=openjdk&logoColor=white)](server.js)
 [![Node.js](https://img.shields.io/badge/Node.js-Zero%20Dependencies-2BD987.svg?style=for-the-badge&logo=nodedotjs&logoColor=white)](server.js)
-[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v3.1.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
+[![VS Code](https://img.shields.io/badge/VS%20Code-Extension%20v3.2.0-F3BB52.svg?style=for-the-badge&logo=visualstudiocode&logoColor=white)](vscode-extension/README.md)
 [![Languages](https://img.shields.io/badge/i18n-TR%20%7C%20EN-2DD4BF.svg?style=for-the-badge)](public/i18n.js)
 
 **Compile and run Android Java (`Toast`, `EditText`, `TextView`, `Button`, `Switch`, `CheckBox`, `ListView`, `ProgressBar`, `Log`, `AppCompatActivity`) locally in ~150 ms — zero Android Studio, zero Gradle, zero AVD emulator.**
@@ -67,7 +67,7 @@
   - **VS Code-style Panel Dock & Menu Customizer:** Toggle Sidebar (`Ctrl+B`), Console (`Ctrl+J`), Virtual Phone (`Alt+P`), Toast History, Status Bar, Layout Presets (`Standard`, `Focus`, `Editor`, `Swapped`), drag-resize panels, and toggle individual topbar items.
 - **Real code help everywhere:** The lesson page, Project Studio and the VS Code extension share one editor engine. Suggestions, parameter hints and errors come from the `android.jar` of the installed Android SDK — the same library Android Studio uses. Without an Android SDK the built-in compatibility classes are used instead.
 - **`Projeye Çevir` / `To Project`:** Turns the open lesson, with your edits, into a full Android project.
-- **VS Code Android IDE (`v3.1.0`):** The same designer, virtual phone, debugger and code help inside VS Code, plus signed `.apk` builds with Gradle fallback, ADB devices and emulators, and live device Logcat.
+- **VS Code Android IDE (`v3.2.0`):** The same designer, virtual phone, debugger, database window and code help inside VS Code, plus signed `.apk` builds with Gradle fallback, ADB devices and emulators, and live device Logcat.
 
 ---
 
@@ -81,20 +81,21 @@ Open **http://localhost:3456/studio** (or press `Proje Stüdyosu` on the lesson 
 | **Layout designer** | Component palette, drag and drop, resize handles, `ConstraintLayout` anchors, component tree, attributes panel, blueprint, device sizes; Code / Split / Design views stay in sync |
 | **Virtual phone** | Keeps the app running between taps: screens, dialogs, menus, lists, saved preferences, Logcat, crash screen with a link to the line |
 | **Debugger** | Breakpoints by clicking a line number (also with a condition), step over / into / out, run to cursor, call stack, variables, watches, changing values, pause on the line that would crash the app. Start with the bug button or `Shift+F9` |
+| **Database** | Shows the SQLite databases of the app while it runs (`Alt+Shift+S`): browse, search, sort, edit, add and delete rows, table structure, SQL queries, CSV and `.db` export |
 | **Build and devices** | Signed APK without Gradle, install on a phone or emulator through ADB, device Logcat, screenshots |
 | **Project tools** | Templates, resource manager, local history, find in files, TODO list, ZIP download |
 | **Customisation** | Movable tool windows, layout presets, themes, accent and editor colours, toolbar, shortcuts, TR / EN |
 
 New projects are saved in `projeler/`. `Klasör aç` opens an existing Android project folder. APK builds need the Android SDK (build-tools and one platform); everything else needs only a JDK.
 
-**Limits:** the virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a real device or an emulator for those. The debugger works with apps on the virtual phone, not with apps on a real device.
+**Limits:** the virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Kotlin, Compose, camera, sensors and most Google libraries do not run there; use a real device or an emulator for those. The debugger and the Database window work with apps on the virtual phone, not with apps on a real device. Room does not run on the virtual phone; use `SQLiteOpenHelper` there.
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- **Node.js** (18+)
+- **Node.js** (18+; apps that use SQLite need 22.16 or newer)
 - **JDK 17 or newer** (`javac` + `java` on `PATH`, `JAVA_HOME`, in `Program Files`, or bundled inside Android Studio JBR)
 - **Zero `npm install` needed** — runs on Node.js built-in modules only.
 
@@ -112,7 +113,7 @@ On Windows, double-click `VSCODE_EKLENTI_KUR.bat`. Or build and install it yours
 ```bash
 cd vscode-extension
 node build-vsix.js
-code --install-extension mobil-uygulamalar-lab-3.1.0.vsix --force
+code --install-extension mobil-uygulamalar-lab-3.2.0.vsix --force
 ```
 
 Then reload VS Code, click the **Android Studio (VS Code)** icon in the Activity Bar and create a project. **`Ctrl+Alt+R`** runs it on the virtual phone, **`F5`** debugs it, **`Alt+Shift+D`** opens the designer, **`Ctrl+Alt+B`** builds a signed `.apk`, and **`Ctrl+Alt+D`** installs it on a phone or emulator. See [vscode-extension/README.md](vscode-extension/README.md).

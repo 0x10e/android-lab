@@ -194,6 +194,28 @@ exports.run = async () => {
         const s = await until(async () => (await X.api.actions.load({ id })).running, 30000, 'running');
         return p.id + ' ' + JSON.stringify(s).slice(0, 120);
     });
+    await step('database panel', async () => {
+        const db = await X.api.actions.create({ appName: 'Okul', packageName: 'com.ornek.okul', template: 'database', minSdk: 24 });
+        X.language.forget();
+        const p = await X.panels.show('data', db.dir);
+        await until(() => p.ready, 20000, 'ready');
+        const { id } = await X.api.actions.open({ dir: db.dir });
+        const run = await X.api.actions.run({ id });
+        must(run.ok && run.screen.alive, 'app started: ' + JSON.stringify(run.diagnostics || run.screen).slice(0, 300));
+        const call = (op, data) => X.api.actions.db({ id, op, db: 'okul.db', table: 'ogrenciler', ...data });
+        const { databases } = await until(async () => { const r = await call('list'); return r.databases.length && r; }, 10000, 'database');
+        await call('insert', { values: { ad: 'Çağrı', puan: '90' } });
+        const { rows } = await call('rows');
+        must(rows.length === 1 && rows[0].cells[1] === 'sÇağrı' && rows[0].cells[2] === 'i90', 'row, got ' + JSON.stringify(rows));
+        await X.api.actions.stop({ id });
+        p.panel.dispose();
+        const made = X.panels.create(dir, 'sqlite'); // asks for a name
+        await sleep(1500);
+        await cmd('workbench.action.acceptSelectedQuickOpenItem');
+        const file = await made;
+        must(file.length === 1 && /SQLiteOpenHelper/.test(fs.readFileSync(path.join(dir, file[0]), 'utf8')), 'class, got ' + file);
+        return databases[0].name + ' v' + databases[0].version + ', ' + file[0];
+    });
     await step('full studio', async () => {
         await cmd('mobilLab.openStudio');
         const p = await until(() => [...X.panels.panels.values()].find(q => q.mode === 'full'), 20000, 'panel');

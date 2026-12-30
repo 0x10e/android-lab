@@ -2,7 +2,7 @@
   "name": "mobil-uygulamalar-lab",
   "displayName": "Mobil Android Studio — VS Code Android IDE",
   "description": "Android Studio olmadan sadece VS Code ile Android uygulama gelistir: gercek android.jar ile kod tamamlama, canli hata denetimi ve hizli duzeltmeler, surukle-birak tasarim editoru, sanal telefon, kesme noktali hata ayiklama, imzali APK derleme, ADB cihaz/emulator, Logcat ve 27 MEB ornegi.",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"
@@ -35,6 +35,7 @@
     "onWebviewPanel:mobilLab.full",
     "onWebviewPanel:mobilLab.design",
     "onWebviewPanel:mobilLab.phone",
+    "onWebviewPanel:mobilLab.data",
     "workspaceContains:**/AndroidManifest.xml"
   ],
   "main": "./extension.js",
@@ -141,6 +142,12 @@
         "icon": "$(symbol-class)"
       },
       {
+        "command": "mobilLab.addProjectDatabase",
+        "title": "Projeye SQLite Veritabanı Sınıfı Ekle",
+        "category": "Mobil Lab",
+        "icon": "$(database)"
+      },
+      {
         "command": "mobilLab.buildApk",
         "title": "Gerçek APK Derle (İmzalı)",
         "category": "Mobil Lab",
@@ -229,6 +236,12 @@
         "title": "Sanal Telefonu Aç",
         "category": "Mobil Lab",
         "icon": "$(device-mobile)"
+      },
+      {
+        "command": "mobilLab.openDatabase",
+        "title": "Veritabanlarını Aç (SQLite)",
+        "category": "Mobil Lab",
+        "icon": "$(database)"
       },
       {
         "command": "mobilLab.newActivity",
@@ -354,9 +367,19 @@
           "command": "mobilLab.openCodePreview",
           "when": "resourceLangId == java",
           "group": "1_mobil@3"
+        },
+        {
+          "command": "mobilLab.openDatabase",
+          "when": "resourceLangId == java || resourceLangId == xml",
+          "group": "1_mobil@4"
         }
       ],
       "view/title": [
+        {
+          "command": "mobilLab.openDatabase",
+          "when": "view == mobilLab.projectView",
+          "group": "navigation@5"
+        },
         {
           "command": "mobilLab.openStudio",
           "when": "view == mobilLab.projectView",
@@ -431,6 +454,11 @@
           "command": "mobilLab.addProjectClass",
           "when": "view == mobilLab.projectView",
           "group": "1_new@2"
+        },
+        {
+          "command": "mobilLab.addProjectDatabase",
+          "when": "view == mobilLab.projectView",
+          "group": "1_new@3"
         }
       ],
       "view/item/context": [

@@ -1,6 +1,6 @@
 /*
  * The studio pages of the site inside VS Code editor tabs: the whole studio, the designer of one
- * layout file and the virtual phone. The pages come from a local server (studio/host.js); this file
+ * layout file, the virtual phone and its databases. The pages come from a local server (studio/host.js); this file
  * passes messages between them and the VS Code documents. See public/studio/bridge.js for the messages.
  */
 const vscode = require('vscode');
@@ -11,10 +11,10 @@ const crypto = require('crypto');
 const { textDiff } = require('./studioEngine');
 const { docText, toOffset, ranger, keyOf } = require('./studioLanguage');
 
-const TITLES = { full: 'Android Stüdyo', phone: 'Sanal Telefon' };
+const TITLES = { full: 'Android Stüdyo', phone: 'Sanal Telefon', data: 'Veritabanı' };
 const isPhysicalFile = (d) => d.uri.scheme === 'file' && !d.isClosed;
 
-/** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root), debug(root) }. onLogs(root, lines) may be set later. */
+/** options: { api, output, icon, getHost() -> Promise<host>, rootOf(file), run(root), debug(root), create(root, kind) }. onLogs(root, lines) may be set later. */
 class StudioPanels {
     constructor(options) {
         Object.assign(this, options);
@@ -28,7 +28,7 @@ class StudioPanels {
             if (e.kind !== vscode.TextEditorSelectionChangeKind.Mouse && e.kind !== vscode.TextEditorSelectionChangeKind.Keyboard) return;
             for (const p of this.panels.values()) if (p.mode === 'design' && p.ready && keyOf(this.file(p)) === keyOf(e.textEditor.document.uri.fsPath)) this.send(p, 'select', { offset: toOffset(e.textEditor.document, e.selections[0].active) });
         }));
-        for (const mode of ['full', 'design', 'phone']) {
+        for (const mode of ['full', 'design', 'phone', 'data']) {
             on(vscode.window.registerWebviewPanelSerializer('mobilLab.' + mode, {
                 deserializeWebviewPanel: async (panel, state) => {
                     if (!state || (mode !== 'full' && !fs.existsSync(path.join(state.root || '', state.rel || '')))) { panel.dispose(); return; }
@@ -43,7 +43,7 @@ class StudioPanels {
     key(mode, root, rel) { return mode === 'full' ? mode : mode + '|' + keyOf(path.join(root, rel)); }
     get(mode, root = '', rel = '') { return this.panels.get(this.key(mode, root, rel)); }
 
-    /** mode: "full" (root optional), "design" (rel: layout file) or "phone". */
+    /** mode: "full" (root optional), "design" (rel: layout file), "phone" or "data". */
     async show(mode, root = '', rel = '', { column = vscode.ViewColumn.Beside, focus = false } = {}) {
         let p = this.get(mode, root, rel);
         if (p) { p.panel.reveal(undefined, !focus); return p; }
@@ -140,13 +140,14 @@ class StudioPanels {
         }
         case 'run': await this.run(p.root); break;
         case 'debug': await this.debug(p.root); break;
+        case 'create': await this.create(p.root, m.kind); break;
         case 'ran': if (p.runs.has(m.id)) { p.runs.get(m.id)(m.ok); p.runs.delete(m.id); } break;
         case 'problems': await vscode.commands.executeCommand('workbench.actions.view.problems'); break;
         case 'logs': for (const l of m.lines) this.output.appendLine(`${l.level}/${l.tag}: ${l.message}`); if (this.onLogs) this.onLogs(p.root, m.lines); break;
         case 'external': if (/^https?:/.test(m.url)) await vscode.env.openExternal(vscode.Uri.parse(m.url)); break;
         case 'folder': await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(m.dir), { forceNewWindow: Boolean(vscode.workspace.workspaceFolders) }); break;
         case 'download': {
-            const { file, name } = this.api.artifact(m.kind, m.project);
+            const { file, name } = this.api.artifact(m.kind, m.project, m.name);
             await this.saveAs(name, (to) => fs.promises.copyFile(file, to));
             break;
         }

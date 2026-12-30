@@ -192,7 +192,7 @@ class ProjectLink {
     }
     async create(kind, name, folder = '') {
         const { ws, errorText } = this.engine;
-        const v = name || await vscode.window.showInputBox({ prompt: this.engine.L('Ad', 'Name'), value: { activity: 'IkinciActivity', class: 'Ogrenci', layout: 'satir_ogrenci' }[kind] || '' });
+        const v = name || await vscode.window.showInputBox({ prompt: this.engine.L('Ad', 'Name'), value: { activity: 'IkinciActivity', class: 'Ogrenci', layout: 'satir_ogrenci', sqlite: 'Veritabani' }[kind] || '' });
         if (!v) return [];
         await this.saveAll();
         try {
