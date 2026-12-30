@@ -8,6 +8,7 @@ const { createLessonLang } = require('./studio/lesson');
 const { isTrustedRequest, serveFile } = require('./studio/host');
 const { compileSdkSync } = require('./vscode-extension/lib/sdkCompiler');
 const { findJdk } = require('./vscode-extension/lib/sdkLocator');
+const { lessonEnv } = require('./vscode-extension/lib/sqlite');
 
 const ROOT = __dirname;
 const SDK_SRC = path.join(ROOT, 'android-sdk', 'src');
@@ -290,6 +291,7 @@ function runCode({ code, mode, widgets, action, trace = false }) {
 
             const cp = `${SDK_BUILD}${path.delimiter}${classesDir}`;
             const runnerAction = prep.isSnippet ? 'RUN' : (action || 'RUN');
+            const env = lessonEnv(buildDir, runnerAction);
 
             execFile(JDK.java, [
                 '-Dfile.encoding=UTF-8',
@@ -303,7 +305,8 @@ function runCode({ code, mode, widgets, action, trace = false }) {
             ], {
                 timeout: 4000,
                 maxBuffer: 2 * 1024 * 1024,
-                windowsHide: true
+                windowsHide: true,
+                env
             }, (runErr, stdout, stderr) => {
                 try { fs.unlinkSync(stateFile); } catch (_) {}
 

@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -109,6 +110,17 @@ public final class LabRuntime {
     public static Handler handler() {
         if (handler == null) handler = new Handler(Looper.getMainLooper());
         return handler;
+    }
+
+    private static File dataDir;
+
+    /** Private storage of the app: databases, files and cache. */
+    public static synchronized File dataDir() {
+        if (dataDir == null) {
+            String dir = System.getenv("LAB_DATA");
+            dataDir = dir != null ? new File(dir) : new File(System.getProperty("java.io.tmpdir"), "mobil-lab-data-" + ProcessHandle.current().pid());
+        }
+        return dataDir;
     }
 
     /* ---------- output ---------- */

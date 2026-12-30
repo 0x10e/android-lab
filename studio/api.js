@@ -17,6 +17,7 @@ const adb = require(path.join(lib, 'adbManager'));
 const { buildResources } = require('./resources');
 const templates = require('./templates');
 const { asciiPath } = require('./asciiPath');
+const databases = require('./databases');
 
 const TEXT_EXT = new Set(['.java', '.kt', '.xml', '.json', '.gradle', '.kts', '.properties', '.md', '.txt', '.pro', '.gitignore', '.html', '.css', '.js', '.csv', '.sql']);
 const IMAGE_EXT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
@@ -320,17 +321,31 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         fs.mkdirSync(path.dirname(prefsFile(id)), { recursive: true });
         fs.writeFileSync(prefsFile(id), JSON.stringify(prefs || {}), 'utf8');
     }
+    /** Private storage of an app on the virtual phone: databases/, files/, cache/. */
+    const dataDir = (id) => path.join(cacheDir, 'data', id);
+    const dbDir = (id) => path.join(dataDir(id), 'databases');
+    const dbStamps = new Map();
+    /** Tells the windows when the app or a tool wrote to a database. */
+    function checkData(id) {
+        const now = databases.stamp(dbDir(id));
+        if (now === (dbStamps.get(id) || '')) return;
+        dbStamps.set(id, now);
+        emit(id, 'data', {});
+    }
     function loadPrefs(id) { try { return JSON.parse(fs.readFileSync(prefsFile(id), 'utf8')); } catch (_) { return {}; } }
     function stopSession(id) {
         const s = sessions.get(id);
         if (!s) return;
         sessions.delete(id);
         try { savePrefs(id, s.session.prefs); } catch (_) { /* cache only */ }
-        s.session.stop();
+        checkData(id);
+        const gone = s.session.stop();
         for (const wake of s.waiting.splice(0)) wake();
+        return gone;
     }
     /** The next screen, or the current one with paused: true when the app stops at a breakpoint first. That screen then follows as an event. */
     async function nextScreen(id, entry, promise) {
+        promise.then(() => checkData(id), () => {});
         if (!entry.debug) return { screen: await promise };
         const stopped = new Promise((resolve) => { if (entry.debug.paused) resolve(true); else entry.waiting.push(() => resolve(true)); });
         const first = await Promise.race([promise.then(() => false), stopped]);
@@ -406,8 +421,8 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         const debug = body.debug ? await startDebugger(project.id, classesDir, java, waiting) : null;
         const options = {
             debug, java: tc.jdk.java, sdkBuildDir: sdkClasses(), classesDir,
-            prefs: loadPrefs(project.id),
-            onEvent: (screen) => emit(project.id, 'screen', { screen }),
+            prefs: loadPrefs(project.id), dataDir: dataDir(project.id),
+            onEvent: (screen) => { emit(project.id, 'screen', { screen }); checkData(project.id); },
             spec: {
                 packageName: project.packageName, appName: project.appName, launcherActivity: launcher,
                 activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources) })),
@@ -468,6 +483,13 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         return out;
     }
 
+    const DB_OPS = new Set(['list', 'rows', 'update', 'insert', 'remove', 'run']);
+    /** Windows lets go of the files a moment after the app has ended. */
+    async function clearData(id) {
+        await fs.promises.rm(dataDir(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+        checkData(id);
+    }
+
     /* ---------- POST actions ---------- */
     const actions = {
         state: async () => ({
@@ -492,6 +514,9 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             const opts = { appName, packageName, minSdk: Math.min(37, Math.max(21, Number(b.minSdk) || 24)), targetSdk: 35 };
             templates.create(dir, String(b.template || 'empty'), opts, { pm, generateLayoutXml, example: b.source ? { code: String(b.source.code || ''), widgets: Array.isArray(b.source.widgets) ? b.source.widgets : [], mode: b.source.mode, title: String(b.source.title || appName) } : b.exampleId ? loadExamples().find(e => e.id === b.exampleId) : null });
             touch(dir);
+            // A deleted project with the same folder may have left its app data behind.
+            savePrefs(projectId(dir), {});
+            await clearData(projectId(dir));
             return { id: projectId(dir), dir };
         },
         open: async (b) => {
@@ -585,7 +610,21 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         },
         debug: debugOp,
         stop: async (b) => { stopSession(b.id); return {}; },
-        clearData: async (b) => { stopSession(b.id); savePrefs(getProject(b.id).id, {}); return {}; },
+        clearData: async (b) => {
+            const { id } = getProject(b.id);
+            await stopSession(id);
+            savePrefs(id, {});
+            await clearData(id);
+            return {};
+        },
+        db: async (b) => {
+            const { id } = getProject(b.id);
+            if (!DB_OPS.has(b.op)) throw new ApiError('bad-op');
+            let r;
+            try { r = databases[b.op](dbDir(id), b); } catch (e) { throw new ApiError(['db-not-found', 'table-not-found', 'not-editable', 'row-gone'].includes(e.message) ? e.message : 'sql', { detail: e.message }); }
+            checkData(id);
+            return b.op === 'list' ? { databases: r } : r;
+        },
         build: async (b) => build(getProject(b.id)),
         zip: async (b) => {
             const p = getProject(b.id);
@@ -667,9 +706,10 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         res.end(JSON.stringify(obj));
     }
 
-    /** kind: "apk" or "zip" (made by the zip action). Returns { file, name }. */
-    function artifact(kind, id) {
+    /** kind: "apk", "zip" (made by the zip action) or "db" (name: the database). Returns { file, name }. */
+    function artifact(kind, id, name) {
         const p = getProject(id);
+        if (kind === 'db') return { file: databases.fileOf(dbDir(p.id), name), name: /\.\w+$/.test(name) ? name : name + '.db' };
         return kind === 'apk' ? { file: p.apkPath, name: templates.slug(p.appName) + '-debug.apk' } : { file: path.join(cacheDir, 'zip', p.id + '.zip'), name: templates.slug(p.appName) + '.zip' };
     }
 
@@ -687,16 +727,16 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
                     file = resolveIn(getProject(id), url.searchParams.get('path'), { mustExist: true }).full;
                     type = IMAGE_EXT[path.extname(file).toLowerCase()];
                     if (!type) throw new ApiError('bad-extension');
-                } else if (name === 'apk' || name === 'zip') {
-                    ({ file, name: download } = artifact(name, id));
-                    type = name === 'apk' ? 'application/vnd.android.package-archive' : 'application/zip';
+                } else if (name === 'apk' || name === 'zip' || name === 'db') {
+                    ({ file, name: download } = artifact(name, id, url.searchParams.get('name')));
+                    type = { apk: 'application/vnd.android.package-archive', zip: 'application/zip', db: 'application/vnd.sqlite3' }[name];
                 } else throw new ApiError('not-found', {}, 404);
                 if (!isFile(file)) throw new ApiError('file-not-found', {}, 404);
                 res.writeHead(200, {
                     'Content-Type': type, 'Content-Length': fs.statSync(file).size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
                     // SVG files may carry scripts; never let one run with this origin.
                     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-                    ...(download ? { 'Content-Disposition': `attachment; filename="${download}"` } : {})
+                    ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(download)}` } : {})
                 });
                 fs.createReadStream(file).pipe(res);
                 return true;

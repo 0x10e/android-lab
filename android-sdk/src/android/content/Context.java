@@ -3,6 +3,7 @@ package android.content;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.database.sqlite.SQLiteDatabase;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.os.Bundle;
@@ -14,9 +15,15 @@ import android.view.inputmethod.InputMethodManager;
 import com.lab.LabHost;
 import com.lab.LabRuntime;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+
 public abstract class Context {
     public static final int MODE_PRIVATE = 0;
     public static final int MODE_APPEND = 32768;
+    public static final int MODE_ENABLE_WRITE_AHEAD_LOGGING = 8;
     public static final String LAYOUT_INFLATER_SERVICE = "layout_inflater";
     public static final String VIBRATOR_SERVICE = "vibrator";
     public static final String CLIPBOARD_SERVICE = "clipboard";
@@ -34,6 +41,37 @@ public abstract class Context {
         if (!LabRuntime.active) return LabHost.getSharedPreferences(name);
         return new SharedPreferences.InMemory(LabRuntime.prefStore(name == null ? "null" : name));
     }
+
+    /* ---------- private files and databases ---------- */
+
+    private static File folder(String name) {
+        File f = new File(LabRuntime.dataDir(), name);
+        f.mkdirs();
+        return f;
+    }
+
+    private static File child(File folder, String name) {
+        if (name.indexOf('/') >= 0 || name.indexOf(File.separatorChar) >= 0) throw new IllegalArgumentException("File " + name + " contains a path separator");
+        return new File(folder, name);
+    }
+
+    public File getDataDir() { return LabRuntime.dataDir(); }
+    public File getFilesDir() { return folder("files"); }
+    public File getCacheDir() { return folder("cache"); }
+    public File getNoBackupFilesDir() { return folder("no_backup"); }
+    public File getExternalCacheDir() { return folder("external/cache"); }
+    public File getExternalFilesDir(String type) { return folder("external/files" + (type == null ? "" : "/" + type)); }
+    public File getDir(String name, int mode) { return folder("app_" + name); }
+    public File getFileStreamPath(String name) { return child(getFilesDir(), name); }
+    public FileInputStream openFileInput(String name) throws FileNotFoundException { return new FileInputStream(getFileStreamPath(name)); }
+    public FileOutputStream openFileOutput(String name, int mode) throws FileNotFoundException { return new FileOutputStream(getFileStreamPath(name), (mode & MODE_APPEND) != 0); }
+    public boolean deleteFile(String name) { return getFileStreamPath(name).delete(); }
+    public String[] fileList() { return getFilesDir().list(); }
+
+    public File getDatabasePath(String name) { return new File(name).isAbsolute() ? new File(name) : child(folder("databases"), name); }
+    public SQLiteDatabase openOrCreateDatabase(String name, int mode, SQLiteDatabase.CursorFactory factory) { return SQLiteDatabase.openOrCreateDatabase(getDatabasePath(name), factory); }
+    public boolean deleteDatabase(String name) { return SQLiteDatabase.deleteDatabase(getDatabasePath(name)); }
+    public String[] databaseList() { return folder("databases").list((dir, name) -> !name.endsWith("-journal")); }
 
     public Resources getResources() {
         return Resources.getSystem();

@@ -27,7 +27,8 @@ const list = () => [
     { id: 'calculator', tr: ['Hesap Makinesi', 'İç içe LinearLayout ve ağırlıklı düğme ızgarası'], en: ['Calculator', 'Nested LinearLayouts with a weighted button grid'] },
     { id: 'timer', tr: ['Kronometre', 'Handler ile saniyede bir güncellenen ekran'], en: ['Stopwatch', 'A screen updated every second with a Handler'] },
     { id: 'multiscreen', tr: ['İki Ekran', 'Intent ile veri gönderme ve geri dönme'], en: ['Two Screens', 'Pass data with an Intent and return'] },
-    { id: 'notes', tr: ['Not Defteri', 'ListView ve SharedPreferences ile kalıcı kayıt'], en: ['Notes', 'ListView with SharedPreferences storage'] }
+    { id: 'notes', tr: ['Not Defteri', 'ListView ve SharedPreferences ile kalıcı kayıt'], en: ['Notes', 'ListView with SharedPreferences storage'] },
+    { id: 'database', tr: ['Öğrenci Kayıt', 'SQLite veritabanında ekleme, listeleme, güncelleme ve silme'], en: ['Student Records', 'Add, list, update and delete rows in a SQLite database'] }
 ];
 
 const button = (id, text, onClick, extra = '') => `<Button
@@ -400,6 +401,259 @@ public class MainActivity extends Activity {
 }
 `;
 
+const databaseLayout = `${HEAD}<LinearLayout ${NS}
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <EditText
+        android:id="@+id/editText_Ad"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Öğrenci adı"
+        android:inputType="textCapWords" />
+
+    <EditText
+        android:id="@+id/editText_Puan"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Not (0-100)"
+        android:inputType="number" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/button_Kaydet"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:onClick="kaydet"
+            android:text="Ekle" />
+
+        <Button
+            android:id="@+id/button_Vazgec"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:onClick="vazgec"
+            android:text="Vazgeç"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/textView_Durum"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:textColor="#5F6B7A" />
+
+    <ListView
+        android:id="@+id/listView_Ogrenciler"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>
+`;
+const databaseModel = (pkg) => `package ${pkg};
+
+public class Ogrenci {
+    public final long id;
+    public final String ad;
+    public final int puan;
+
+    public Ogrenci(long id, String ad, int puan) {
+        this.id = id;
+        this.ad = ad;
+        this.puan = puan;
+    }
+
+    /** ArrayAdapter listede bu metni gösterir. */
+    @Override
+    public String toString() {
+        return ad + "  -  " + puan;
+    }
+}
+`;
+const databaseHelper = (pkg) => `package ${pkg};
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Öğrencileri telefondaki okul.db dosyasında saklar. */
+public class Veritabani extends SQLiteOpenHelper {
+    private static final String DOSYA = "okul.db";
+    // Tabloyu değiştirince bu sayıyı artır: onUpgrade() o zaman çalışır.
+    private static final int SURUM = 1;
+
+    public Veritabani(Context context) {
+        super(context, DOSYA, null, SURUM);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE ogrenciler (_id INTEGER PRIMARY KEY AUTOINCREMENT, ad TEXT NOT NULL, puan INTEGER NOT NULL)");
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int eskiSurum, int yeniSurum) {
+        db.execSQL("DROP TABLE IF EXISTS ogrenciler");
+        onCreate(db);
+    }
+
+    public long ekle(String ad, int puan) {
+        return getWritableDatabase().insert("ogrenciler", null, degerler(ad, puan));
+    }
+
+    public int guncelle(long id, String ad, int puan) {
+        return getWritableDatabase().update("ogrenciler", degerler(ad, puan), "_id = ?", new String[]{String.valueOf(id)});
+    }
+
+    public int sil(long id) {
+        return getWritableDatabase().delete("ogrenciler", "_id = ?", new String[]{String.valueOf(id)});
+    }
+
+    public List<Ogrenci> hepsi() {
+        List<Ogrenci> liste = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT _id, ad, puan FROM ogrenciler ORDER BY puan DESC, ad", null)) {
+            while (c.moveToNext()) {
+                liste.add(new Ogrenci(c.getLong(0), c.getString(1), c.getInt(2)));
+            }
+        }
+        return liste;
+    }
+
+    public double ortalama() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT AVG(puan) FROM ogrenciler", null)) {
+            return c.moveToFirst() ? c.getDouble(0) : 0;
+        }
+    }
+
+    private ContentValues degerler(String ad, int puan) {
+        ContentValues degerler = new ContentValues();
+        degerler.put("ad", ad);
+        degerler.put("puan", puan);
+        return degerler;
+    }
+}
+`;
+const databaseJava = (pkg) => `package ${pkg};
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private EditText editText_Ad;
+    private EditText editText_Puan;
+    private Button button_Kaydet;
+    private Button button_Vazgec;
+    private TextView textView_Durum;
+    private ListView listView_Ogrenciler;
+
+    private Veritabani veritabani;
+    private List<Ogrenci> ogrenciler;
+    private Ogrenci secili; // düzenlenen öğrenci, yeni kayıtta null
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        editText_Ad = findViewById(R.id.editText_Ad);
+        editText_Puan = findViewById(R.id.editText_Puan);
+        button_Kaydet = findViewById(R.id.button_Kaydet);
+        button_Vazgec = findViewById(R.id.button_Vazgec);
+        textView_Durum = findViewById(R.id.textView_Durum);
+        listView_Ogrenciler = findViewById(R.id.listView_Ogrenciler);
+        veritabani = new Veritabani(this);
+
+        listView_Ogrenciler.setOnItemClickListener((liste, satir, sira, id) -> sec(ogrenciler.get(sira)));
+        listView_Ogrenciler.setOnItemLongClickListener((liste, satir, sira, id) -> {
+            silmeyiSor(ogrenciler.get(sira));
+            return true;
+        });
+        listele();
+    }
+
+    public void kaydet(View view) {
+        String ad = editText_Ad.getText().toString().trim();
+        String metin = editText_Puan.getText().toString().trim();
+        if (ad.isEmpty() || metin.isEmpty()) {
+            Toast.makeText(this, "Ad ve not boş bırakılamaz", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int puan = Integer.parseInt(metin);
+        if (puan > 100) {
+            Toast.makeText(this, "Not 0 ile 100 arasında olmalı", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (secili == null) {
+            veritabani.ekle(ad, puan);
+        } else {
+            veritabani.guncelle(secili.id, ad, puan);
+        }
+        sec(null);
+        listele();
+    }
+
+    public void vazgec(View view) {
+        sec(null);
+    }
+
+    private void sec(Ogrenci ogrenci) {
+        secili = ogrenci;
+        editText_Ad.setText(ogrenci == null ? "" : ogrenci.ad);
+        editText_Puan.setText(ogrenci == null ? "" : String.valueOf(ogrenci.puan));
+        button_Kaydet.setText(ogrenci == null ? "Ekle" : "Güncelle");
+        button_Vazgec.setVisibility(ogrenci == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void silmeyiSor(Ogrenci ogrenci) {
+        new AlertDialog.Builder(this)
+                .setTitle("Kaydı sil")
+                .setMessage(ogrenci.ad + " silinsin mi?")
+                .setPositiveButton("Sil", (dialog, which) -> {
+                    veritabani.sil(ogrenci.id);
+                    sec(null);
+                    listele();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+    }
+
+    private void listele() {
+        ogrenciler = veritabani.hepsi();
+        listView_Ogrenciler.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, ogrenciler));
+        textView_Durum.setText(ogrenciler.isEmpty()
+                ? "Henüz kayıt yok"
+                : String.format(Locale.getDefault(), "%d öğrenci, ortalama %.1f. Düzenlemek için dokun, silmek için basılı tut.", ogrenciler.size(), veritabani.ortalama()));
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        veritabani.close();
+    }
+}
+`;
+
 function create(dir, template, opts, { pm, generateLayoutXml, example }) {
     const base = { multiscreen: 'native-multiscreen', notes: 'native-notes' }[template] || 'native-empty';
     pm.scaffoldProject(dir, { ...opts, template: base });
@@ -423,6 +677,11 @@ function create(dir, template, opts, { pm, generateLayoutXml, example }) {
         put(layout('activity_home'), loginHomeLayout);
         put(path.join(src, 'MainActivity.java'), loginJava(opts.packageName));
         put(path.join(src, 'HomeActivity.java'), loginHomeJava(opts.packageName));
+    } else if (template === 'database') {
+        put(layout('activity_main'), databaseLayout);
+        put(path.join(src, 'Ogrenci.java'), databaseModel(opts.packageName));
+        put(path.join(src, 'Veritabani.java'), databaseHelper(opts.packageName));
+        put(path.join(src, 'MainActivity.java'), databaseJava(opts.packageName));
     } else if (template === 'example' && example) {
         importExample({ dir, src, layout, put, opts, example, generateLayoutXml });
     }
@@ -494,6 +753,57 @@ const JAVA = {
     class: (pkg, n) => `package ${pkg};\n\npublic class ${n} {\n\n    public ${n}() {\n    }\n}\n`,
     interface: (pkg, n) => `package ${pkg};\n\npublic interface ${n} {\n}\n`,
     enum: (pkg, n) => `package ${pkg};\n\npublic enum ${n} {\n}\n`,
+    sqlite: (pkg, n) => `package ${pkg};
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ${n} extends SQLiteOpenHelper {
+    private static final String DOSYA = "uygulama.db";
+    // Tabloyu değiştirince bu sayıyı artır: onUpgrade() o zaman çalışır.
+    private static final int SURUM = 1;
+
+    public ${n}(Context context) {
+        super(context, DOSYA, null, SURUM);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE kayitlar (_id INTEGER PRIMARY KEY AUTOINCREMENT, ad TEXT NOT NULL)");
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int eskiSurum, int yeniSurum) {
+        db.execSQL("DROP TABLE IF EXISTS kayitlar");
+        onCreate(db);
+    }
+
+    public long ekle(String ad) {
+        ContentValues degerler = new ContentValues();
+        degerler.put("ad", ad);
+        return getWritableDatabase().insert("kayitlar", null, degerler);
+    }
+
+    public int sil(long id) {
+        return getWritableDatabase().delete("kayitlar", "_id = ?", new String[]{String.valueOf(id)});
+    }
+
+    public List<String> hepsi() {
+        List<String> liste = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT ad FROM kayitlar ORDER BY _id", null)) {
+            while (c.moveToNext()) {
+                liste.add(c.getString(0));
+            }
+        }
+        return liste;
+    }
+}
+`,
     adapter: (pkg, n) => `package ${pkg};
 
 import android.content.Context;

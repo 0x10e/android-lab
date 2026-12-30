@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { findJdk } = require('./sdkLocator');
 const { asciiPath } = require('./asciiPath');
+const { lessonEnv } = require('./sqlite');
 const { compileSdk, compileSdkSync } = require('./sdkCompiler');
 const { parseLayoutXml } = require('./xmlLayout');
 
@@ -515,6 +516,7 @@ class AndroidRunner {
 
                 const cp = `${this.sdkBuildDir}${path.delimiter}${classesDir}`;
                 const runnerAction = prep.isSnippet ? 'RUN' : (action || 'RUN');
+                const env = lessonEnv(buildDir, runnerAction);
 
                 execFile(this.jdk.java, [
                     '-Dfile.encoding=UTF-8',
@@ -525,7 +527,7 @@ class AndroidRunner {
                     stateFile,
                     prep.mainClassName,
                     runnerAction
-                ], { timeout: 4000, maxBuffer: 2 * 1024 * 1024, windowsHide: true }, (runErr, stdout, stderr) => {
+                ], { timeout: 4000, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env }, (runErr, stdout, stderr) => {
                     try { fs.unlinkSync(stateFile); } catch (_) {}
                     const durationMs = Date.now() - startMs;
 

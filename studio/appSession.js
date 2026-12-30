@@ -2,6 +2,7 @@
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const path = require('path');
+const { appEnv } = require(path.join(require('./libDir'), 'sqlite'));
 
 const ANR_MS = 5000;
 /** The JVM reports an endless loop itself, with the line; this is for a JVM that cannot answer any more. */
@@ -43,11 +44,11 @@ class AppSession {
         this._queue = Promise.resolve();
     }
 
-    async begin({ java, sdkBuildDir, classesDir, spec }) {
+    async begin({ java, sdkBuildDir, classesDir, spec, dataDir }) {
         const agent = this._debug ? [await this._debug.listen()] : [];
         if (this._stopped) throw new Error('stopped');
         const child = this._child = spawn(java, [...JAVA_FLAGS, ...agent, '-cp', [sdkBuildDir, classesDir].join(path.delimiter), 'com.lab.LabSession'], {
-            windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
+            windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...(dataDir ? { env: appEnv(dataDir) } : {})
         });
         let failed = null;
         child.on('error', (e) => { failed = e; this._end(); });

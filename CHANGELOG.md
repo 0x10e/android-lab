@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30
+
+- Apps on the virtual phone can use SQLite databases and private files:
+  - `SQLiteOpenHelper`, `SQLiteDatabase`, `Cursor`, `ContentValues`, transactions, `SimpleCursorAdapter` and related classes work with a real SQLite engine and give Android's error messages. They also work in single lesson files.
+  - `openFileOutput`, `openFileInput`, `getFilesDir` and `getCacheDir` keep their files in a private folder per project. "Clear app data" also deletes databases and files.
+  - New project template "Student Records" (a list with add, edit and delete) and a new "SQLite database class" file type.
+  - Needs Node.js 22.16 or newer. No extra package is used.
+
 ## 2026-12-29
 
 - Upgraded the VS Code extension to **v3.1.0** with the same breakpoint debugger, shown in VS Code's own debug windows:

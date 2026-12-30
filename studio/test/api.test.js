@@ -33,7 +33,7 @@ after(() => {
 const rejects = (promise, code) => assert.rejects(promise, (e) => { assert.equal(e.message, code); return true; });
 const find = (node, fn) => (!node ? null : fn(node) ? node : (node.children || []).reduce((hit, c) => hit || find(c, fn), null));
 
-for (const id of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes']) {
+for (const id of ['empty', 'login', 'calculator', 'timer', 'multiscreen', 'notes', 'database']) {
     test(`template ${id}: no problems, runs, builds a signed APK`, async (t) => {
         const { id: pid } = await call('create', { template: id, appName: 'Öğrenci ' + id, packageName: 'com.ornek.t' + id, minSdk: 24 });
         const { project, files } = await call('load', { id: pid });
@@ -127,7 +127,7 @@ test('new items: an activity is registered in the manifest, bad names are refuse
     await assert.rejects(call('newItem', { id, kind: 'activity', name: 'IkinciActivity' }));
     await assert.rejects(call('newItem', { id, kind: 'class', name: '1Kotu' }));
     await assert.rejects(call('newItem', { id, kind: 'layout:LinearLayout', name: 'Büyük Ad' }));
-    for (const kind of ['class', 'interface', 'enum', 'adapter']) await call('newItem', { id, kind, name: 'Deneme' + kind });
+    for (const kind of ['class', 'interface', 'enum', 'adapter', 'sqlite']) await call('newItem', { id, kind, name: 'Deneme' + kind });
     for (const kind of ['layout:LinearLayout', 'layout:ScrollView', 'menu', 'shape', 'selector', 'vector', 'values']) await call('newItem', { id, kind, name: 'deneme_' + kind.replace(/\W.*/, '') + (kind.endsWith('ScrollView') ? '2' : '') });
     const main = (await call('load', { id })).files.find(f => f.path.endsWith('MainActivity.java'));
     assert.deepEqual((await call('lang', { id, op: 'check', path: main.path })).result.diagnostics.filter(d => d.severity === 'error'), []);
