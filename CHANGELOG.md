@@ -2,6 +2,9 @@
 
 ## 2026-12-30
 
+- New English README with a 54-second promo video and new Project Studio screenshots. The Turkish text moved to `README.tr.md`.
+- Fixed lost taps on the virtual phone (site and VS Code): a tap right after typing did nothing when the screen was redrawn while the button was held down.
+
 - Project Studio has a Database window (`Alt+Shift+S`), and the VS Code extension **v3.2.0** has the same window in its own tab:
   - Shows the SQLite databases of the app on the virtual phone and updates while the app writes to them.
   - Browse in pages, search, sort, change a value with a double click, set it to NULL, add and delete rows.

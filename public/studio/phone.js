@@ -35,8 +35,8 @@
         host.addEventListener('click', (e) => this.tap(e));
         host.addEventListener('pointerdown', (e) => this.press(e));
       }
-      // A slider must not be replaced while a finger is on it.
-      window.addEventListener('pointerup', () => { clearTimeout(this.longTimer); this.holding = false; if (this.held) { const s = this.held; this.held = null; this.draw(s); } });
+      // The view under a finger must not be replaced: the browser would drop the click. The new screen is drawn after the click.
+      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { clearTimeout(this.longTimer); if (this.holding) setTimeout(() => this.release()); });
       this.$('.ph-paused').addEventListener('click', (e) => {
         const a = e.target.closest('[data-a]');
         if (!a || !this.paused) return;
@@ -237,15 +237,23 @@
       }
     }
 
+    release() {
+      this.holding = false;
+      const s = this.held;
+      this.held = null;
+      if (s && this.running) this.draw(s);
+    }
     press(e) {
-      if (e.target.matches('input[type=range]')) { this.holding = true; return; }
+      // An open drop-down list swallows the pointerup event.
+      this.holding = !e.target.closest('select');
+      if (e.target.matches('input[type=range]')) return;
       const t = this.target(e.target);
       clearTimeout(this.longTimer);
       this.suppress = false;
       if (!t) return;
       t.el.classList.add('av-down');
       setTimeout(() => t.el.classList.remove('av-down'), 180);
-      if (t.ev.type === 'click' || t.ev.type === 'itemClick') this.longTimer = setTimeout(() => { this.suppress = true; this.send({ ...t.ev, type: t.ev.type === 'click' ? 'longClick' : 'itemLongClick' }); }, 550);
+      if (t.ev.type === 'click' || t.ev.type === 'itemClick') this.longTimer = setTimeout(() => { this.suppress = true; this.release(); this.send({ ...t.ev, type: t.ev.type === 'click' ? 'longClick' : 'itemLongClick' }); }, 550);
     }
     /** Android gives a touch to the deepest clickable view, then to the list row around it. */
     target(from) {
