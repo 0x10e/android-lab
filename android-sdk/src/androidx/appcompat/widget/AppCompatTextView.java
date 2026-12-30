@@ -7,4 +7,5 @@ import android.widget.TextView;
 public class AppCompatTextView extends TextView {
     public AppCompatTextView(Context context) { super(context); }
     public AppCompatTextView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public AppCompatTextView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
 }

@@ -9,6 +9,7 @@ public class ScrollView extends FrameLayout {
     public ScrollView() { super(); }
     public ScrollView(Context context) { super(context); }
     public ScrollView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public ScrollView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public ScrollView(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
     @Override

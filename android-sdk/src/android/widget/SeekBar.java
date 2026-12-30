@@ -16,6 +16,7 @@ public class SeekBar extends AbsSeekBar {
     public SeekBar() { super(); }
     public SeekBar(Context context) { super(context); }
     public SeekBar(Context context, AttributeSet attrs) { super(context, attrs); }
+    public SeekBar(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public SeekBar(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
     public void setOnSeekBarChangeListener(OnSeekBarChangeListener l) {

@@ -123,6 +123,9 @@ public class GridLayout extends ViewGroup {
         if ("vertical".equals(a.get("android:orientation"))) orientation = VERTICAL;
     }
 
+    public GridLayout(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public GridLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public int getRowCount() { return rows != UNDEFINED ? rows : columns > 0 ? (getChildCount() + columns - 1) / columns : 1; }
     public void setRowCount(int rowCount) { rows = rowCount; labAttr("android:rowCount", String.valueOf(rowCount)); }
     public int getColumnCount() { return columns != UNDEFINED ? columns : getChildCount(); }

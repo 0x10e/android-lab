@@ -211,6 +211,7 @@
       ws.on('debug', (state) => { if (!solo) this.debug.event(state); this.phone.debug(state); });
       ws.on('data', () => this.database.changed());
       ws.on('build', ({ line }) => this.build.line(line));
+      ws.on('phone-libraries', ({ line }) => this.phone.preparing(line));
       ws.on('libraries', ({ state, error }) => {
         if (state === 'loading') toast(L('Kütüphaneler indiriliyor… Kod önerileri bitince tamamlanır.', 'Downloading libraries… Code help is complete once they are here.'));
         else if (state === 'ready') { toast(L('Kütüphaneler hazır', 'Libraries are ready')); ws.checkJava(); } else toast(error, 'error');

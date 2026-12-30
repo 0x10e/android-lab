@@ -1,7 +1,9 @@
 package android.content.res;
 
 import android.graphics.drawable.Drawable;
+import android.util.AttributeSet;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import com.lab.LabFormat;
 import com.lab.LabJson;
 import com.lab.LabResources;
@@ -19,7 +21,27 @@ public class Resources {
 
     public final class Theme {
         Theme() { }
+
+        public TypedArray obtainStyledAttributes(int[] attrs) { return new TypedArray(null, attrs, 0, 0, true); }
+        public TypedArray obtainStyledAttributes(int resid, int[] attrs) { return new TypedArray(null, attrs, 0, resid, false); }
+        public TypedArray obtainStyledAttributes(AttributeSet set, int[] attrs, int defStyleAttr, int defStyleRes) { return new TypedArray(set, attrs, defStyleAttr, defStyleRes, true); }
+        public void applyStyle(int resId, boolean force) { }
+        public Resources getResources() { return Resources.this; }
+
+        public boolean resolveAttribute(int resid, TypedValue out, boolean resolveRefs) {
+            LabResources.Entry e = LabRuntime.res.byId(resid);
+            String v = e == null || !e.type.equals("attr") ? null : LabRuntime.res.themed(e.name);
+            return v != null && TypedArray.fill(out, v);
+        }
     }
+
+    public TypedArray obtainAttributes(AttributeSet set, int[] attrs) { return new TypedArray(set, attrs, 0, 0, false); }
+
+    public TypedArray obtainTypedArray(int id) { return new TypedArray(LabJson.list(LabRuntime.res.require("array", id, "Array resource ID").value)); }
+
+    public void getValue(int id, TypedValue out, boolean resolveRefs) { if (!TypedArray.fill(out, LabRuntime.res.ref(id))) throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id)); }
+
+    public float getFloat(int id) { return number("dimen", id); }
 
     private Resources() {
     }
@@ -121,14 +143,27 @@ public class Resources {
     public final AssetManager getAssets() { return AssetManager.get(); }
 
     /** Files in res/raw, and pictures. */
-    public java.io.InputStream openRawResource(int id) {
+    public AssetFileDescriptor openRawResourceFd(int id) {
+        try {
+            java.io.File f = new java.io.File(rawFile(id));
+            return new AssetFileDescriptor(android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, f.length());
+        } catch (java.io.FileNotFoundException x) {
+            throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id));
+        }
+    }
+
+    private static String rawFile(int id) {
         LabResources.Entry e = LabRuntime.res.byId(id);
         Object file = e == null ? null : e.type.equals("raw") ? e.value : e.type.equals("drawable") ? LabJson.map(e.value).get("file") : null;
         if (file == null) throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id));
+        return LabJson.str(file);
+    }
+
+    public java.io.InputStream openRawResource(int id) {
         try {
-            return new java.io.FileInputStream(LabJson.str(file));
+            return new java.io.FileInputStream(rawFile(id));
         } catch (java.io.FileNotFoundException x) {
-            throw new NotFoundException("File " + file + " from resource ID #0x" + Integer.toHexString(id));
+            throw new NotFoundException("File " + rawFile(id) + " from resource ID #0x" + Integer.toHexString(id));
         }
     }
 
@@ -140,5 +175,6 @@ public class Resources {
 
     public String getResourceEntryName(int id) { return entry(id).name.replace("android:", ""); }
     public String getResourceTypeName(int id) { return entry(id).type; }
+    public String getResourcePackageName(int id) { return entry(id).name.startsWith("android:") ? "android" : LabRuntime.packageName; }
     public String getResourceName(int id) { return LabRuntime.packageName + ":" + entry(id).type + "/" + getResourceEntryName(id); }
 }

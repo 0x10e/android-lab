@@ -46,12 +46,15 @@ public class ImageView extends View {
         LabAttrs a = LabAttrs.of(attrs);
         if (a == null) return;
         String src = a.has("android:src") ? a.get("android:src") : a.get("app:srcCompat");
-        drawable = Drawable.labParse(src);
-        if (drawable != null) drawable.setCallback(this);
+        Drawable d = Drawable.labParse(src);
+        // Subclasses such as CircleImageView take their picture from this call.
+        if (d != null) setImageDrawable(d);
         imageResource = LabRuntime.res.idOf(src, 0);
         if (a.has("android:scaleType"))
             for (ScaleType t : ScaleType.values()) if (xml(t).equals(a.get("android:scaleType"))) scaleType = t;
     }
+
+    public ImageView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     public ImageView(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);

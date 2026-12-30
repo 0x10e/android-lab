@@ -194,6 +194,24 @@ public final class Bitmap implements Parcelable {
     public int getScaledHeight(DisplayMetrics metrics) { return height; }
     public Config getConfig() { return config; }
     public boolean isMutable() { return mutable; }
+    public void setPremultiplied(boolean premultiplied) { }
+    public boolean isPremultiplied() { return alpha; }
+    public ColorSpace getColorSpace() { return ColorSpace.get(ColorSpace.Named.SRGB); }
+
+    public void reconfigure(int width, int height, Config config) {
+        labAlive("Can't call reconfigure() on a recycled bitmap");
+        if (!mutable) throw new IllegalStateException("only mutable bitmaps may be reconfigured");
+        this.width = width;
+        this.height = height;
+        this.config = config;
+        pixels = null;
+        labChanged();
+    }
+
+    public void setWidth(int width) { reconfigure(width, height, config); }
+    public void setHeight(int height) { reconfigure(width, height, config); }
+    public void setConfig(Config config) { this.config = config; }
+
     public boolean hasAlpha() { return alpha; }
     public void setHasAlpha(boolean hasAlpha) { alpha = hasAlpha; }
     public int getDensity() { return 420; }

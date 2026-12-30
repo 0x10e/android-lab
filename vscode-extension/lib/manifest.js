@@ -5,7 +5,8 @@
  */
 const TAG = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<\/([\w.:-]+)\s*>|<([\w.:-]+)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 
-function parse(text) {
+/** The tree of a file with the given outer tag, or null. */
+function parse(text, tag = 'manifest') {
     const root = { tag: '', attrs: {}, children: [] };
     const stack = [root];
     for (const m of text.matchAll(TAG)) {
@@ -20,7 +21,7 @@ function parse(text) {
             if (m[4]) node.end = node.openEnd; else stack.push(node);
         }
     }
-    return root.children.find(n => n.tag === 'manifest') || null;
+    return root.children.find(n => n.tag === tag) || null;
 }
 
 const NAME = 'android:name';
@@ -125,4 +126,4 @@ function themesOf(text) {
     return { application: a.attrs['android:theme'] || '', activities: a.children.filter(n => n.tag === 'activity').map(n => n.attrs['android:theme']).filter(Boolean) };
 }
 
-module.exports = { mergeManifests, sdkLevels, themesOf, parse };
+module.exports = { mergeManifests, sdkLevels, themesOf, parse, fullName };

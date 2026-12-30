@@ -28,6 +28,9 @@ public class Handler {
         this.callback = callback;
     }
 
+    public static Handler createAsync(Looper looper) { return new Handler(looper); }
+    public static Handler createAsync(Looper looper, Callback callback) { return new Handler(looper, callback); }
+
     private static Looper current() {
         Looper l = Looper.myLooper();
         if (l == null && !LabRuntime.active) return Looper.getMainLooper();

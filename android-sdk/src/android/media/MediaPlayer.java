@@ -28,6 +28,9 @@ public class MediaPlayer {
     public static MediaPlayer create(Context context, Uri uri) { return new MediaPlayer(); }
     public void setDataSource(String path) throws IOException { }
     public void setDataSource(Context context, Uri uri) throws IOException { }
+    public void setDataSource(java.io.FileDescriptor fd) throws IOException { }
+    public void setDataSource(java.io.FileDescriptor fd, long offset, long length) throws IOException { }
+    public void setDataSource(android.content.res.AssetFileDescriptor afd) throws IOException { }
     public void setAudioStreamType(int streamtype) { }
     public void setAudioAttributes(AudioAttributes attributes) { }
     public void prepare() throws IOException { }

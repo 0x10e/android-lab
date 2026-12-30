@@ -7,5 +7,6 @@ public class CheckBox extends CompoundButton {
     public CheckBox() { super(); }
     public CheckBox(Context context) { super(context); }
     public CheckBox(Context context, AttributeSet attrs) { super(context, attrs); }
+    public CheckBox(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public CheckBox(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 }

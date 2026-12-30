@@ -28,6 +28,9 @@ public class TimePicker extends FrameLayout {
         set(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
+    public TimePicker(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public TimePicker(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     private void set(int h, int m) {
         boolean changed = h != hour || m != minute;
         hour = h;

@@ -23,7 +23,22 @@ public class TextUtils {
 
     public static String join(CharSequence delimiter, Iterable<?> tokens) {
         StringBuilder sb = new StringBuilder();
-        for (Object t : tokens) sb.append(sb.length() > 0 ? delimiter : "").append(t);
+        boolean first = true;
+        for (Object t : tokens) {
+            if (!first) sb.append(delimiter);
+            first = false;
+            sb.append(t);
+        }
         return sb.toString();
+    }
+
+    public static String[] split(String text, String expression) { return text.length() == 0 ? new String[0] : text.split(expression, -1); }
+    public static String[] split(String text, java.util.regex.Pattern pattern) { return text.length() == 0 ? new String[0] : pattern.split(text, -1); }
+    public static CharSequence concat(CharSequence... text) { return join("", text); }
+    public static int indexOf(CharSequence s, char ch) { return s.toString().indexOf(ch); }
+    public static CharSequence replace(CharSequence template, String[] sources, CharSequence[] destinations) { String s = template.toString(); for (int i = 0; i < sources.length; i++) s = s.replace(sources[i], destinations[i]); return s; }
+
+    public static String htmlEncode(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;").replace("\"", "&quot;");
     }
 }

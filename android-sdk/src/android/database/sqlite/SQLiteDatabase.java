@@ -2,9 +2,12 @@ package android.database.sqlite;
 
 import android.content.ContentValues;
 import android.database.Cursor;
+import android.database.DatabaseErrorHandler;
 import android.database.DatabaseUtils;
 import android.database.SQLException;
+import android.os.CancellationSignal;
 import android.util.Log;
+import android.util.Pair;
 import com.lab.LabSql;
 
 import java.io.File;
@@ -14,6 +17,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 
 public final class SQLiteDatabase extends SQLiteClosable {
     public static final int CONFLICT_NONE = 0;
@@ -31,9 +35,28 @@ public final class SQLiteDatabase extends SQLiteClosable {
     private static final String TAG = "SQLiteDatabase";
     private static final String[] CONFLICT = {"", " OR ROLLBACK ", " OR ABORT ", " OR FAIL ", " OR IGNORE ", " OR REPLACE "};
 
-    /** Android has its own cursor class here; apps nearly always pass null. */
     public interface CursorFactory {
-        Cursor newCursor(SQLiteDatabase db, Object driver, String editTable, Object query);
+        Cursor newCursor(SQLiteDatabase db, SQLiteCursorDriver masterQuery, String editTable, SQLiteQuery query);
+    }
+
+    /** Makes the cursors of a CursorFactory. */
+    private final class Driver implements SQLiteCursorDriver {
+        private final String sql;
+        private final String editTable;
+
+        Driver(String sql, String editTable) { this.sql = sql; this.editTable = editTable; }
+
+        @Override
+        public Cursor query(CursorFactory factory, String[] bindArgs) {
+            SQLiteQuery q = new SQLiteQuery(SQLiteDatabase.this, sql);
+            q.bindAllArgsAsStrings(bindArgs);
+            return factory == null ? new SQLiteCursor(this, editTable, q) : factory.newCursor(SQLiteDatabase.this, this, editTable, q);
+        }
+
+        @Override public void cursorDeactivated() { }
+        @Override public void cursorRequeried(Cursor cursor) { }
+        @Override public void cursorClosed() { }
+        @Override public void setBindArguments(String[] bindArgs) { }
     }
 
     private final File file;
@@ -41,7 +64,11 @@ public final class SQLiteDatabase extends SQLiteClosable {
     private int handle;
     /** One entry per beginTransaction(): { marked successful, a nested one failed }. */
     private final Deque<boolean[]> transactions = new ArrayDeque<>();
-    private Thread owner;
+    /** The listener of each open transaction. */
+    private final Deque<SQLiteTransactionListener[]> listeners = new ArrayDeque<>();
+    /** Held for one statement, or for a whole transaction: other threads wait, as on a phone without write-ahead logging. */
+    private final ReentrantLock lock = new ReentrantLock();
+    private CursorFactory factory;
 
     private SQLiteDatabase(File file, boolean readOnly) {
         this.file = file;
@@ -55,8 +82,13 @@ public final class SQLiteDatabase extends SQLiteClosable {
         File f = new File(path);
         if ((flags & CREATE_IF_NECESSARY) == 0 && !f.isFile())
             throw new SQLiteCantOpenDatabaseException("Cannot open database '" + path + "': File " + path + " doesn't exist (code 14 SQLITE_CANTOPEN): Could not open database");
-        return new SQLiteDatabase(f, (flags & OPEN_READONLY) != 0);
+        SQLiteDatabase db = new SQLiteDatabase(f, (flags & OPEN_READONLY) != 0);
+        db.factory = factory;
+        return db;
     }
+
+    public static SQLiteDatabase openDatabase(String path, CursorFactory factory, int flags, DatabaseErrorHandler errorHandler) { return openDatabase(path, factory, flags); }
+    public static SQLiteDatabase openOrCreateDatabase(String path, CursorFactory factory, DatabaseErrorHandler errorHandler) { return openOrCreateDatabase(path, factory); }
 
     public static SQLiteDatabase openOrCreateDatabase(String path, CursorFactory factory) { return openDatabase(path, factory, CREATE_IF_NECESSARY); }
     public static SQLiteDatabase openOrCreateDatabase(File file, CursorFactory factory) { return openOrCreateDatabase(file.getPath(), factory); }
@@ -84,8 +116,15 @@ public final class SQLiteDatabase extends SQLiteClosable {
         return handle;
     }
 
-    LabSql.Result labRun(String sql, Object... args) { return LabSql.run(handle(), sql, args); }
-    void labCheck(String sql) { LabSql.check(handle(), sql); }
+    LabSql.Result labRun(String sql, Object... args) {
+        lock.lock();
+        try { return LabSql.run(handle(), sql, args); } finally { lock.unlock(); }
+    }
+
+    void labCheck(String sql) {
+        lock.lock();
+        try { LabSql.check(handle(), sql); } finally { lock.unlock(); }
+    }
 
     /** Runs something that must not return rows. */
     LabSql.Result labChange(String sql, Object... args) {
@@ -101,6 +140,15 @@ public final class SQLiteDatabase extends SQLiteClosable {
     public void setVersion(int version) { labRun("PRAGMA user_version = " + version); }
     public long getPageSize() { return number("PRAGMA page_size"); }
     public long getMaximumSize() { return number("PRAGMA max_page_count") * getPageSize(); }
+    public long setMaximumSize(long numBytes) {
+        long page = getPageSize();
+        return (Long) labRun("PRAGMA max_page_count = " + (numBytes + page - 1) / page).rows.get(0)[0] * page;
+    }
+
+    public void setPageSize(long numBytes) { labRun("PRAGMA page_size = " + numBytes); }
+    public void setMaxSqlCacheSize(int cacheSize) { }
+    public void validateSql(String sql, CancellationSignal cancellationSignal) { labCheck(sql); }
+    public List<Pair<String, String>> getAttachedDbs() { return isOpen() ? new ArrayList<>(List.of(new Pair<>("main", getPath()))) : null; }
     public boolean needUpgrade(int newVersion) { return newVersion > getVersion(); }
     public void setLocale(Locale locale) { }
     public boolean enableWriteAheadLogging() { return false; }
@@ -116,20 +164,38 @@ public final class SQLiteDatabase extends SQLiteClosable {
 
     /* ---------- transactions ---------- */
 
-    public void beginTransaction() { begin("EXCLUSIVE"); }
-    public void beginTransactionNonExclusive() { begin("IMMEDIATE"); }
+    public void beginTransaction() { begin("EXCLUSIVE", null); }
+    public void beginTransactionNonExclusive() { begin("IMMEDIATE", null); }
+    public void beginTransactionWithListener(SQLiteTransactionListener transactionListener) { begin("EXCLUSIVE", transactionListener); }
+    public void beginTransactionWithListenerNonExclusive(SQLiteTransactionListener transactionListener) { begin("IMMEDIATE", transactionListener); }
 
-    private void begin(String mode) {
-        if (!transactions.isEmpty() && transactions.peek()[0]) throw new IllegalStateException("Cannot perform this operation because the transaction has already been marked successful.  The only thing you can do now is call endTransaction().");
-        if (transactions.isEmpty()) {
-            labRun("BEGIN " + mode);
-            owner = Thread.currentThread();
+    private void begin(String mode, SQLiteTransactionListener listener) {
+        lock.lock();
+        boolean begun = false;
+        try {
+            start(mode);
+            listeners.push(new SQLiteTransactionListener[]{listener});
+            begun = true;
+        } finally {
+            if (!begun) lock.unlock();
         }
+        if (listener == null) return;
+        try {
+            listener.onBegin();
+        } catch (RuntimeException e) {
+            endTransaction();
+            throw e;
+        }
+    }
+
+    private void start(String mode) {
+        if (!transactions.isEmpty() && transactions.peek()[0]) throw new IllegalStateException("Cannot perform this operation because the transaction has already been marked successful.  The only thing you can do now is call endTransaction().");
+        if (transactions.isEmpty()) labRun("BEGIN " + mode);
         transactions.push(new boolean[2]);
     }
 
     private boolean[] current() {
-        if (transactions.isEmpty()) throw new IllegalStateException("Cannot perform this operation because there is no current transaction.");
+        if (!inTransaction()) throw new IllegalStateException("Cannot perform this operation because there is no current transaction.");
         return transactions.peek();
     }
 
@@ -141,18 +207,41 @@ public final class SQLiteDatabase extends SQLiteClosable {
     public void endTransaction() {
         boolean[] t = current();
         transactions.pop();
+        SQLiteTransactionListener listener = listeners.pop()[0];
         boolean good = t[0] && !t[1];
-        if (!transactions.isEmpty()) {
-            if (!good) transactions.peek()[1] = true;
-            return;
+        RuntimeException failed = null;
+        try {
+            if (listener != null) {
+                try {
+                    if (good) listener.onCommit();
+                    else listener.onRollback();
+                } catch (RuntimeException e) {
+                    good = false;
+                    failed = e;
+                }
+            }
+            if (transactions.isEmpty()) labRun(good ? "COMMIT" : "ROLLBACK");
+            else if (!good) transactions.peek()[1] = true;
+        } finally {
+            lock.unlock();
         }
-        owner = null;
-        labRun(good ? "COMMIT" : "ROLLBACK");
+        if (failed != null) throw failed;
     }
 
-    public boolean inTransaction() { return !transactions.isEmpty(); }
-    public boolean isDbLockedByCurrentThread() { return owner == Thread.currentThread(); }
-    public boolean yieldIfContendedSafely() { return false; }
+    public boolean inTransaction() { return lock.isHeldByCurrentThread() && !transactions.isEmpty(); }
+    public boolean isDbLockedByCurrentThread() { return lock.isHeldByCurrentThread(); }
+    public boolean yieldIfContendedSafely() { return yieldIfContendedSafely(-1); }
+
+    public boolean yieldIfContendedSafely(long sleepAfterYieldDelay) {
+        if (!inTransaction() || transactions.size() > 1 || !lock.hasQueuedThreads()) return false;
+        SQLiteTransactionListener listener = listeners.peek()[0];
+        setTransactionSuccessful();
+        endTransaction();
+        if (sleepAfterYieldDelay > 0) android.os.SystemClock.sleep(sleepAfterYieldDelay);
+        else Thread.yield();
+        begin("EXCLUSIVE", listener);
+        return true;
+    }
 
     /* ---------- SQL ---------- */
 
@@ -163,9 +252,26 @@ public final class SQLiteDatabase extends SQLiteClosable {
         labChange(sql, bindArgs);
     }
 
+    public void execPerConnectionSQL(String sql, Object[] bindArgs) throws SQLException { labRun(sql, bindArgs == null ? new Object[0] : bindArgs); }
+
     public SQLiteStatement compileStatement(String sql) throws SQLException { return new SQLiteStatement(this, sql); }
 
+    public Cursor rawQueryWithFactory(CursorFactory cursorFactory, String sql, String[] selectionArgs, String editTable) {
+        return new Driver(sql, editTable).query(cursorFactory != null ? cursorFactory : factory, selectionArgs);
+    }
+
+    public Cursor rawQueryWithFactory(CursorFactory cursorFactory, String sql, String[] selectionArgs, String editTable, CancellationSignal cancellationSignal) {
+        if (cancellationSignal != null) cancellationSignal.throwIfCanceled();
+        return rawQueryWithFactory(cursorFactory, sql, selectionArgs, editTable);
+    }
+
+    public Cursor rawQuery(String sql, String[] selectionArgs, CancellationSignal cancellationSignal) {
+        if (cancellationSignal != null) cancellationSignal.throwIfCanceled();
+        return rawQuery(sql, selectionArgs);
+    }
+
     public Cursor rawQuery(String sql, String[] selectionArgs) {
+        if (factory != null) return rawQueryWithFactory(factory, sql, selectionArgs, null);
         Object[] args = selectionArgs == null ? new Object[0] : selectionArgs;
         for (int i = 0; i < args.length; i++) if (args[i] == null) throw new IllegalArgumentException("the bind value at index " + (i + 1) + " is null");
         return new SQLiteCursor(this, sql, args);

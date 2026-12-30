@@ -1,8 +1,11 @@
 package android.database;
 
+import android.content.ContentResolver;
+import android.net.Uri;
 import android.os.Bundle;
 
 import java.io.Closeable;
+import java.util.List;
 
 public interface Cursor extends Closeable {
     int FIELD_TYPE_NULL = 0;
@@ -49,4 +52,15 @@ public interface Cursor extends Closeable {
     Bundle getExtras();
     void setExtras(Bundle extras);
     Bundle respond(Bundle extras);
+
+    default void copyStringToBuffer(int columnIndex, CharArrayBuffer buffer) {
+        String s = getString(columnIndex);
+        buffer.data = s == null ? buffer.data : s.toCharArray();
+        buffer.sizeCopied = s == null ? 0 : s.length();
+    }
+
+    default void setNotificationUri(ContentResolver cr, Uri uri) { }
+    default Uri getNotificationUri() { return null; }
+    default void setNotificationUris(ContentResolver cr, List<Uri> uris) { if (!uris.isEmpty()) setNotificationUri(cr, uris.get(0)); }
+    default List<Uri> getNotificationUris() { return getNotificationUri() == null ? null : List.of(getNotificationUri()); }
 }

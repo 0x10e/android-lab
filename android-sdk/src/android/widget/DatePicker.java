@@ -28,6 +28,9 @@ public class DatePicker extends FrameLayout {
         set(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
     }
 
+    public DatePicker(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public DatePicker(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     /** month is zero-based, as everywhere in Android. */
     private void set(int y, int m, int d) {
         year = y;

@@ -11,6 +11,7 @@ public class ListView extends AbsListView {
     public ListView() { super(); }
     public ListView(Context context) { super(context); }
     public ListView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public ListView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public ListView(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
     public void setDivider(Drawable divider) { labAttr("android:divider", divider == null ? "@null" : divider.labXml()); }

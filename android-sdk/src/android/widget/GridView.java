@@ -18,6 +18,9 @@ public class GridView extends AbsListView {
         if (a != null) columns = a.integer("android:numColumns", 1);
     }
 
+    public GridView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public GridView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public int getNumColumns() { return columns; }
     public void setNumColumns(int numColumns) { columns = numColumns; labAttr("android:numColumns", numColumns == AUTO_FIT ? "auto_fit" : String.valueOf(numColumns)); }
     public void setHorizontalSpacing(int spacing) { labAttr("android:horizontalSpacing", LabFormat.dp(spacing)); }

@@ -42,6 +42,8 @@ public class Toolbar extends ViewGroup {
         if (a.has("app:menu")) inflateMenu(LabRuntime.res.idOf(a.get("app:menu"), 0));
     }
 
+    public Toolbar(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+
     public CharSequence getTitle() { return title; }
     public void setTitle(CharSequence title) { this.title = title; labAttr("app:title", title == null ? null : title.toString()); }
     public void setTitle(int resId) { setTitle(getResources().getText(resId)); }

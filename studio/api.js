@@ -15,6 +15,9 @@ const { generateLayoutXml } = require(path.join(lib, 'xmlLayout'));
 const { buildProjectApk, wantedLibraries, preparedLibraries, prepareLibraries } = require(path.join(lib, 'apkBuilder'));
 const adb = require(path.join(lib, 'adbManager'));
 const { buildResources } = require('./resources');
+const { manifestInfo } = require('./manifestInfo');
+const { generate } = require('./annotations');
+const androidLibs = require(path.join(lib, 'androidLibs'));
 const templates = require('./templates');
 const { asciiPath } = require('./asciiPath');
 const databases = require('./databases');
@@ -316,7 +319,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
     }
 
     /** Disk state with the editor's unsaved buffers on top. */
-    function snapshot(project, overlay = {}) {
+    function snapshot(project, overlay = {}, libs = []) {
         const { files } = scan(project);
         const map = new Map(files.map(f => [f.path, f]));
         for (const [p, text] of Object.entries(overlay)) {
@@ -326,11 +329,26 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             else map.set(p, { path: p, text });
         }
         const all = [...map.values()];
-        const resources = buildResources(all, relPrefix(project, project.resDir), project.packageName, project.rootDir);
+        const resources = buildResources(all, relPrefix(project, project.resDir), project.packageName, project.rootDir, libs);
         const srcPrefix = relPrefix(project, project.srcDir);
         const java = all.filter(f => f.path.startsWith(srcPrefix) && f.path.endsWith('.java') && f.text != null).map(f => ({ path: f.path, text: f.text }));
         java.push({ path: srcPrefix + project.packageName.split('.').join('/') + '/R.java', text: resources.rSource });
+        for (const r of resources.libSources) java.push({ path: `build/generated/${r.pkg.split('.').join('/')}/R.java`, text: r.text });
         return { all, java, resources };
+    }
+
+    /** The libraries of a project for the virtual phone, downloaded when they are used for the first time. */
+    async function phoneLibraries(project, files) {
+        const want = wantedLibraries(project, files);
+        const say = (line) => { emit(project.id, 'build', { line }); emit(project.id, 'phone-libraries', { line }); };
+        try {
+            const found = await androidLibs.forPhone({ roots: want.roots, dirs: [project.rootDir, path.join(project.rootDir, 'app')], log: say });
+            const processors = await androidLibs.processorJars(want.processors, say);
+            return { key: '', jars: [], libs: [], left: [], ...found, processors };
+        } catch (e) {
+            if (e instanceof androidLibs.LibraryError) throw new ApiError('libraries', { detail: e.message });
+            throw e;
+        }
     }
 
     const LANG_OPS = new Set(['check', 'complete', 'hover', 'signature', 'definition', 'references', 'outline', 'imports']);
@@ -445,16 +463,22 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         const started = Date.now();
         stopSession(project.id);
         const engine = await getLang();
-        const { java, resources, all } = snapshot(project);
+        const libs = await phoneLibraries(project, scan(project).files);
+        const { java, resources, all } = snapshot(project, {}, libs.libs);
         const outDir = path.join(cacheDir, 'run', project.id);
-        const hash = sha(JSON.stringify(java));
+        const hash = sha(JSON.stringify([libs.key, libs.processors, java]));
         const stamp = path.join(outDir, 'ok.txt');
         const classesDir = path.join(outDir, 'classes');
         let compiled = false;
         if (!(isFile(stamp) && fs.readFileSync(stamp, 'utf8') === hash)) {
             fs.rmSync(outDir, { recursive: true, force: true });
             fs.mkdirSync(classesDir, { recursive: true });
-            const res = await engine.compile({ files: java, cp: 'sim', outDir: classesDir });
+            const cp = libs.key ? engine.addClasspath('sim-' + libs.key, [sdkClasses(), ...libs.jars]) : 'sim';
+            const made = libs.processors.length ? await generate({ javac: tc.jdk.javac, java, classpath: [sdkClasses(), ...libs.jars], processors: libs.processors, dir: outDir }) : { ok: true, files: [] };
+            // Classes of a generator that failed are not complete.
+            const res = await engine.compile({ files: made.ok ? [...java, ...made.files] : java, cp, outDir: classesDir });
+            // Mistakes in the code itself come first; the generator often fails because of them.
+            if (res.ok && !made.ok) return { ok: false, stage: 'compile', diagnostics: made.diagnostics.length ? made.diagnostics : [{ path: java[0].path, line: 1, col: 1, severity: 'error', message: made.text }], ms: Date.now() - started };
             if (!res.ok) {
                 // Correct code can still use a library class the virtual phone does not have.
                 let cp = classpathOf(engine, project, all);
@@ -463,22 +487,25 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
                     cp = classpathOf(engine, project, all);
                 }
                 const onlyOnDevice = cp.startsWith('libraries-') && !(await engine.check({ files: java, cp, key: project.id + 'run' })).diagnostics.some(d => d.severity === 'error');
-                return { ok: false, stage: 'compile', diagnostics: res.diagnostics, onlyOnDevice, ms: Date.now() - started };
+                return { ok: false, stage: 'compile', diagnostics: res.diagnostics, onlyOnDevice, left: libs.left, ms: Date.now() - started };
             }
             fs.writeFileSync(stamp, hash);
             compiled = true;
         }
         const launcher = body.activity || project.launcherActivity;
         const { AppSession } = require('./appSession');
+        const manifest = manifestInfo(project, (v) => (/^@string\//.test(v) ? (resources.spec.strings[v.slice(8)] || { value: v }).value : v), libs.manifests, launcher);
         const waiting = [];
         const debug = body.debug ? await startDebugger(project.id, classesDir, java, waiting) : null;
         const options = {
             debug, java: tc.jdk.java, sdkBuildDir: sdkClasses(), classesDir,
+            // Last: Android classes the virtual phone does not have are found there, but only say "Stub!".
+            libraries: [...libs.jars, tc.sdk.androidJar].filter(Boolean),
             prefs: loadPrefs(project.id), dataDir: dataDir(project.id),
             onEvent: (screen) => { emit(project.id, 'screen', { screen }); checkData(project.id); },
             spec: {
-                packageName: project.packageName, appName: project.appName, launcherActivity: launcher,
-                activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources) })),
+                ...manifest, packageName: project.packageName, appName: project.appName, launcherActivity: launcher,
+                activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources), ...(manifest.activities || {})[a.fqName] })),
                 ...resources.spec,
                 ...(body.display ? { display: { w: Number(body.display.w), h: Number(body.display.h) } } : {}),
                 ...(isDir(path.join(project.resDir, '..', 'assets')) ? { assets: path.join(project.resDir, '..', 'assets') } : {})
@@ -486,7 +513,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
         };
         const session = new AppSession(options);
         const entry = { session, debug, waiting };
-        const first = session.begin(options).then(() => session.screen);
+        const first = session.begin(options).then(() => session.first);
         if (!debug) await first;
         stopSession(project.id); // a second run may have started while this one was compiling
         sessions.set(project.id, entry);

@@ -60,6 +60,7 @@ public class SurfaceView extends View {
 
     public SurfaceView(Context context) { this(context, null); }
     public SurfaceView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public SurfaceView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public SurfaceView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
 
     private boolean ready() { return created && !LabRuntime.background; }

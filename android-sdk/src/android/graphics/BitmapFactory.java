@@ -23,6 +23,15 @@ public class BitmapFactory {
         public boolean inPreferQualityOverSpeed;
         public Bitmap.Config inPreferredConfig = Bitmap.Config.ARGB_8888;
         public Bitmap inBitmap;
+        public boolean inPremultiplied = true;
+        public boolean inInputShareable;
+        public boolean inDither;
+        public byte[] inTempStorage;
+        public ColorSpace inPreferredColorSpace;
+        public ColorSpace outColorSpace;
+        public Bitmap.Config outConfig;
+        public int inScreenDensity;
+        public boolean mCancel;
         public int inDensity;
         public int inTargetDensity;
         public int outWidth;
@@ -43,6 +52,8 @@ public class BitmapFactory {
             o.outWidth = o.inJustDecodeBounds ? size[0] : w;
             o.outHeight = o.inJustDecodeBounds ? size[1] : h;
             o.outMimeType = LabImages.mime(file);
+            o.outConfig = Bitmap.Config.ARGB_8888;
+            o.outColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
             if (o.inJustDecodeBounds) return null;
         }
         return Bitmap.labFile(file, w, h, ref, o != null && o.inMutable);
@@ -80,6 +91,20 @@ public class BitmapFactory {
         if (is == null) return null;
         try {
             return decode(is.readAllBytes(), opts, 1, null);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    public static Bitmap decodeFileDescriptor(java.io.FileDescriptor fd) { return decodeFileDescriptor(fd, null, null); }
+
+    public static Bitmap decodeFileDescriptor(java.io.FileDescriptor fd, Rect outPadding, Options opts) {
+        try {
+            java.nio.channels.FileChannel c = new java.io.FileInputStream(fd).getChannel();
+            long was = c.position();
+            Bitmap b = decodeStream(java.nio.channels.Channels.newInputStream(c), outPadding, opts);
+            c.position(was);
+            return b;
         } catch (IOException e) {
             return null;
         }

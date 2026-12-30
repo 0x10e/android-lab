@@ -44,6 +44,9 @@ public class Chronometer extends TextView {
         update();
     }
 
+    public Chronometer(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public Chronometer(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     private void update() {
         long ms = down ? base - SystemClock.elapsedRealtime() : SystemClock.elapsedRealtime() - base;
         long s = Math.abs(ms / 1000);

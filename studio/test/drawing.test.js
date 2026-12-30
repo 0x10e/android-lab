@@ -248,4 +248,29 @@ describe('drawing', { concurrency: 3 }, () => {
         await app.until(a => a.logs.some(l => l.message === 'destroyed'), 'destroyed');
         assert.deepEqual(app.marks(), ['created', 'changed 1080x1874', '20 frames', 'destroyed']);
     });
+
+    test('a vector file drawn into a Bitmap: paths, arcs, groups, tint', async () => {
+        const app = await start({
+            java: { MainActivity: MAIN(`
+                Bitmap b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+                Drawable d = getDrawable(R.drawable.mark);
+                d.setBounds(0, 0, 48, 48);
+                d.draw(new Canvas(b));
+                k(hex(b, 8, 8) + " " + hex(b, 36, 12) + " " + hex(b, 25, 1) + " " + hex(b, 12, 36) + " " + hex(b, 36, 36));
+                d.setTint(Color.BLUE);
+                d.draw(new Canvas(b));
+                k(hex(b, 8, 8));`, 'static String hex(Bitmap b, int x, int y) { return Integer.toHexString(b.getPixel(x, y)); }') },
+            res: {
+                'layout/activity_main': ROOT(''),
+                'drawable/mark': `<vector android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+                    <path android:fillColor="#FF0000" android:pathData="M2,2h8v8H2z"/>
+                    <path android:fillColor="#00FF00" android:pathData="M18,1a5,5 0 100,10a5 5 0 1 0 0-10z"/>
+                    <group android:translateY="12" android:pivotX="6" android:pivotY="6" android:rotation="90" android:scaleX="0.5"><path android:fillColor="#FF00FF" android:pathData="M0,0h12v12h-12z"/></group>
+                    <path android:fillColor="#FFFF00" android:fillType="evenOdd" android:pathData="M13,13h10v10h-10zM16,16h4v4h-4z"/>
+                </vector>`
+            }
+        });
+        assert.deepEqual(app.marks(), ['ffff0000 ff00ff00 0 ffff00ff 0', 'ff0000ff']);
+        assert.deepEqual(app.warnings, []);
+    });
 });

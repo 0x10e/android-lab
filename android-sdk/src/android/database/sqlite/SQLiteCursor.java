@@ -1,9 +1,9 @@
 package android.database.sqlite;
 
-import android.database.AbstractCursor;
+import android.database.AbstractWindowedCursor;
 import com.lab.LabSql;
 
-public class SQLiteCursor extends AbstractCursor {
+public class SQLiteCursor extends AbstractWindowedCursor {
     private final SQLiteDatabase db;
     private final String sql;
     private final Object[] args;
@@ -15,6 +15,8 @@ public class SQLiteCursor extends AbstractCursor {
         this.args = args;
         result = db.labRun(sql, args);
     }
+
+    public SQLiteCursor(SQLiteCursorDriver driver, String editTable, SQLiteQuery query) { this(query.db, query.sql, query.args()); }
 
     public SQLiteDatabase getDatabase() { return db; }
     @Override public int getCount() { return result.rows.size(); }

@@ -121,6 +121,8 @@ public abstract class ViewGroup extends View implements ViewParent {
         super(context, attrs);
     }
 
+    public ViewGroup(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public ViewGroup(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
     }
@@ -264,6 +266,8 @@ public abstract class ViewGroup extends View implements ViewParent {
     }
 
     public void setClipChildren(boolean clipChildren) { }
+    public boolean getClipChildren() { return true; }
+    public boolean getClipToPadding() { return true; }
     public void setClipToPadding(boolean clipToPadding) { }
     public void setDescendantFocusability(int focusability) { }
     public void setLayoutTransition(LayoutTransition transition) { }

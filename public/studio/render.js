@@ -221,13 +221,17 @@
       const tint = this.color(at(root, 'tint'));
       const path = (n) => {
         if (n.tag === 'group') {
-          const tr = `translate(${num(at(n, 'translateX'))} ${num(at(n, 'translateY'))}) rotate(${num(at(n, 'rotation'))} ${num(at(n, 'pivotX'))} ${num(at(n, 'pivotY'))}) scale(${num(at(n, 'scaleX'), 1)} ${num(at(n, 'scaleY'), 1)})`;
+          const px = num(at(n, 'pivotX')), py = num(at(n, 'pivotY'));
+          const tr = `translate(${num(at(n, 'translateX')) + px} ${num(at(n, 'translateY')) + py}) rotate(${num(at(n, 'rotation'))}) scale(${num(at(n, 'scaleX'), 1)} ${num(at(n, 'scaleY'), 1)}) translate(${-px} ${-py})`;
           return `<g transform="${tr}">${n.children.map(path).join('')}</g>`;
         }
         if (n.tag !== 'path') return '';
-        const fill = tint || this.color(at(n, 'fillColor')) || 'none';
+        const paint = this.color(at(n, 'fillColor'));
+        const fill = (paint && tint) || paint || 'none';
         const stroke = this.color(at(n, 'strokeColor'));
-        return `<path d="${esc(at(n, 'pathData') || '')}" fill="${esc(fill)}"${stroke ? ` stroke="${esc(stroke)}" stroke-width="${num(at(n, 'strokeWidth'), 1)}"` : ''}/>`;
+        const more = [['fillType', 'fill-rule'], ['fillAlpha', 'fill-opacity'], ['strokeAlpha', 'stroke-opacity'], ['strokeLineCap', 'stroke-linecap'], ['strokeLineJoin', 'stroke-linejoin']]
+          .map(([from, to]) => (at(n, from) ? ` ${to}="${esc(at(n, from).toLowerCase())}"` : '')).join('');
+        return `<path d="${esc(at(n, 'pathData') || '')}" fill="${esc(fill)}"${stroke ? ` stroke="${esc(tint || stroke)}" stroke-width="${num(at(n, 'strokeWidth'), 0)}"` : ''}${more}/>`;
       };
       return `<svg viewBox="0 0 ${num(at(root, 'viewportWidth'), 24)} ${num(at(root, 'viewportHeight'), 24)}" width="${this.dim(at(root, 'width')) || 24}" height="${this.dim(at(root, 'height')) || 24}">${root.children.map(path).join('')}</svg>`;
     }

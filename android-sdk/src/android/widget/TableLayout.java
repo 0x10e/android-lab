@@ -21,6 +21,9 @@ public class TableLayout extends LinearLayout {
         setOrientation(VERTICAL);
     }
 
+    public TableLayout(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public TableLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public void setStretchAllColumns(boolean on) { labAttr("android:stretchColumns", on ? "*" : null); }
     public void setShrinkAllColumns(boolean on) { labAttr("android:shrinkColumns", on ? "*" : null); }
     public void setColumnStretchable(int columnIndex, boolean isStretchable) { if (isStretchable) labAttr("android:stretchColumns", String.valueOf(columnIndex)); }

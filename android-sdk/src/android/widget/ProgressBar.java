@@ -33,6 +33,8 @@ public class ProgressBar extends View {
         indeterminate = a.bool("android:indeterminate", false);
     }
 
+    public ProgressBar(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public ProgressBar(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

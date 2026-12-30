@@ -443,11 +443,14 @@ public class Fragment implements LifecycleOwner, ViewModelStoreOwner, HasDefault
     @Deprecated
     public final void requestPermissions(String[] permissions, int requestCode) {
         if (activity == null) throw new IllegalStateException("Fragment " + this + " not attached to Activity");
-        LabRuntime.permissionsAsked(permissions);
-        LabRuntime.handler().post(() -> onRequestPermissionsResult(requestCode, permissions, new int[permissions.length]));
+        labRequestPermissions(permissions, requestCode);
     }
 
-    public boolean shouldShowRequestPermissionRationale(String permission) { return false; }
+    private void labRequestPermissions(String[] names, int code) {
+        com.lab.LabPermissions.request(activity, names, code, (grants) -> onRequestPermissionsResult(code, names, grants));
+    }
+
+    public boolean shouldShowRequestPermissionRationale(String permission) { return com.lab.LabPermissions.rationale(permission); }
     public void registerForContextMenu(View view) { view.setOnCreateContextMenuListener(this); }
     public void unregisterForContextMenu(View view) { view.setOnCreateContextMenuListener(null); }
 

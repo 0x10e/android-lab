@@ -15,6 +15,15 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
     public static final int CHOICE_MODE_SINGLE = 1;
     public static final int CHOICE_MODE_MULTIPLE = 2;
 
+    /** The browser scrolls the list, so this is never called. */
+    public interface OnScrollListener {
+        int SCROLL_STATE_IDLE = 0;
+        int SCROLL_STATE_TOUCH_SCROLL = 1;
+        int SCROLL_STATE_FLING = 2;
+        void onScrollStateChanged(AbsListView view, int scrollState);
+        void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount);
+    }
+
     private ListAdapter adapter;
     private int choiceMode;
     private final TreeSet<Integer> checked = new TreeSet<>();
@@ -39,6 +48,9 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         if (mode != null) choiceMode = mode.startsWith("multiple") ? CHOICE_MODE_MULTIPLE : mode.equals("singleChoice") ? CHOICE_MODE_SINGLE : CHOICE_MODE_NONE;
         labEntries(a);
     }
+
+    public AbsListView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public AbsListView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     @Override
     protected void labSetEntries(ArrayAdapter<CharSequence> a) {

@@ -191,13 +191,14 @@
   const MANIFEST_ATTRS = {
     activity: { 'android:name': 'activity', 'android:exported': 'bool', 'android:label': 'string', 'android:theme': 'style', 'android:screenOrientation': ['portrait', 'landscape', 'unspecified', 'sensor'], 'android:launchMode': ['standard', 'singleTop', 'singleTask', 'singleInstance'], 'android:windowSoftInputMode': ['adjustResize', 'adjustPan', 'stateHidden', 'stateVisible'], 'android:configChanges': 'text', 'android:parentActivityName': 'activity' },
     application: { 'android:label': 'string', 'android:icon': 'drawable', 'android:theme': 'style', 'android:allowBackup': 'bool', 'android:supportsRtl': 'bool', 'android:usesCleartextTraffic': 'bool', 'android:name': 'text' },
-    'uses-permission': { 'android:name': ['INTERNET', 'ACCESS_NETWORK_STATE', 'CAMERA', 'READ_CONTACTS', 'CALL_PHONE', 'SEND_SMS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'RECORD_AUDIO', 'VIBRATE', 'POST_NOTIFICATIONS', 'BLUETOOTH_CONNECT', 'READ_MEDIA_IMAGES', 'WAKE_LOCK'].map(p => 'android.permission.' + p) },
+    'uses-permission': { 'android:name': ['INTERNET', 'ACCESS_NETWORK_STATE', 'CAMERA', 'READ_CONTACTS', 'CALL_PHONE', 'SEND_SMS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'RECORD_AUDIO', 'VIBRATE', 'POST_NOTIFICATIONS', 'BLUETOOTH_CONNECT', 'READ_MEDIA_IMAGES', 'WAKE_LOCK', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'FOREGROUND_SERVICE_LOCATION', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM'].map(p => 'android.permission.' + p) },
     'uses-sdk': { 'android:minSdkVersion': 'int', 'android:targetSdkVersion': 'int' },
-    action: { 'android:name': ['android.intent.action.MAIN', 'android.intent.action.VIEW', 'android.intent.action.SEND', 'android.intent.action.DIAL'] },
+    action: { 'android:name': ['android.intent.action.MAIN', 'android.intent.action.VIEW', 'android.intent.action.SEND', 'android.intent.action.DIAL', 'android.intent.action.BOOT_COMPLETED', 'android.intent.action.AIRPLANE_MODE', 'android.intent.action.BATTERY_LOW'] },
     category: { 'android:name': ['android.intent.category.LAUNCHER', 'android.intent.category.DEFAULT', 'android.intent.category.BROWSABLE'] },
     manifest: { package: 'text', 'android:versionCode': 'int', 'android:versionName': 'text', 'xmlns:android': ['http://schemas.android.com/apk/res/android'] },
-    service: { 'android:name': 'text', 'android:exported': 'bool', 'android:enabled': 'bool' },
-    receiver: { 'android:name': 'text', 'android:exported': 'bool', 'android:enabled': 'bool' }
+    service: { 'android:name': 'text', 'android:exported': 'bool', 'android:enabled': 'bool', 'android:foregroundServiceType': ['dataSync', 'mediaPlayback', 'location', 'shortService', 'specialUse'] },
+    receiver: { 'android:name': 'text', 'android:exported': 'bool', 'android:enabled': 'bool' },
+    provider: { 'android:name': 'text', 'android:authorities': 'text', 'android:exported': 'bool', 'android:enabled': 'bool', 'android:grantUriPermissions': 'bool' }
   };
   const TREE = {
     manifest: ['application', 'uses-permission', 'uses-sdk', 'uses-feature'], application: ['activity', 'service', 'receiver', 'provider', 'meta-data'],
@@ -303,7 +304,11 @@
   }
   function attrDef(tag, name, ctx) {
     const norm = (v) => (Array.isArray(v) ? { type: 'enum', values: v } : v ? { type: v } : null);
-    if (ctx.kind === 'manifest') return norm((MANIFEST_ATTRS[tag] || {})[name]);
+    if (ctx.kind === 'manifest') {
+      const d = norm((MANIFEST_ATTRS[tag] || {})[name]);
+      // Names of permissions, actions and categories are suggestions: an app may use any other, or its own.
+      return d && d.type === 'enum' && (name === 'android:name' || name === 'android:foregroundServiceType') ? { ...d, open: true } : d;
+    }
     if (OTHER_ATTRS[tag] && OTHER_ATTRS[tag][name]) return norm(OTHER_ATTRS[tag][name]);
     return A[name] || null;
   }
@@ -381,7 +386,7 @@
         else if (d.type === 'color' && !COLOR.test(a.value)) bad(`Geçersiz renk "${a.value}": #RRGGBB olmalı`, `Invalid color "${a.value}": expected #RRGGBB`);
         else if (d.type === 'drawable' && !COLOR.test(a.value)) bad(`Geçersiz değer: @drawable/... veya #RRGGBB olmalı`, 'Expected @drawable/... or #RRGGBB');
         else if (d.type === 'bool' && !/^(true|false)$/.test(a.value)) bad('true veya false olmalı', 'Must be true or false');
-        else if (d.type === 'enum' && d.values && !d.values.includes(a.value) && a.name !== 'android:fontFamily') bad(`Geçersiz değer "${a.value}". Seçenekler: ${d.values.join(', ')}`, `Invalid value "${a.value}". Options: ${d.values.join(', ')}`);
+        else if (d.type === 'enum' && d.values && !d.open && !d.values.includes(a.value) && a.name !== 'android:fontFamily') bad(`Geçersiz değer "${a.value}". Seçenekler: ${d.values.join(', ')}`, `Invalid value "${a.value}". Options: ${d.values.join(', ')}`);
         else if (d.type === 'flags' && a.value.split('|').some(v => !d.values.includes(v.trim()) && !/^(0x)?\d+$/.test(v))) bad(`Geçersiz değer "${a.value}"`, `Invalid value "${a.value}"`);
         else if (d.type === 'int' && !/^-?\d+$/.test(a.value) && !(d.values || []).includes(a.value)) bad('Tam sayı olmalı', 'Must be an integer');
         else if (d.type === 'float' && !/^-?\d*\.?\d+$/.test(a.value)) bad('Sayı olmalı', 'Must be a number');

@@ -141,14 +141,14 @@ test('template material: real libraries in the APK, on the virtual phone and in 
     assert.ok(known);
 });
 
-test('a library the virtual phone does not have: good code, only for a device', { skip: !online && 'needs the Android SDK and the internet' }, async () => {
+test('a library only a real device has: good code, only for a device', { skip: !online && 'needs the Android SDK and the internet' }, async () => {
     const { id } = await call('create', { template: 'empty', appName: 'Gson', packageName: 'com.ornek.gson', minSdk: 24 });
     const { files } = await call('load', { id });
     const main = files.find(f => f.path.endsWith('MainActivity.java'));
-    const text = main.text.replace('import android.app.Activity;', 'import android.app.Activity;\nimport com.google.gson.Gson;').replace('setContentView(R.layout.activity_main);', 'setContentView(R.layout.activity_main);\n        setTitle(new Gson().toJson("a"));');
+    const text = main.text.replace('import android.app.Activity;', 'import android.app.Activity;\nimport androidx.preference.PreferenceManager;').replace('setContentView(R.layout.activity_main);', 'setContentView(R.layout.activity_main);\n        setTitle("" + PreferenceManager.KEY_HAS_SET_DEFAULT_VALUES);');
     await call('write', { id, path: main.path, text, base: main.hash });
     const run = await call('run', { id });
-    assert.deepEqual([run.ok, run.onlyOnDevice], [false, true], 'waits for the library when it is not here yet');
+    assert.deepEqual([run.ok, run.onlyOnDevice, run.left.map(x => x.split(':')[0])], [false, true, ['androidx.preference']], 'waits for the library when it is not here yet');
     assert.deepEqual((await call('lang', { id, op: 'check', path: main.path })).result.diagnostics, []);
     assert.equal((await call('build', { id })).ok, true);
 });

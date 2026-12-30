@@ -37,6 +37,9 @@ public class RadioGroup extends LinearLayout {
         if (a != null) initial = a.get("android:checkedButton");
     }
 
+    public RadioGroup(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public RadioGroup(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     @Override
     protected void onFinishInflate() {
         super.onFinishInflate();

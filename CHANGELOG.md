@@ -2,6 +2,14 @@
 
 ## 2026-12-30
 
+- The virtual phone has notifications, background work and real libraries (site and VS Code):
+  - Notifications: status bar icons, banner, a shade that opens from the top, action buttons, reply fields, progress bars, long texts and pictures, swipe and "Clear all". Android 13 permission question included.
+  - Started, foreground and bound services, `BroadcastReceiver`, `AlarmManager`; the app keeps running behind the home screen. "Send a system event" in the phone menu tells it about charging, flight mode, a restart and more.
+  - The real library files run on the phone: Gson, Volley, Retrofit, Room with its code generator, Glide, Picasso, Lottie, MPAndroidChart and other pure Java libraries. JSON classes and the rules for unencrypted addresses work as on a device.
+  - Own XML attributes and styles of custom views, `ContentProvider`, saved state of views, cursors that follow the data.
+  - Vector files can be drawn into a `Bitmap`; groups, line ends and see-through paths of vector files look right.
+- Fixed permissions, actions and categories in `AndroidManifest.xml` that were marked as errors because the editor did not know them, and log lines from the start of an app that could be lost.
+
 - The virtual phone draws, animates and follows the finger (site and VS Code):
   - Custom views with `onDraw`, `Canvas`, `Paint`, `Path`, shaders and blend modes; `onMeasure`, `onSizeChanged` and real sizes in `getWidth()`.
   - `Bitmap`: create, draw into, read pixels, scale, save and load, also from resources and `assets/`.

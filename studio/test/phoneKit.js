@@ -12,7 +12,7 @@ const { compileSdkSync } = require('../../vscode-extension/lib/sdkCompiler');
 const REPO = path.join(__dirname, '..', '..');
 const PKG = 'com.ornek.kit';
 const NS = 'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"';
-const IMPORTS = ['android.app.*', 'android.content.*', 'android.os.*', 'android.util.*', 'android.view.*', 'android.widget.*', 'androidx.annotation.*', 'androidx.appcompat.app.*', 'java.util.*']
+const IMPORTS = ['android.app.*', 'android.content.*', 'android.os.*', 'android.util.*', 'android.view.*', 'android.widget.*', 'androidx.annotation.*', 'androidx.appcompat.app.*', 'androidx.fragment.app.Fragment', 'androidx.fragment.app.FragmentManager', 'java.util.*']
     .map(i => `import ${i};`).join('\n');
 
 const size = (w, h) => `android:layout_width="${w}" android:layout_height="${h}"`;
@@ -89,15 +89,17 @@ class App {
         this.toasts = [];
     }
     async run(more = {}) {
+        this.screen = null;
         this.leave = this.api.subscribe(this.id, (m) => { if (m.type === 'screen') this.take(m.screen); });
         const r = await this.api.actions.run({ id: this.id, ...more });
         assert.equal(r.ok, true, (r.diagnostics || []).filter(d => d.severity === 'error').map(d => `${d.path}:${d.line} ${d.message}`).join('\n'));
         this.take(r.screen);
     }
     take(screen) {
-        if (this.screen && screen.seq < this.screen.seq) return;
-        this.screen = screen;
+        // What is delivered once counts even when the screen is an old one.
+        if (!this.screen || screen.seq >= this.screen.seq) this.screen = screen;
         this.logs.push(...screen.logs);
+        this.logs.sort((a, b) => a.time - b.time);
         this.warnings.push(...screen.warnings);
         this.toasts.push(...screen.toasts.map(t => t.text));
     }

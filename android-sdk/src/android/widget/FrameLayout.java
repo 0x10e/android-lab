@@ -35,6 +35,7 @@ public class FrameLayout extends ViewGroup {
     public FrameLayout() { super(); }
     public FrameLayout(Context context) { super(context); }
     public FrameLayout(Context context, AttributeSet attrs) { super(context, attrs); }
+    public FrameLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public FrameLayout(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
     @Override public LayoutParams generateLayoutParams(AttributeSet attrs) { return new LayoutParams(getContext(), attrs); }

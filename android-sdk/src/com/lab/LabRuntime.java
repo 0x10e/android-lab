@@ -75,6 +75,11 @@ public final class LabRuntime {
     static final List<ActivityRecord> stack = new ArrayList<>();
     static final List<Dialog> dialogs = new ArrayList<>();
     private static final Map<String, String> labels = new LinkedHashMap<>();
+    private static final Map<String, String> modes = new LinkedHashMap<>();
+    private static final Map<String, String> parents = new LinkedHashMap<>();
+    public static int versionCode = 1;
+    public static String versionName = "1.0";
+    private static String applicationClass = "";
     private static final ArrayDeque<Runnable> ops = new ArrayDeque<>();
     private static Handler handler;
     private static Application application;
@@ -107,8 +112,18 @@ public final class LabRuntime {
         for (Object a : LabJson.list(spec.get("activities"))) {
             Map<String, Object> m = LabJson.map(a);
             labels.put(LabJson.str(m.get("fqName")), LabJson.str(m.get("label")));
+            modes.put(LabJson.str(m.get("fqName")), LabJson.str(m.get("launchMode")));
+            parents.put(LabJson.str(m.get("fqName")), LabJson.str(m.get("parent")));
         }
+        versionCode = LabJson.integer(spec.get("versionCode"), 1);
+        versionName = spec.get("versionName") == null ? "1.0" : LabJson.str(spec.get("versionName"));
+        applicationClass = LabJson.str(spec.get("application"));
+        LabPermissions.init(spec);
+        LabBackground.init(spec);
+        LabNetwork.init(spec);
+        LabProviders.init(spec);
         res.load(spec);
+        LabLibraries.prepare();
         loadPrefs(savedPrefs);
         display(spec.get("display"), true);
         if (spec.get("assets") != null) assets = new File(LabJson.str(spec.get("assets")));
@@ -128,6 +143,17 @@ public final class LabRuntime {
     public static boolean isFramework(Class<?> c) {
         String n = c.getName();
         return n.startsWith("android.") || n.startsWith("androidx.") || n.startsWith("com.google.android.material.") || n.startsWith("java.");
+    }
+
+    /** Folders of the classes that come from the libraries of the app. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> fromJar = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True for a class that was loaded from a .jar file and not from the project. */
+    static boolean isLibrary(String className) {
+        return fromJar.computeIfAbsent(className, n -> {
+            java.net.URL u = LabRuntime.class.getClassLoader().getResource(n.replace('.', '/') + ".class");
+            return u != null && u.getProtocol().equals("jar");
+        });
     }
 
     private static final Map<Class<?>, Map<String, Boolean>> overridden = new java.util.concurrent.ConcurrentHashMap<>();
@@ -187,6 +213,22 @@ public final class LabRuntime {
     public static Application application() {
         if (application == null) application = new Application();
         return application;
+    }
+
+    /** Creates the Application class of the manifest before anything else of the app runs. */
+    static void startApplication() {
+        if (!applicationClass.isEmpty()) application = LabBackground.create(applicationClass, Application.class, "application");
+        application().labStart();
+        LabProviders.start();
+        application().onCreate();
+    }
+
+    public static Intent launchIntent() { return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(packageName, launcher); }
+
+    /** android:parentActivityName, or null. */
+    public static String parentOf(String className) {
+        String p = parents.get(className);
+        return p == null || p.isEmpty() ? null : p;
     }
 
     public static Handler handler() {
@@ -392,6 +434,23 @@ public final class LabRuntime {
         final Intent copy = new Intent(intent);
         final ActivityRecord from = caller == null ? null : caller.labRecord;
         String cls = copy.getTargetClassName();
+        if (LabPermissions.ACTION.equals(copy.getAction()) && from != null) {
+            String[] names = copy.getStringArrayExtra(LabPermissions.NAMES);
+            permissionsAsked(names);
+            LabPermissions.ask(from, names, (grants) -> deliver(from, requestCode, Activity.RESULT_OK, LabPermissions.result(names, grants)));
+            return;
+        }
+        if (from == null && (copy.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0 && LabPermissions.declared != null)
+            throw new android.util.AndroidRuntimeException("Calling startActivity() from outside of an Activity context requires the FLAG_ACTIVITY_NEW_TASK flag. Is this really what you want?");
+        if (from == null && (background || top() == null)) {
+            log("W", "ActivityTaskManager", "Background activity launch blocked! " + copy);
+            warn("Since Android 10 an app in the background cannot open a screen; show a notification instead / Android 10'dan beri arka plandaki uygulama ekran açamaz; bunun yerine bildirim göster");
+            return;
+        }
+        if ("android.settings.REQUEST_SCHEDULE_EXACT_ALARM".equals(copy.getAction()) && from != null) {
+            exactAlarms(from, requestCode);
+            return;
+        }
         if (cls.isEmpty()) {
             external = describe(copy);
             log("I", "ActivityTaskManager", "START " + copy);
@@ -403,6 +462,48 @@ public final class LabRuntime {
                 + "}; have you declared this activity in your AndroidManifest.xml?");
         copy.labCopyExtras();
         op(() -> launch(copy, from, requestCode));
+    }
+
+    /** The settings page where the user allows exact alarms. */
+    private static void exactAlarms(ActivityRecord from, int requestCode) {
+        boolean tr = java.util.Locale.getDefault().getLanguage().equals("tr");
+        op(() -> {
+            permissionPause(from);
+            Runnable back = () -> op(() -> {
+                if (requestCode >= 0) deliver(from, requestCode, Activity.RESULT_CANCELED, null);
+                permissionResume(from);
+            });
+            new android.app.AlertDialog.Builder(application()).setCancelable(false).setTitle(tr ? "Alarmlar ve hatırlatıcılar" : "Alarms & reminders")
+                .setMessage(tr ? appName + " uygulamasının alarm kurmasına izin verilsin mi?" : "Allow " + appName + " to set alarms and reminders?")
+                .setPositiveButton(tr ? "İzin ver" : "Allow", (d, w) -> { LabPermissions.allow("android.permission.SCHEDULE_EXACT_ALARM"); back.run(); })
+                .setNegativeButton(tr ? "İzin verme" : "Don't allow", (d, w) -> back.run()).show();
+        });
+    }
+
+    /** A question of the system covers the activity. */
+    static void permissionPause(ActivityRecord r) { if (r == top() && !r.finishing && !r.isDestroyed()) pause(r); }
+    static void permissionResume(ActivityRecord r) { if (r == top() && !background && r.state == ActivityRecord.PAUSED) resume(r); }
+
+    /** A tap on a notification or an alarm: the app comes to the front and the activity opens. */
+    static void openFromOutside(Intent[] intents) {
+        for (Intent i : intents) {
+            String cls = i.getTargetClassName();
+            if (cls.isEmpty()) {
+                external = describe(i);
+                log("I", "ActivityTaskManager", "START " + i);
+                continue;
+            }
+            if (!labels.isEmpty() && !labels.containsKey(cls)) {
+                log("E", "ActivityTaskManager", "Unable to find explicit activity class {" + packageName + "/" + cls + "}; have you declared this activity in your AndroidManifest.xml?");
+                continue;
+            }
+            op(() -> {
+                boolean was = background;
+                background = false;
+                if (was) androidx.lifecycle.ProcessLifecycleOwner.labState(true);
+                launch(i, null, -1);
+            });
+        }
     }
 
     private static Map<String, Object> describe(Intent i) {
@@ -423,7 +524,8 @@ public final class LabRuntime {
 
     static void launch(Intent intent, ActivityRecord caller, int requestCode) {
         String cls = intent.getTargetClassName();
-        int flags = intent.getFlags();
+        String mode = modes.getOrDefault(cls, "");
+        int flags = intent.getFlags() | (mode.equals("singleTop") ? Intent.FLAG_ACTIVITY_SINGLE_TOP : mode.equals("singleTask") || mode.equals("singleInstance") ? Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP : 0);
         ActivityRecord prev = top();
         List<ActivityRecord> closing = new ArrayList<>();
         if ((flags & Intent.FLAG_ACTIVITY_CLEAR_TASK) != 0) closing.addAll(stack);
@@ -531,6 +633,8 @@ public final class LabRuntime {
         r.activity.labCall("onDestroy", null);
         r.activity.labContent().labWindow(false, false);
         dismissOwned(r.activity);
+        LabBackground.ownerGone(r.activity);
+        if (stack.isEmpty()) LabBackground.hidden();
     }
 
     private static void deliver(ActivityRecord to, int requestCode, int resultCode, Intent data) {
@@ -572,15 +676,20 @@ public final class LabRuntime {
         background = true;
         ActivityRecord r = top();
         if (r == null) return;
+        r.activity.labLeave();
         pause(r);
         stop(r);
+        androidx.lifecycle.ProcessLifecycleOwner.labState(false);
+        LabBackground.hidden();
     }
 
     static void comeBack() {
-        if (!background) return;
+        boolean was = background;
         background = false;
         ActivityRecord r = top();
-        if (r != null) bringUp(r);
+        if (r == null) op(() -> launch(launchIntent(), null, -1));
+        else if (was) bringUp(r);
+        if (was || r == null) androidx.lifecycle.ProcessLifecycleOwner.labState(true);
     }
 
     public static void moveToBack() {
@@ -599,6 +708,7 @@ public final class LabRuntime {
             r.activity.labCall("onDestroy", null);
             r.activity.labContent().labWindow(false, false);
             dismissOwned(r.activity);
+            LabBackground.ownerGone(r.activity);
             r.changing = false;
             create(r, saved);
             if (r.finishing) return;
@@ -617,7 +727,7 @@ public final class LabRuntime {
 
     private static final Set<String> asked = new HashSet<>();
 
-    /** Every permission is granted; the request itself is remembered for warnings. */
+    /** The request is remembered for warnings. */
     public static void permissionsAsked(String... names) {
         asked.addAll(java.util.Arrays.asList(names));
     }

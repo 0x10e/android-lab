@@ -16,6 +16,8 @@ public class NumberPicker extends LinearLayout {
     public NumberPicker() { super(); }
     public NumberPicker(Context context) { super(context); }
     public NumberPicker(Context context, AttributeSet attrs) { super(context, attrs); }
+    public NumberPicker(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public NumberPicker(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     private void set(int v) {
         value = Math.max(min, Math.min(max, v));

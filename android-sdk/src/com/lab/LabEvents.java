@@ -34,6 +34,8 @@ final class LabEvents {
         if (type.equals("poll")) return;
         if (type.equals("home")) { LabRuntime.goHome(); return; }
         if (type.equals("resume")) { LabRuntime.comeBack(); return; }
+        if (type.equals("notification")) { LabNotifications.event(e); return; }
+        if (type.equals("system")) { LabBackground.system(e); return; }
         Activity a = LabRuntime.topActivity();
         if (a == null || LabRuntime.background) return;
         switch (type) {

@@ -24,6 +24,9 @@ public class ToggleButton extends CompoundButton {
         sync();
     }
 
+    public ToggleButton(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public ToggleButton(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     private void sync() {
         if (textOn != null) setText(isChecked() ? textOn : textOff);
     }

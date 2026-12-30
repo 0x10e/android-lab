@@ -23,6 +23,8 @@ public class EditText extends TextView {
         labClickableByDefault();
     }
 
+    public EditText(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public EditText(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

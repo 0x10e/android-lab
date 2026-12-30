@@ -15,6 +15,9 @@ public abstract class AbsSeekBar extends ProgressBar {
         setFocusable(true);
     }
 
+    public AbsSeekBar(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public AbsSeekBar(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public void setThumb(Drawable thumb) { }
     public void setThumbTintList(ColorStateList tint) { labAttr("android:thumbTint", tint == null ? null : LabFormat.color(tint.getDefaultColor())); }
 }

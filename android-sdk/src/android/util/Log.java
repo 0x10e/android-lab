@@ -37,5 +37,8 @@ public final class Log {
     public static int w(String tag, Throwable tr) { return write("W", tag, null, tr); }
     public static int e(String tag, String msg) { return write("E", tag, msg, null); }
     public static int e(String tag, String msg, Throwable tr) { return write("E", tag, msg, tr); }
+    public static int println(int priority, String tag, String msg) { return write(priority >= ASSERT ? "E" : "VDIWE".substring(Math.max(0, priority - 2), Math.max(1, priority - 1)), tag, msg, null); }
+    public static int wtf(String tag, Throwable tr) { return write("E", tag, null, tr); }
+    public static int wtf(String tag, String msg, Throwable tr) { return write("E", tag, msg, tr); }
     public static int wtf(String tag, String msg) { return write("E", tag, msg, null); }
 }

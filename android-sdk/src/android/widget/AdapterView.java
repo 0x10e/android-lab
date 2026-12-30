@@ -73,6 +73,9 @@ public abstract class AdapterView<T extends Adapter> extends ViewGroup {
         super(context, attrs);
     }
 
+    public AdapterView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public AdapterView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public abstract T getAdapter();
     public abstract void setAdapter(T adapter);
     public abstract void setSelection(int position);

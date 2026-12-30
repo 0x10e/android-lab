@@ -1,5 +1,7 @@
 package android.database;
 
+import android.content.ContentResolver;
+import android.net.Uri;
 import android.os.Bundle;
 
 import java.nio.charset.StandardCharsets;
@@ -11,6 +13,10 @@ public abstract class AbstractCursor implements Cursor {
     protected int mPos = -1;
     @Deprecated protected boolean mClosed;
     private final List<DataSetObserver> observers = new ArrayList<>();
+    private final List<ContentObserver> watchers = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private ContentResolver resolver;
+    private ContentObserver self;
+    private Uri notificationUri;
     private Bundle extras = new Bundle();
 
     @Override public abstract int getCount();
@@ -137,10 +143,30 @@ public abstract class AbstractCursor implements Cursor {
 
     @Override @Deprecated public void deactivate() { }
     @Override @Deprecated public boolean requery() { mPos = -1; return !mClosed; }
-    @Override public void close() { mClosed = true; }
+    @Override public void close() { mClosed = true; stopWatching(); }
     @Override public boolean isClosed() { return mClosed; }
-    @Override public void registerContentObserver(ContentObserver observer) { }
-    @Override public void unregisterContentObserver(ContentObserver observer) { }
+    @Override public void registerContentObserver(ContentObserver observer) { watchers.add(observer); }
+    @Override public void unregisterContentObserver(ContentObserver observer) { watchers.remove(observer); }
+
+    /** Tells the observers of this cursor when its provider calls notifyChange(). */
+    @Override
+    public void setNotificationUri(ContentResolver cr, Uri uri) {
+        stopWatching();
+        resolver = cr;
+        notificationUri = uri;
+        self = new ContentObserver(null) {
+            @Override public void onChange(boolean selfChange, Uri changed) { for (ContentObserver o : new ArrayList<>(watchers)) o.dispatchChange(selfChange, changed); }
+        };
+        cr.registerContentObserver(uri, true, self);
+    }
+
+    @Override public Uri getNotificationUri() { return notificationUri; }
+
+    private void stopWatching() {
+        if (self != null) resolver.unregisterContentObserver(self);
+        self = null;
+    }
+
     @Override public void registerDataSetObserver(DataSetObserver observer) { observers.add(observer); }
     @Override public void unregisterDataSetObserver(DataSetObserver observer) { observers.remove(observer); }
     @Override public boolean getWantsAllOnMoveCalls() { return false; }

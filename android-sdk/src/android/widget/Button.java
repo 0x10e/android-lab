@@ -19,6 +19,8 @@ public class Button extends TextView {
         labClickableByDefault();
     }
 
+    public Button(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public Button(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

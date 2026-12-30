@@ -12,7 +12,9 @@ const ANR_MESSAGE = 'The app is not responding (ANR), maybe an endless loop / Uy
 
 const JAVA_FLAGS = [
     '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dstdin.encoding=UTF-8',
-    '-Djava.awt.headless=true', '-Xmx256m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Xshare:auto'
+    '-Djava.awt.headless=true', '-Xmx256m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Xshare:auto',
+    // Like on a phone: a library may mention classes that are not there, as long as it does not use them.
+    '-XX:+UnlockDiagnosticVMOptions', '-XX:-BytecodeVerificationRemote'
 ];
 
 const NO_OUTPUT = { toasts: [], logs: [], stdout: '', warnings: [], external: null, bitmaps: {}, navigated: false };
@@ -48,10 +50,10 @@ class AppSession {
         this._queue = Promise.resolve();
     }
 
-    async begin({ java, sdkBuildDir, classesDir, spec, dataDir }) {
+    async begin({ java, sdkBuildDir, classesDir, libraries = [], spec, dataDir }) {
         const agent = this._debug ? [await this._debug.listen()] : [];
         if (this._stopped) throw new Error('stopped');
-        const child = this._child = spawn(java, [...JAVA_FLAGS, ...agent, '-cp', [sdkBuildDir, classesDir].join(path.delimiter), 'com.lab.LabSession'], {
+        const child = this._child = spawn(java, [...JAVA_FLAGS, ...agent, '-cp', [sdkBuildDir, classesDir, ...libraries].join(path.delimiter), 'com.lab.LabSession'], {
             windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...(dataDir ? { env: appEnv(dataDir) } : {})
         });
         let failed = null;
@@ -69,6 +71,8 @@ class AppSession {
             const detail = failed ? failed.message : this._stderr.trim().split('\n').slice(0, 5).join('\n');
             throw new Error('Java could not be started / Java süreci başlatılamadı: ' + (detail || '?'));
         }
+        /** What the app showed first: by now it may have sent more, which went to onEvent. */
+        this.first = first;
         return this;
     }
 

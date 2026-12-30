@@ -10,6 +10,8 @@ public class AutoCompleteTextView extends EditText {
     public AutoCompleteTextView() { super(); }
     public AutoCompleteTextView(Context context) { super(context); }
     public AutoCompleteTextView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public AutoCompleteTextView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public AutoCompleteTextView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     public <T extends ListAdapter> void setAdapter(T adapter) { this.adapter = adapter; }
     public ListAdapter getAdapter() { return adapter; }

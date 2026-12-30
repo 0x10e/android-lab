@@ -67,6 +67,7 @@
     sql: ['SQL hatası', 'SQL error'], 'db-not-found': ['Veritabanı bulunamadı', 'Database not found'], 'table-not-found': ['Tablo bulunamadı', 'Table not found'], 'not-editable': ['Bu tablonun satırları burada değiştirilemez', 'The rows of this table cannot be changed here'], 'row-gone': ['Bu satır artık yok', 'This row no longer exists'],
     'device-not-found': ['Cihaz bulunamadı', 'Device not found'], 'device-unauthorized': ['Telefonda USB hata ayıklama iznini onayla', 'Accept the USB debugging prompt on the phone'], 'device-offline': ['Cihaz çevrimdışı', 'The device is offline'], 'bad-address': ['Adres 192.168.1.20:5555 biçiminde olmalı', 'The address must look like 192.168.1.20:5555'],
     'connect-failed': ['Bağlanılamadı', 'Could not connect'], 'install-failed': ['Kurulum başarısız', 'Installation failed'], 'screenshot-failed': ['Ekran görüntüsü alınamadı', 'Could not take a screenshot'], 'zip-failed': ['ZIP oluşturulamadı', 'Could not create the ZIP'],
+    libraries: ['Kütüphaneler hazırlanamadı', 'The libraries could not be prepared'],
     'bad-class-name': ['Sınıf adı harfle başlamalı, boşluk ve Türkçe karakter içermemeli', 'A class name must start with a letter and contain no spaces'], 'bad-resource-name': ['Kaynak adı yalnızca küçük harf, rakam ve _ içerebilir', 'Resource names may only contain lowercase letters, digits and _']
   };
   function errorText(e) {

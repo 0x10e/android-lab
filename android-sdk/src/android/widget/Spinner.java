@@ -27,6 +27,8 @@ public class Spinner extends AdapterView<SpinnerAdapter> {
         labEntries(LabAttrs.of(attrs));
     }
 
+    public Spinner(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public Spinner(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

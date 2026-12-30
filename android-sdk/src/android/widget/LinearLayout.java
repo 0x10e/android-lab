@@ -58,6 +58,8 @@ public class LinearLayout extends ViewGroup {
         gravity = LabFormat.parseGravity(a.get("android:gravity"), gravity);
     }
 
+    public LinearLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public LinearLayout(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

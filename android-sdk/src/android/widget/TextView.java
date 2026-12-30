@@ -79,6 +79,8 @@ public class TextView extends View {
         labEndQuiet();
     }
 
+    public TextView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public TextView(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

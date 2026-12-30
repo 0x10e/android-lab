@@ -14,6 +14,8 @@ public class CalendarView extends FrameLayout {
     public CalendarView() { super(); }
     public CalendarView(Context context) { super(context); }
     public CalendarView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public CalendarView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public CalendarView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     public void labPick(int year, int month, int day) {
         setDate(new java.util.GregorianCalendar(year, month, day).getTimeInMillis());

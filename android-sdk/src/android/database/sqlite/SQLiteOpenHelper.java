@@ -1,6 +1,7 @@
 package android.database.sqlite;
 
 import android.content.Context;
+import android.database.DatabaseErrorHandler;
 
 import java.io.File;
 
@@ -8,6 +9,7 @@ public abstract class SQLiteOpenHelper implements AutoCloseable {
     private final Context context;
     private final String name;
     private final int newVersion;
+    private final SQLiteDatabase.CursorFactory factory;
     private SQLiteDatabase db;
     private boolean opening;
 
@@ -16,7 +18,10 @@ public abstract class SQLiteOpenHelper implements AutoCloseable {
         this.context = context;
         this.name = name;
         this.newVersion = version;
+        this.factory = factory;
     }
+
+    public SQLiteOpenHelper(Context context, String name, SQLiteDatabase.CursorFactory factory, int version, DatabaseErrorHandler errorHandler) { this(context, name, factory, version); }
 
     public String getDatabaseName() { return name; }
     public void setWriteAheadLoggingEnabled(boolean enabled) { }
@@ -33,10 +38,10 @@ public abstract class SQLiteOpenHelper implements AutoCloseable {
             SQLiteDatabase d = null;
             try {
                 if (name == null) {
-                    d = SQLiteDatabase.create(null);
+                    d = SQLiteDatabase.create(factory);
                 } else {
                     File f = context.getDatabasePath(name);
-                    d = SQLiteDatabase.openOrCreateDatabase(f, null);
+                    d = SQLiteDatabase.openOrCreateDatabase(f, factory);
                 }
                 onConfigure(d);
                 int version = d.getVersion();

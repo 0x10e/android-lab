@@ -16,4 +16,7 @@ public class ImageButton extends ImageView {
         super(context, attrs);
         labClickableByDefault();
     }
+
+    public ImageButton(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public ImageButton(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 }

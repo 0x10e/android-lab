@@ -17,6 +17,8 @@ public final class LabAttrs implements AttributeSet {
 
     public final String tag;
     public final Map<String, String> map = new LinkedHashMap<>();
+    /** Values as they are written, where they name a resource. */
+    private final Map<String, String> refs = new LinkedHashMap<>();
 
     public LabAttrs(String tag, Map<String, Object> raw) {
         this.tag = tag;
@@ -24,8 +26,11 @@ public final class LabAttrs implements AttributeSet {
             String k = e.getKey();
             // tools: attributes exist only at design time.
             if (k.startsWith("tools:") || k.startsWith("xmlns")) continue;
+            // A layout may give the attributes of the app any prefix.
+            if (k.indexOf(':') > 0 && !k.startsWith("android:")) k = "app:" + k.substring(k.indexOf(':') + 1);
             String v = LabJson.str(e.getValue());
             String r = LabRuntime.res.resolve(v);
+            if (v.startsWith("@")) refs.put(k, v);
             map.put(k, TEXTS.contains(k) && r.equals(v) ? LabFormat.unescape(v) : r);
         }
     }
@@ -36,6 +41,12 @@ public final class LabAttrs implements AttributeSet {
 
     public String get(String k) {
         return map.get(k);
+    }
+
+    /** "@string/x" for a value that was given as a resource, otherwise the value itself. */
+    public String raw(String k) {
+        String r = refs.get(k);
+        return r != null ? r : map.get(k);
     }
 
     public boolean has(String k) {
@@ -79,8 +90,8 @@ public final class LabAttrs implements AttributeSet {
     @Override public int getAttributeIntValue(String ns, String name, int def) { return integer(prefix(ns, name), def); }
     @Override public boolean getAttributeBooleanValue(String ns, String name, boolean def) { return bool(prefix(ns, name), def); }
     @Override public float getAttributeFloatValue(String ns, String name, float def) { return number(prefix(ns, name), def); }
-    @Override public int getAttributeResourceValue(String ns, String name, int def) { return LabRuntime.res.idOf(get(prefix(ns, name)), def); }
+    @Override public int getAttributeResourceValue(String ns, String name, int def) { return LabRuntime.res.idOf(raw(prefix(ns, name)), def); }
     @Override public String getIdAttribute() { return get("android:id"); }
     @Override public String getClassAttribute() { return get("class"); }
-    @Override public int getStyleAttribute() { return 0; }
+    @Override public int getStyleAttribute() { return LabRuntime.res.idOf(raw("style"), 0); }
 }

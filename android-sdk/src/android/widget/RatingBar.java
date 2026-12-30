@@ -34,6 +34,9 @@ public class RatingBar extends AbsSeekBar {
         indicator = a.bool("android:isIndicator", false);
     }
 
+    public RatingBar(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public RatingBar(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     private void set(float value, boolean fromUser) {
         float r = Math.max(0, Math.min(stars, Math.round(value / step) * step));
         if (r == rating) return;

@@ -9,6 +9,8 @@ public class HorizontalScrollView extends FrameLayout {
     public HorizontalScrollView() { super(); }
     public HorizontalScrollView(Context context) { super(context); }
     public HorizontalScrollView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public HorizontalScrollView(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public HorizontalScrollView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     @Override
     public void addView(View child, int index, ViewGroup.LayoutParams params) {

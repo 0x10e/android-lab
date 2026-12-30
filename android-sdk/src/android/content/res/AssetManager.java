@@ -1,5 +1,6 @@
 package android.content.res;
 
+import android.os.ParcelFileDescriptor;
 import com.lab.LabRuntime;
 
 import java.io.File;
@@ -38,6 +39,11 @@ public final class AssetManager implements AutoCloseable {
     }
 
     public InputStream open(String fileName, int accessMode) throws IOException { return open(fileName); }
+
+    public AssetFileDescriptor openFd(String fileName) throws IOException {
+        open(fileName).close();
+        return new AssetFileDescriptor(ParcelFileDescriptor.open(file(fileName), ParcelFileDescriptor.MODE_READ_ONLY), 0, file(fileName).length());
+    }
 
     public String[] list(String path) throws IOException {
         String[] names = file(path).list();

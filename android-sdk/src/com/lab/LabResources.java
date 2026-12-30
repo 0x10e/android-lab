@@ -57,6 +57,9 @@ public final class LabResources {
         table(spec, "raws", "raw", "file");
         table(spec, "anims", "anim", "tree");
         table(spec, "animators", "animator", "tree");
+        table(spec, "attrs", "attr", "values");
+        table(spec, "styles", "style", null);
+        theme = LabJson.str(spec.get("theme"));
         for (Class<?> c : android.R.class.getDeclaredClasses()) {
             for (Field f : c.getFields()) {
                 try {
@@ -81,6 +84,44 @@ public final class LabResources {
         Entry e = new Entry(type, name, LabJson.integer(id, 0), value);
         byName.put(type + "/" + name, e);
         if (e.id != 0) byId.put(e.id, e);
+    }
+
+    private String theme = "";
+
+    /** The value a style or one of its parents gives to an attribute ("android:textSize" or "barColor"), or null. */
+    public String styled(String style, String attr) {
+        String name = style == null ? "" : style.replaceFirst("^@?(style/)?", "");
+        for (int depth = 0; depth < 20 && !name.isEmpty(); depth++) {
+            Entry e = byName.get("style/" + name);
+            Map<String, Object> m = e == null ? null : LabJson.map(e.value);
+            if (m != null) {
+                Map<String, Object> items = LabJson.map(m.get("items"));
+                if (items.containsKey(attr)) return LabJson.str(items.get(attr));
+            }
+            String parent = m == null ? "" : LabJson.str(m.get("parent")).replaceFirst("^@?(style/)?", "");
+            name = !parent.isEmpty() ? parent : name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : "";
+        }
+        return null;
+    }
+
+    private static final Map<String, String> THEME = Map.of("colorPrimary", "#212121", "colorAccent", "#009688", "colorSecondary", "#009688", "colorControlNormal", "#8A000000",
+        "android:textColorPrimary", "#DE000000", "android:textColorSecondary", "#8A000000", "actionBarSize", "56dp", "android:colorBackground", "#FAFAFA", "colorOnPrimary", "#FFFFFF", "colorSurface", "#FFFFFF");
+
+    /** The value of an attribute in the theme of the app; null when nothing gives one. */
+    public String themed(String attr) {
+        String bare = attr.startsWith("android:") ? attr.substring(8) : attr;
+        for (String k : new String[]{attr, bare, "android:" + bare}) { String v = styled(theme, k); if (v != null) return v.startsWith("?") ? null : v; }
+        for (String k : new String[]{attr, bare, "android:" + bare}) if (THEME.containsKey(k)) return THEME.get(k);
+        if (bare.startsWith("selectableItemBackground")) return "@android:drawable/list_selector_background";
+        return null;
+    }
+
+    /** "?attr/x", "?android:attr/x" and "?x" with the theme of the app. */
+    public String attribute(String ref) {
+        String r = ref.substring(1);
+        boolean framework = r.startsWith("android:");
+        r = r.substring(r.indexOf(':') + 1).replaceFirst("^attr/", "");
+        return themed(framework ? "android:" + r : r);
     }
 
     public Entry byId(int id) {

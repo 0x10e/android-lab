@@ -30,6 +30,20 @@ public final class Parcel {
     public void writeStringList(List<String> v) { values.add(v == null ? null : new ArrayList<>(v)); }
     public void writeList(List<?> v) { values.add(v == null ? null : new ArrayList<>(v)); }
 
+    public void writeStringArray(String[] v) { values.add(v == null ? null : v.clone()); }
+    public String[] createStringArray() { return (String[]) next(); }
+    public <T extends Parcelable> void writeTypedList(List<T> v) { values.add(v == null ? null : new ArrayList<>(v)); }
+    @SuppressWarnings("unchecked")
+    public <T> ArrayList<T> createTypedArrayList(Parcelable.Creator<T> c) { return (ArrayList<T>) next(); }
+    public void writeStrongBinder(IBinder v) { values.add(v); }
+    public IBinder readStrongBinder() { return (IBinder) next(); }
+    public void writeInterfaceToken(String name) { values.add(name); }
+    public void enforceInterface(String name) { next(); }
+    public void writeNoException() { }
+    public void readException() { }
+    public int dataPosition() { return position; }
+    public int dataSize() { return values.size(); }
+
     public String readString() { return (String) next(); }
     public int readInt() { return number().intValue(); }
     public long readLong() { return number().longValue(); }

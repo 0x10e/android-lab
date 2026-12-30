@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import com.lab.LabBar;
 import com.lab.LabHost;
 import com.lab.LabMenu;
+import com.lab.LabPermissions;
 import com.lab.LabRuntime;
 import com.lab.LabTouch;
 
@@ -66,6 +67,7 @@ public class Activity extends ContextWrapper {
     protected void onNewIntent(Intent intent) { }
     protected void onUserLeaveHint() { }
     public void onConfigurationChanged(Configuration newConfig) { }
+    public final void setVolumeControlStream(int streamType) { }
     public void onWindowFocusChanged(boolean hasFocus) { }
 
     protected void onSaveInstanceState(Bundle outState) {
@@ -82,12 +84,16 @@ public class Activity extends ContextWrapper {
     public static void labSaveViews(View v, Bundle out) {
         Object state = v.getId() == View.NO_ID ? null : v.labSaveState();
         if (state != null) out.labMap().put(String.valueOf(v.getId()), state);
+        android.os.Parcelable own = v.getId() == View.NO_ID ? null : v.labOwnState();
+        if (own != null && own != android.view.AbsSavedState.EMPTY_STATE) out.putParcelable("own" + v.getId(), own);
         if (v instanceof ViewGroup) for (View c : ((ViewGroup) v).labChildren()) if (c.labSaveFromParent) labSaveViews(c, out);
     }
 
     public static void labRestoreViews(View v, Bundle in) {
         Object state = in.get(String.valueOf(v.getId()));
         if (state != null) v.labRestoreState(state);
+        android.os.Parcelable own = in.getParcelable("own" + v.getId());
+        if (own != null) v.labOwnState(own);
         if (v instanceof ViewGroup) for (View c : new ArrayList<>(((ViewGroup) v).labChildren())) if (c.labSaveFromParent) labRestoreViews(c, in);
     }
 
@@ -113,6 +119,7 @@ public class Activity extends ContextWrapper {
             default: onDestroy(); break;
         }
         if (!called) throw new SuperNotCalledException("Activity {" + LabRuntime.packageName + "/" + getClass().getName() + "} did not call through to super." + stage + "()");
+        LabRuntime.application().labStage(this, stage, saved);
         if (stage.equals("onCreate")) onPostCreate(saved);
         if (stage.equals("onResume")) onPostResume();
         if (stage.equals("onCreate") || stage.equals("onStart") || stage.equals("onResume")) labStage(stage);
@@ -135,12 +142,14 @@ public class Activity extends ContextWrapper {
 
     public final void labSave(Bundle out) {
         onSaveInstanceState(out);
+        LabRuntime.application().labStage(this, "save", out);
         labSaved = out;
     }
 
     public final Bundle labSaved() { return labSaved; }
     public final void labRestore(Bundle saved) { if (saved != null) onRestoreInstanceState(saved); }
     public final void labNewIntent(Intent i) { onNewIntent(i); }
+    public final void labLeave() { onUserLeaveHint(); }
     public final void labResult(int requestCode, int resultCode, Intent data) { onActivityResult(requestCode, resultCode, data); }
     public final LabMenu labMenu() { return labMenuShown ? labMenu : null; }
 
@@ -330,12 +339,13 @@ public class Activity extends ContextWrapper {
     }
 
     public final void requestPermissions(String[] permissions, int requestCode) {
-        LabRuntime.permissionsAsked(permissions);
-        runLater(() -> onRequestPermissionsResult(requestCode, permissions, new int[permissions.length]));
+        LabPermissions.request(this, permissions, requestCode, null);
     }
 
+    public final Application getApplication() { return LabRuntime.application(); }
+
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { }
-    public boolean shouldShowRequestPermissionRationale(String permission) { return false; }
+    public boolean shouldShowRequestPermissionRationale(String permission) { return LabPermissions.rationale(permission); }
 
     private static void runLater(Runnable r) { LabRuntime.handler().post(r); }
 

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import androidx.activity.result.ActivityResult;
+import com.lab.LabPermissions;
 import com.lab.LabRuntime;
 
 import java.util.LinkedHashMap;
@@ -15,22 +16,40 @@ public final class ActivityResultContracts {
         @Override public ActivityResult parseResult(int resultCode, Intent intent) { return new ActivityResult(resultCode, intent); }
     }
 
-    /** Every permission is granted on the virtual phone. */
     public static final class RequestPermission extends ActivityResultContract<String, Boolean> {
-        @Override public Intent createIntent(Context context, String input) { return new Intent(); }
-        @Override public Boolean parseResult(int resultCode, Intent intent) { return true; }
-        @Override public Boolean labImmediate(String input) { LabRuntime.permissionsAsked(input); return true; }
+        @Override public Intent createIntent(Context context, String input) { return new Intent(LabPermissions.ACTION).putExtra(LabPermissions.NAMES, new String[]{input}); }
+
+        @Override
+        public Boolean parseResult(int resultCode, Intent intent) {
+            int[] grants = intent == null ? null : intent.getIntArrayExtra(LabPermissions.GRANTS);
+            return grants != null && grants.length > 0 && grants[0] == 0;
+        }
+
+        @Override public Boolean labImmediate(String input) { LabRuntime.permissionsAsked(input); return LabPermissions.granted(input) ? true : null; }
     }
 
     public static final class RequestMultiplePermissions extends ActivityResultContract<String[], Map<String, Boolean>> {
-        @Override public Intent createIntent(Context context, String[] input) { return new Intent(); }
-        @Override public Map<String, Boolean> parseResult(int resultCode, Intent intent) { return new LinkedHashMap<>(); }
+        public static final String ACTION_REQUEST_PERMISSIONS = LabPermissions.ACTION;
+
+        @Override public Intent createIntent(Context context, String[] input) { return new Intent(LabPermissions.ACTION).putExtra(LabPermissions.NAMES, input); }
+
+        @Override
+        public Map<String, Boolean> parseResult(int resultCode, Intent intent) {
+            Map<String, Boolean> out = new LinkedHashMap<>();
+            String[] names = intent == null ? null : intent.getStringArrayExtra(LabPermissions.NAMES);
+            int[] grants = intent == null ? null : intent.getIntArrayExtra(LabPermissions.GRANTS);
+            if (names != null && grants != null) for (int i = 0; i < names.length; i++) out.put(names[i], grants[i] == 0);
+            return out;
+        }
 
         @Override
         public Map<String, Boolean> labImmediate(String[] input) {
             LabRuntime.permissionsAsked(input);
             Map<String, Boolean> out = new LinkedHashMap<>();
-            for (String p : input) out.put(p, true);
+            for (String p : input) {
+                if (!LabPermissions.granted(p)) return null;
+                out.put(p, true);
+            }
             return out;
         }
     }

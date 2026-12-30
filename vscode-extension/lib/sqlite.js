@@ -75,7 +75,7 @@ const appEnv = (dataDir) => ({ ...process.env, LAB_DATA: dataDir, LAB_NODE: proc
 /** The same for a lesson file. Its clicks are separate processes that share the storage; a new run starts empty. */
 function lessonEnv(buildDir, action) {
     const dir = path.join(buildDir, 'data');
-    if (action === 'RUN') try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 20 }); } catch (_) { /* another run still uses it */ }
+    if (action === 'RUN') try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 15, retryDelay: 20 }); } catch (_) { /* another run still uses it */ }
     return appEnv(dir);
 }
 

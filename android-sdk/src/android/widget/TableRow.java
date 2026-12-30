@@ -37,6 +37,8 @@ public class TableRow extends LinearLayout {
     public TableRow() { super(); }
     public TableRow(Context context) { super(context); }
     public TableRow(Context context, AttributeSet attrs) { super(context, attrs); }
+    public TableRow(Context context, AttributeSet attrs, int defStyleAttr) { this(context, attrs); }
+    public TableRow(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
 
     @Override public LayoutParams generateLayoutParams(AttributeSet attrs) { return new LayoutParams(getContext(), attrs); }
     @Override protected LinearLayout.LayoutParams generateLayoutParams(ViewGroup.LayoutParams p) { return new LayoutParams(p); }

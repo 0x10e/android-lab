@@ -214,6 +214,8 @@ public class View implements Drawable.Callback {
         labQuiet--;
     }
 
+    public View(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public View(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }
@@ -694,6 +696,31 @@ public class View implements Drawable.Callback {
         }
         return labSurface(on && visible && visibility == VISIBLE) | ran;
     }
+
+    protected boolean verifyDrawable(Drawable who) { return who == background; }
+    protected void drawableStateChanged() { }
+    public void refreshDrawableState() { drawableStateChanged(); }
+    public void jumpDrawablesToCurrentState() { }
+    public void unscheduleDrawable(Drawable who) { }
+    protected void onVisibilityChanged(View changedView, int visibility) { }
+    public boolean isLayoutRequested() { return !laid; }
+    public void setOutlineProvider(ViewOutlineProvider provider) { outlineProvider = provider; }
+    public ViewOutlineProvider getOutlineProvider() { return outlineProvider; }
+    public void invalidateOutline() { }
+
+    private ViewOutlineProvider outlineProvider = ViewOutlineProvider.BACKGROUND;
+
+    /** Base class of the state a view class keeps while the screen is turned. */
+    public static class BaseSavedState extends AbsSavedState {
+        public BaseSavedState(android.os.Parcel source) { super(source); }
+        public BaseSavedState(android.os.Parcel source, ClassLoader loader) { super(source, loader); }
+        public BaseSavedState(android.os.Parcelable superState) { super(superState); }
+    }
+
+    protected android.os.Parcelable onSaveInstanceState() { return AbsSavedState.EMPTY_STATE; }
+    protected void onRestoreInstanceState(android.os.Parcelable state) { }
+    public final android.os.Parcelable labOwnState() { return onSaveInstanceState(); }
+    public final void labOwnState(android.os.Parcelable state) { onRestoreInstanceState(state); }
 
     protected void onAttachedToWindow() { }
     protected void onDetachedFromWindow() { }

@@ -32,6 +32,30 @@ public class Intent implements Parcelable, Cloneable {
     public static final String ACTION_GET_CONTENT = "android.intent.action.GET_CONTENT";
     public static final String ACTION_OPEN_DOCUMENT = "android.intent.action.OPEN_DOCUMENT";
     public static final String ACTION_CHOOSER = "android.intent.action.CHOOSER";
+    public static final String ACTION_OPEN_DOCUMENT_TREE = "android.intent.action.OPEN_DOCUMENT_TREE";
+    public static final String ACTION_CREATE_DOCUMENT = "android.intent.action.CREATE_DOCUMENT";
+    public static final String ACTION_SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE";
+    public static final String ACTION_DELETE = "android.intent.action.DELETE";
+    public static final String ACTION_INSERT = "android.intent.action.INSERT";
+    public static final String ACTION_BOOT_COMPLETED = "android.intent.action.BOOT_COMPLETED";
+    public static final String ACTION_BATTERY_CHANGED = "android.intent.action.BATTERY_CHANGED";
+    public static final String ACTION_BATTERY_LOW = "android.intent.action.BATTERY_LOW";
+    public static final String ACTION_BATTERY_OKAY = "android.intent.action.BATTERY_OKAY";
+    public static final String ACTION_POWER_CONNECTED = "android.intent.action.ACTION_POWER_CONNECTED";
+    public static final String ACTION_POWER_DISCONNECTED = "android.intent.action.ACTION_POWER_DISCONNECTED";
+    public static final String ACTION_SCREEN_ON = "android.intent.action.SCREEN_ON";
+    public static final String ACTION_SCREEN_OFF = "android.intent.action.SCREEN_OFF";
+    public static final String ACTION_USER_PRESENT = "android.intent.action.USER_PRESENT";
+    public static final String ACTION_TIME_TICK = "android.intent.action.TIME_TICK";
+    public static final String ACTION_TIME_CHANGED = "android.intent.action.TIME_SET";
+    public static final String ACTION_DATE_CHANGED = "android.intent.action.DATE_CHANGED";
+    public static final String ACTION_TIMEZONE_CHANGED = "android.intent.action.TIMEZONE_CHANGED";
+    public static final String ACTION_AIRPLANE_MODE_CHANGED = "android.intent.action.AIRPLANE_MODE";
+    public static final String ACTION_HEADSET_PLUG = "android.intent.action.HEADSET_PLUG";
+    public static final String ACTION_LOCALE_CHANGED = "android.intent.action.LOCALE_CHANGED";
+    public static final String ACTION_SHUTDOWN = "android.intent.action.ACTION_SHUTDOWN";
+    public static final String ACTION_PACKAGE_ADDED = "android.intent.action.PACKAGE_ADDED";
+    public static final String ACTION_PACKAGE_REMOVED = "android.intent.action.PACKAGE_REMOVED";
     public static final String CATEGORY_DEFAULT = "android.intent.category.DEFAULT";
     public static final String CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER";
     public static final String CATEGORY_HOME = "android.intent.category.HOME";
@@ -45,6 +69,14 @@ public class Intent implements Parcelable, Cloneable {
     public static final String EXTRA_STREAM = "android.intent.extra.STREAM";
     public static final String EXTRA_INTENT = "android.intent.extra.INTENT";
     public static final int FLAG_GRANT_READ_URI_PERMISSION = 1;
+    public static final int FLAG_GRANT_WRITE_URI_PERMISSION = 2;
+    public static final int FLAG_GRANT_PERSISTABLE_URI_PERMISSION = 64;
+    public static final int FLAG_RECEIVER_FOREGROUND = 268435456;
+    public static final int FLAG_RECEIVER_REGISTERED_ONLY = 1073741824;
+    public static final int FLAG_INCLUDE_STOPPED_PACKAGES = 32;
+    public static final int FLAG_ACTIVITY_NO_ANIMATION = 65536;
+    public static final int FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS = 8388608;
+    public static final int FLAG_ACTIVITY_MULTIPLE_TASK = 134217728;
     public static final int FLAG_ACTIVITY_CLEAR_TASK = 32768;
     public static final int FLAG_ACTIVITY_REORDER_TO_FRONT = 131072;
     public static final int FLAG_ACTIVITY_CLEAR_TOP = 67108864;
@@ -151,6 +183,22 @@ public class Intent implements Parcelable, Cloneable {
         return targetClassName.isEmpty() ? new ComponentName("com.android.intentresolver", "ResolverActivity") : getComponent();
     }
 
+    /** Same action, data, type, component and categories; extras do not count. */
+    public boolean filterEquals(Intent o) {
+        return o != null && java.util.Objects.equals(action, o.action) && java.util.Objects.equals(getDataString(), o.getDataString()) && java.util.Objects.equals(type, o.type)
+            && java.util.Objects.equals(targetPackage, o.targetPackage) && targetClassName.equals(o.targetClassName) && categories.equals(o.categories);
+    }
+
+    public int filterHashCode() { return java.util.Objects.hash(action, getDataString(), type, targetPackage, targetClassName, categories); }
+
+    /** Takes over what this intent does not have yet. */
+    public int fillIn(Intent other, int flags) {
+        if (action == null) action = other.action;
+        if (data == null && type == null) { data = other.data; type = other.type; }
+        if (targetPackage == null) targetPackage = other.targetPackage;
+        return 0;
+    }
+
     public Class<?> getTargetClass() { return targetClass; }
     public String getTargetClassName() { return targetClassName; }
     public Map<String, Object> getExtrasMap() { return extras.labMap(); }
@@ -160,7 +208,8 @@ public class Intent implements Parcelable, Cloneable {
     public void removeExtra(String name) { extras.remove(name); }
     public Intent putExtras(Bundle b) { extras.putAll(b); return this; }
     public Intent putExtras(Intent src) { extras.putAll(src.extras); return this; }
-    public Intent replaceExtras(Bundle b) { extras = new Bundle(b); return this; }
+    public Intent replaceExtras(Bundle b) { extras = b == null ? new Bundle() : new Bundle(b); return this; }
+    public Intent replaceExtras(Intent src) { extras = new Bundle(src.extras); return this; }
 
     public Intent putExtra(String name, String value) { extras.putString(name, value); return this; }
     public Intent putExtra(String name, CharSequence value) { extras.putCharSequence(name, value); return this; }
@@ -186,6 +235,7 @@ public class Intent implements Parcelable, Cloneable {
     public Intent putIntegerArrayListExtra(String name, ArrayList<Integer> value) { extras.putIntegerArrayList(name, value); return this; }
     public Intent putParcelableArrayListExtra(String name, ArrayList<? extends Parcelable> value) { extras.putParcelableArrayList(name, value); return this; }
 
+    public byte[] getByteArrayExtra(String name) { return extras == null ? null : extras.getByteArray(name); }
     public String getStringExtra(String name) { return extras.getString(name); }
     public CharSequence getCharSequenceExtra(String name) { return extras.getCharSequence(name); }
     public int getIntExtra(String name, int defaultValue) { return extras.getInt(name, defaultValue); }

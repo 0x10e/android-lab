@@ -51,12 +51,14 @@ final class LabScreen {
         LabRuntime.ActivityRecord r = LabRuntime.top();
         Activity a = r == null ? null : r.activity;
         StringBuilder sb = new StringBuilder(4096).append('{');
-        LabJson.key(sb, "alive").append(a != null);
+        LabJson.key(sb, "alive").append(a != null || LabBackground.busy());
         LabJson.quote(LabJson.key(sb, "title"), a == null ? LabRuntime.appName : a.labTitle());
         LabJson.quote(LabJson.key(sb, "activity"), r == null ? "" : r.className);
         LabJson.key(sb, "stackDepth").append(LabRuntime.stack.size());
         LabJson.quote(LabJson.key(sb, "orientation"), LabRuntime.landscape ? "landscape" : "portrait");
-        LabJson.key(sb, "background").append(LabRuntime.background);
+        LabJson.key(sb, "background").append(LabRuntime.background || a == null);
+        List<Object> notes = LabNotifications.json();
+        if (!notes.isEmpty()) LabJson.write(LabJson.key(sb, "notifications"), notes);
         LabBar bar = a == null ? new LabBar() : a.labBar;
         LabJson.key(sb, "actionBar").append('{');
         LabJson.key(sb, "visible").append(!bar.hidden);

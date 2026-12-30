@@ -41,6 +41,8 @@ public class CursorWrapper implements Cursor {
     @Override public boolean isClosed() { return mCursor.isClosed(); }
     @Override public void registerContentObserver(ContentObserver observer) { mCursor.registerContentObserver(observer); }
     @Override public void unregisterContentObserver(ContentObserver observer) { mCursor.unregisterContentObserver(observer); }
+    @Override public void setNotificationUri(android.content.ContentResolver cr, android.net.Uri uri) { mCursor.setNotificationUri(cr, uri); }
+    @Override public android.net.Uri getNotificationUri() { return mCursor.getNotificationUri(); }
     @Override public void registerDataSetObserver(DataSetObserver observer) { mCursor.registerDataSetObserver(observer); }
     @Override public void unregisterDataSetObserver(DataSetObserver observer) { mCursor.unregisterDataSetObserver(observer); }
     @Override public boolean getWantsAllOnMoveCalls() { return mCursor.getWantsAllOnMoveCalls(); }

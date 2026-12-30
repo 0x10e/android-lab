@@ -84,6 +84,7 @@ public class RelativeLayout extends ViewGroup {
     public RelativeLayout() { super(); }
     public RelativeLayout(Context context) { super(context); }
     public RelativeLayout(Context context, AttributeSet attrs) { super(context, attrs); }
+    public RelativeLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
     public RelativeLayout(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs); }
 
     public void setGravity(int gravity) { labAttr("android:gravity", LabFormat.gravity(gravity)); }

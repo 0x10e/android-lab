@@ -4,6 +4,7 @@
  * wanted(project)   which libraries the code, the layouts and android-project.json ask for
  * resolve(...)      finds every library they need themselves and picks one version of each, like Gradle: the highest
  * prepare(...)      unpacks, compiles the resources and turns the classes into .dex once; later builds reuse it
+ * forPhone(...)     the class files and resources for the virtual phone
  *
  * Everything is kept in ~/.mobil-lab-android/libs, so the internet is needed only the first time.
  */
@@ -17,6 +18,8 @@ const { sdkLevels, themesOf, parse } = require('./manifest');
 
 const GOOGLE = 'https://dl.google.com/dl/android/maven2/';
 const CENTRAL = 'https://repo.maven.apache.org/maven2/';
+/** Builds libraries straight from GitHub; only asked for com.github.* names Maven Central does not have. */
+const JITPACK = 'https://jitpack.io/';
 
 /** Folder for things every project shares, as a path the Java tools can read. */
 function labHome() {
@@ -65,10 +68,22 @@ const KNOWN = [
     ['com.squareup.picasso', 'com.squareup.picasso:picasso:2.8'],
     ['retrofit2', 'com.squareup.retrofit2:retrofit:2.11.0', 'com.squareup.retrofit2:converter-gson:2.11.0'],
     ['okhttp3', 'com.squareup.okhttp3:okhttp:4.12.0'],
-    ['com.airbnb.lottie', 'com.airbnb.android:lottie:6.6.0']
+    ['com.airbnb.lottie', 'com.airbnb.android:lottie:6.6.0'],
+    ['com.android.volley', 'com.android.volley:volley:1.2.1'],
+    ['com.github.mikephil.charting', 'com.github.PhilJay:MPAndroidChart:v3.1.0'],
+    ['de.hdodenhof.circleimageview', 'de.hdodenhof:circleimageview:3.1.0'],
+    ['org.jsoup', 'org.jsoup:jsoup:1.22.2'],
+    ['com.google.zxing', 'com.google.zxing:core:3.5.3'],
+    ['org.greenrobot.eventbus', 'org.greenrobot:eventbus:3.3.1'],
+    ['io.reactivex.rxjava3.android', 'io.reactivex.rxjava3:rxandroid:3.0.2'],
+    ['io.reactivex.rxjava3', 'io.reactivex.rxjava3:rxjava:3.1.12'],
+    ['com.squareup.moshi', 'com.squareup.moshi:moshi:1.15.2'],
+    ['com.fasterxml.jackson', 'com.fasterxml.jackson.core:jackson-databind:2.18.2'],
+    ['timber.log', 'com.jakewharton.timber:timber:5.0.1'],
+    ['com.facebook.shimmer', 'com.facebook.shimmer:shimmer:0.5.0']
 ];
 const PROCESSORS = [['androidx.room', 'androidx.room:room-compiler:2.6.1']];
-const REFERENCE = /\b(?:androidx|com\.google\.(?:android\.material|gson)|com\.bumptech\.glide|com\.squareup\.picasso|com\.airbnb\.lottie)\.[A-Za-z_][\w.]*|\b(?:retrofit2|okhttp3)\.[A-Za-z_][\w.]*/g;
+const REFERENCE = new RegExp(`(?<![\\w.])(?:androidx|${KNOWN.map(([p]) => p).filter(p => !p.startsWith('androidx.')).map(p => p.replace(/\./g, '\\.')).join('|')})\\.(?:\\*|[A-Za-z_][\\w.]*)`, 'g');
 /** Classes the small built-in stand-ins cover, so simple apps build without the internet and stay tiny. */
 const STAND_INS = /^androidx\.(?:appcompat\.app\.(?:AppCompatActivity|ActionBar)|core\.content\.ContextCompat)\b/;
 const NEEDS_REAL = /\b(?:getSupportFragmentManager|registerForActivityResult|getOnBackPressedDispatcher|setSupportActionBar|getLifecycle|getDelegate|AppCompatDelegate)\b/;
@@ -128,13 +143,14 @@ const plainVersion = (v) => (/^[[(]/.test(v) ? (v.replace(/[[\]()]/g, '').split(
 
 /* ---------- downloads ---------- */
 class LibraryError extends Error {}
+const repositories = (group) => (EXCLUSIVE.test(group) ? [GOOGLE, CENTRAL] : /^com\.github\./.test(group) ? [CENTRAL, JITPACK] : [CENTRAL, GOOGLE]);
 const EXCLUSIVE = /^(?:androidx|com\.android|com\.google\.(?:android|firebase|gms|mlkit))(?:\.|$)/;
 
 async function get(url) {
     for (let attempt = 1; ; attempt++) {
         try {
             const res = await fetch(url, { signal: AbortSignal.timeout(60000), headers: { 'User-Agent': 'android-build-tool' } });
-            if (res.status === 404 || res.status === 403) return null;
+            if ([401, 403, 404].includes(res.status)) return null;
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return Buffer.from(await res.arrayBuffer());
         } catch (e) {
@@ -154,7 +170,7 @@ function fetchFile(home, { group, artifact, version }, ext, log) {
     if (fs.existsSync(missing)) return Promise.resolve(null);
     if (!inFlight.has(file)) {
         inFlight.set(file, (async () => {
-            for (const repo of EXCLUSIVE.test(group) ? [GOOGLE, CENTRAL] : [CENTRAL, GOOGLE]) {
+            for (const repo of repositories(group)) {
                 const data = await get(repo + rel);
                 if (!data) continue;
                 if (ext !== 'pom') {
@@ -224,8 +240,8 @@ function readPom(home, c, log) {
     return poms.get(k);
 }
 
-/** roots: ["group:artifact:version"]. Returns [{ group, artifact, version, type }], the nearest first. */
-async function resolve(home, roots, log) {
+/** roots: ["group:artifact:version"]. Returns [{ group, artifact, version, type }], the nearest first. skip(group, artifact): leaves something out. */
+async function resolve(home, roots, log, skip = () => false) {
     const versions = new Map();
     const start = roots.map((r) => {
         const [group, artifact, version, extra] = r.split('@')[0].split(':');
@@ -251,7 +267,7 @@ async function resolve(home, roots, log) {
                 found.set(name, { group: d.group, artifact: d.artifact, version, packaging: pom.packaging, type: d.type || '' });
                 limits.push(pom.managed);
                 for (const x of pom.dependencies) {
-                    if (x.optional || x.classifier || !['', 'compile', 'runtime'].includes(x.scope)) continue;
+                    if (x.optional || x.classifier || !['', 'compile', 'runtime'].includes(x.scope) || skip(x.group, x.artifact)) continue;
                     const n = `${x.group}:${x.artifact}`;
                     if (d.excluded.has(n) || d.excluded.has(x.group + ':*') || d.excluded.has('*:*')) continue;
                     const v = x.version || pom.managed.get(n) || versions.get(n);
@@ -498,6 +514,43 @@ async function processorJars(coords, log = () => {}) {
     return found.flatMap(f => (f.type === 'jar' ? [f.file] : open(home, f).jars));
 }
 
+/* ---------- the virtual phone ---------- */
+
+/** AndroidX groups that work on the virtual phone as they are; it has its own classes for the others it supports. */
+const PHONE_RUNS = /^androidx\.(?:room|sqlite|collection|arch\.core|concurrent|tracing|exifinterface|documentfile|palette)$/;
+const PHONE_HAS = /^androidx\.(?:activity|annotation|appcompat|cardview|constraintlayout|coordinatorlayout|core|cursoradapter|customview|drawerlayout|fragment|gridlayout|interpolator|lifecycle|loader|localbroadcastmanager|recyclerview|savedstate|startup|swiperefreshlayout|vectordrawable|versionedparcelable|viewpager2?|profileinstaller|emoji2)$/;
+const notForPhone = (group) => EXCLUSIVE.test(group) && !PHONE_RUNS.test(group) && group !== 'com.android.volley' && group !== 'com.google.android.flexbox';
+/** True for libraries that need parts of Android only a phone or an emulator has, Google Play services for example. */
+const needsDevice = (coord) => notForPhone(coord.split(':')[0]) && !PHONE_HAS.test(coord.split(':')[0]) && !/^com\.google\.android\.material:/.test(coord);
+
+/**
+ * The libraries of a project for the virtual phone: { key, jars, libs: [{ pkg, res, symbols }], left }, or null when it needs none.
+ * left: names of libraries that only work on a device.
+ */
+async function forPhone({ roots, dirs = [], log = () => {} }) {
+    const home = labHome();
+    const own = roots.filter(r => !notForPhone(r.split(':')[0]));
+    // Its classes are part of most AndroidX libraries that are left out below.
+    if (own.length && !own.some(r => r.startsWith('androidx.collection:'))) own.push('androidx.collection:collection:1.1.0');
+    const left = roots.filter(needsDevice);
+    const locals = dirs.flatMap(localLibs);
+    if (!own.length && !locals.length) return left.length ? { key: '', jars: [], libs: [], left } : null;
+    fs.mkdirSync(path.join(home, 'libs', 'sets'), { recursive: true });
+    let remote = [];
+    if (own.length) {
+        const file = listFile(home, ['phone', ...own]);
+        try { remote = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { /* first use */ }
+        if (!remote.length || !remote.every(l => fs.existsSync(l.file))) {
+            log(`Looking up libraries: ${own.join(', ')}`);
+            remote = await download(home, await resolve(home, own, log, notForPhone), log);
+            fs.writeFileSync(file, JSON.stringify(remote));
+        }
+    }
+    const all = [...locals, ...remote];
+    const opened = all.map(l => open(home, l));
+    return { key: sha(all.map(l => l.name).join()), jars: opened.flatMap(l => l.jars), libs: opened.filter(l => l.pkg && (l.res || l.symbols)).map(({ pkg, res, symbols }) => ({ pkg, res, symbols })), manifests: opened.filter(l => l.manifest).map(l => ({ pkg: l.pkg, text: l.manifest })), left };
+}
+
 /** Packs a folder of classes into a jar: thousands of single files do not fit on a command line. */
 function jarFolder(dir, file) {
     const list = [];
@@ -507,4 +560,4 @@ function jarFolder(dir, file) {
     return list.length;
 }
 
-module.exports = { wanted, resolve, prepare, prepared, processorJars, labHome, jarFolder, compareVersions, themesOf, LibraryError, KNOWN, PROCESSORS };
+module.exports = { wanted, resolve, forPhone, needsDevice, get, repositories, prepare, prepared, processorJars, labHome, jarFolder, compareVersions, themesOf, LibraryError, KNOWN, PROCESSORS };

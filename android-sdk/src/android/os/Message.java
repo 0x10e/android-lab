@@ -10,6 +10,8 @@ public final class Message {
     public int arg1;
     public int arg2;
     public Object obj;
+    /** Where an answer goes. */
+    public Messenger replyTo;
     private Bundle data;
     private Handler target;
     private Runnable callback;
@@ -74,6 +76,8 @@ public final class Message {
     public Bundle peekData() { return data; }
     public long getWhen() { return when; }
     public void recycle() { }
+    public void setAsynchronous(boolean async) { }
+    public boolean isAsynchronous() { return false; }
 
     public Bundle getData() {
         if (data == null) data = new Bundle();

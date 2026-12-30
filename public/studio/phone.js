@@ -37,6 +37,7 @@
       this.content = this.$('.dev-content');
       this.bar = this.$('.dev-bar');
       this.layer = this.$('.ph-layer');
+      this.shade = new window.StudioShade(this);
       this.actions.addEventListener('click', (e) => { const x = e.target.closest('[data-a]'); if (x) this.action(x.dataset.a, x); });
       this.$('.dev-nav').addEventListener('click', (e) => { const x = e.target.closest('[data-a]'); if (x) this.action(x.dataset.a, x); });
       for (const host of [this.content, this.layer]) {
@@ -96,7 +97,9 @@
       if (a === 'stop') this.stop();
       if (a === 'rotate') { p.landscape = !p.landscape; redo(); }
       if (a === 'dark') { p.dark = !p.dark; redo(); }
-      if (a === 'back') this.send({ type: 'back' });
+      const open = !this.shade.box.hidden;
+      if (a === 'back' || a === 'home' || a === 'recents') this.shade.toggle(false);
+      if (a === 'back' && !open) this.send({ type: 'back' });
       if (a === 'home' && this.running && !this.paused) { this.send({ type: 'home' }); this.homeScreen(true); }
       if (a === 'recents' && this.running && !this.paused) this.resume();
       if (a === 'more') {
@@ -106,9 +109,23 @@
           { label: L('Yazı boyutu', 'Font size'), items: [0.85, 1, 1.15, 1.3, 1.5].map(v => ({ label: `${Math.round(v * 100)}%`, checked: p.fontScale === v, run: set('fontScale', v) })) },
           { label: L('Yakınlık', 'Zoom'), items: [['fit', L('Sığdır', 'Fit')], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, label]) => ({ label, checked: p.zoom === v, run: set('zoom', v) })) }, '-',
           { label: L('Activity’yi yeniden oluştur', 'Recreate the activity'), disabled: !this.running, run: () => this.send({ type: 'recreate' }) },
+          { label: L('Sistem olayı gönder', 'Send a system event'), disabled: !this.running || Boolean(this.paused), items: this.events() },
           { label: L('Uygulama verisini temizle', 'Clear app data'), run: async () => { await api('clearData', { id: this.ws.project.id }).catch(() => {}); this.setRunning(false); this.idle(); } }
         ], { anchor: btn });
       }
+    }
+
+    /** What the system tells apps with a broadcast. */
+    events() {
+      const send = (action, more) => () => this.send({ type: 'system', action: 'android.intent.action.' + action, ...more });
+      const pair = (tr, en, action) => [{ label: L(tr, en) + L(': açık', ': on'), run: send(action, { on: true }) }, { label: L(tr, en) + L(': kapalı', ': off'), run: send(action, { on: false }) }];
+      return [
+        { label: L('Pil', 'Battery'), items: [100, 50, 15, 5].map(level => ({ label: level + '%', run: send('BATTERY_CHANGED', { level }) })) },
+        { label: L('Şarj aleti takıldı', 'Charger connected'), run: send('BATTERY_CHANGED', { on: true }) }, { label: L('Şarj aleti çıkarıldı', 'Charger disconnected'), run: send('BATTERY_CHANGED', { on: false }) }, '-',
+        ...pair('Uçak modu', 'Airplane mode', 'AIRPLANE_MODE'), '-', { label: L('Kulaklık takıldı', 'Headset plugged in'), run: send('HEADSET_PLUG', { on: true }) }, { label: L('Kulaklık çıkarıldı', 'Headset unplugged'), run: send('HEADSET_PLUG', { on: false }) }, '-',
+        { label: L('Ekran kapandı', 'Screen off'), run: send('SCREEN_OFF') }, { label: L('Ekran açıldı', 'Screen on'), run: send('SCREEN_ON') }, '-',
+        { label: L('Telefon açıldı (boot)', 'Phone started (boot)'), run: send('BOOT_COMPLETED') }, { label: L('Saat değiştirildi', 'Time changed'), run: send('TIME_SET') }
+      ];
     }
 
     setRunning(on) { this.running = on; this.actions.querySelector('[data-a=run] .ic').outerHTML = icon(on ? 'refresh' : 'run'); this.actions.querySelector('[data-a=stop]').disabled = !on; this.onState(on); }
@@ -123,7 +140,7 @@
     async start(activity, debug) {
       this.mode = debug;
       const id = this.ws.project.id;
-      this.message(`<i class="av-spinner"></i><p>${L('Derleniyor ve başlatılıyor…', 'Compiling and starting…')}</p>`);
+      this.message(`<i class="av-spinner"></i><p>${L('Derleniyor ve başlatılıyor…', 'Compiling and starting…')}</p><small class="ph-line"></small>`);
       try {
         if (!(await this.beforeRun())) { this.idle(); return false; }
         const r = await api('run', { id, activity, debug, display: this.display() });
@@ -132,12 +149,12 @@
           this.setRunning(false);
           if (r.onlyOnDevice) {
             const first = r.diagnostics.find(d => d.severity === 'error');
-            this.message(`<b class="ph-bad">${L('Bu uygulama gerçek cihaz istiyor', 'This app needs a real device')}</b><p>${L('Kodda hata yok, ama sanal telefon kullandığın bir kütüphaneyi tanımıyor. APK derleyip telefonda veya emülatörde çalıştır.', 'The code is fine, but the virtual phone does not know one of its libraries. Build the APK and run it on a phone or an emulator.')}</p><p><small>${esc(first ? first.message : '')}</small></p><button type="button" class="st-btn" data-p>${L('APK derle', 'Build APK')}</button>`);
+            this.message(`<b class="ph-bad">${L('Bu uygulama gerçek cihaz istiyor', 'This app needs a real device')}</b><p>${L('Kodda hata yok, ama sanal telefon kullandığın bir kütüphaneyi tanımıyor. APK derleyip telefonda veya emülatörde çalıştır.', 'The code is fine, but the virtual phone does not know one of its libraries. Build the APK and run it on a phone or an emulator.')}</p>${(r.left || []).length ? `<p>${esc(r.left.join(', '))}</p>` : ''}<p><small>${esc(first ? first.message : '')}</small></p><button type="button" class="st-btn" data-p>${L('APK derle', 'Build APK')}</button>`);
             this.layer.querySelector('[data-p]').addEventListener('click', () => this.onBuild());
             return false;
           }
           const n = r.diagnostics.filter(d => d.severity === 'error').length;
-          this.message(`<b class="ph-bad">${L(`${n} derleme hatası`, `${n} compile error${n === 1 ? '' : 's'}`)}</b><p>${esc(r.diagnostics[0] ? r.diagnostics[0].message : '')}</p><button type="button" class="st-btn" data-p>${L('Hatalara git', 'Show problems')}</button>`);
+          this.message(`<b class="ph-bad">${L(`${n} derleme hatası`, `${n} compile error${n === 1 ? '' : 's'}`)}</b><p>${esc((r.diagnostics.find(d => d.severity === 'error') || { message: '' }).message)}</p><button type="button" class="st-btn" data-p>${L('Hatalara git', 'Show problems')}</button>`);
           this.layer.querySelector('[data-p]').addEventListener('click', () => this.onCompileError(r.diagnostics));
           this.onCompileError(r.diagnostics);
           return false;
@@ -153,6 +170,8 @@
         return false;
       }
     }
+    /** What happens while the app is being prepared. */
+    preparing(line) { const x = this.layer.querySelector('.ph-line'); if (x) x.textContent = line; }
     /** Forgets everything about the last run. */
     fresh() {
       for (const m of [this.pending, this.sent, this.bitmaps, this.boxes]) m.clear();
@@ -203,6 +222,7 @@
       this.bar.hidden = true;
       this.screen = null;
       this.next = null;
+      this.shade.update(null);
       this.homeScreen(false);
     }
     homeScreen(paused) {
@@ -435,6 +455,7 @@
       if (screen.crashed) { this.crash(screen); return; }
       if (!screen.alive) { this.setRunning(false); this.idle(); return; }
       if (!this.running) return;
+      this.shade.update(screen);
       // Fast animations: at most one picture for every frame of the browser.
       this.next = screen;
       if (this.frame) return;
@@ -473,6 +494,7 @@
     crash(screen) {
       const c = screen.crashed;
       this.setRunning(false);
+      this.shade.update(null);
       this.message(`<b class="ph-bad">${L(`${esc(this.ws.project.name)} durdu`, `${esc(this.ws.project.name)} has stopped`)}</b><p class="ph-ex">${esc(c.message)}</p>${c.file ? `<button type="button" class="st-btn st-primary" data-g>${esc(c.file.split('/').pop())}:${c.line}</button>` : ''}<button type="button" class="st-btn" data-r>${L('Yeniden başlat', 'Restart')}</button>`);
       const g = this.layer.querySelector('[data-g]');
       if (g) g.addEventListener('click', () => this.goTo(c.file, c.line));
@@ -506,7 +528,7 @@
     update(screen, res) {
       const old = this.screen;
       if (!old || !this.renderer || this.renderer.res !== res || !old.tree || !screen.tree || !old.dialog !== !screen.dialog) return false;
-      const rest = (s) => { const { tree, dialog, seq, logs, toasts, stdout, warnings, external, bitmaps, navigated, touch, keep, ...other } = s; const { view, ...box } = dialog || {}; return JSON.stringify([other, box, !view]); };
+      const rest = (s) => { const { tree, dialog, seq, logs, toasts, stdout, warnings, external, bitmaps, navigated, touch, keep, notifications, ...other } = s; const { view, ...box } = dialog || {}; return JSON.stringify([other, box, !view]); };
       if (rest(old) !== rest(screen)) return false;
       const parts = [[this.renderer, old.tree, screen.tree], ...(screen.dialog && screen.dialog.view ? [[this.dialogRenderer, old.dialog.view, screen.dialog.view]] : [])];
       for (const [r, a, b] of parts) {
@@ -546,6 +568,7 @@
         if (!same) { root.classList.add('ph-enter'); }
       } else { this.content.replaceChildren(); }
       this.drawDialog(screen.dialog, make);
+      if (screen.background) this.homeScreen(true);
       this.slide(same);
 
       for (const [k, [t, l]] of scrolls) { const x = this.el.querySelector(`.av-scroll[data-key="${k}"]`); if (x && same) { x.scrollTop = t; x.scrollLeft = l; } }

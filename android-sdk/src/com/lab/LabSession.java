@@ -68,8 +68,8 @@ public final class LabSession {
         // With a debugger the app may stand still on purpose.
         if (anrMs > 0) daemon("lab-watchdog", LabSession::watch);
 
-        handle(init.get("id"), () -> LabRuntime.op(() ->
-            LabRuntime.launch(new Intent(Intent.ACTION_MAIN).setClassName(LabRuntime.packageName, LabRuntime.launcher), null, -1)));
+        handle(init.get("id"), () -> LabRuntime.op(() -> { LabRuntime.startApplication();
+            LabRuntime.launch(LabRuntime.launchIntent(), null, -1); }));
         loop();
     }
 
@@ -172,7 +172,7 @@ public final class LabSession {
         currentId = null;
         write(sb.append('}'));
         // Every activity is finished: the app has closed.
-        if (lastTop == null) Runtime.getRuntime().halt(0);
+        if (lastTop == null && !LabBackground.busy()) Runtime.getRuntime().halt(0);
     }
 
     private static StringBuilder envelope(Object id) {
@@ -232,7 +232,8 @@ public final class LabSession {
     private static boolean isUser(StackTraceElement e) {
         String c = e.getClassName();
         return e.getLineNumber() > 0 && !c.startsWith("android.") && !c.startsWith("androidx.") && !c.startsWith("com.google.android.material.")
-            && !c.startsWith("com.lab.Lab") && !c.startsWith("java.") && !c.startsWith("javax.") && !c.startsWith("jdk.") && !c.startsWith("sun.");
+            && !c.startsWith("com.lab.Lab") && !c.startsWith("java.") && !c.startsWith("javax.") && !c.startsWith("jdk.") && !c.startsWith("sun.")
+            && !c.startsWith("org.json.") && !LabRuntime.isLibrary(c);
     }
 
     private static boolean locate(Map<String, Object> out, StackTraceElement[] trace) {
@@ -269,6 +270,7 @@ public final class LabSession {
         for (Throwable x = t; x != null && !chain.contains(x); x = x.getCause()) chain.add(x);
         Throwable root = chain.get(chain.size() - 1);
         String message = root.getClass().getSimpleName() + (root.getMessage() == null ? "" : ": " + root.getMessage());
+        if ("Stub!".equals(root.getMessage())) message = "Works only on a real phone or the emulator, the virtual phone does not have this / Yalnızca gerçek telefonda veya emülatörde çalışır: " + root.getStackTrace()[0].getClassName() + "." + root.getStackTrace()[0].getMethodName() + "()";
         if (root instanceof StackOverflowError) message += " (sonsuz özyineleme olabilir)";
         if (root instanceof OutOfMemoryError) message += " (bellek doldu, sonsuz döngü olabilir)";
         StringBuilder stack = new StringBuilder();

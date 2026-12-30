@@ -163,6 +163,7 @@ public class Canvas {
         else if (!off()) pen.op("m").add(now.matrix).end();
     }
 
+    public void getMatrix(Matrix ctm) { ctm.set(getMatrix()); }
     public final Matrix getMatrix() { Matrix m = new Matrix(); m.labTransform().setTransform(now.matrix); return m; }
 
     private boolean clip(Shape s, boolean out) {

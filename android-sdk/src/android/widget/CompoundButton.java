@@ -28,6 +28,8 @@ public abstract class CompoundButton extends Button {
         checked = a != null && a.bool("android:checked", false);
     }
 
+    public CompoundButton(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context, attrs, defStyleAttr); }
+
     public CompoundButton(Context context, AttributeSet attrs, int defStyleAttr) {
         this(context, attrs);
     }

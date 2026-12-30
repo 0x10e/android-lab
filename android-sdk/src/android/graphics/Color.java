@@ -35,6 +35,11 @@ public class Color {
     public static int green(int color) { return (color >> 8) & 0xFF; }
     public static int blue(int color) { return color & 0xFF; }
 
+    public static int HSVToColor(int alpha, float[] hsv) { return HSVToColor(hsv) & 0xFFFFFF | alpha << 24; }
+    public static void RGBToHSV(int red, int green, int blue, float[] hsv) { colorToHSV(rgb(red, green, blue), hsv); }
+    public static float luminance(int color) { return 0.2126f * linear(red(color)) + 0.7152f * linear(green(color)) + 0.0722f * linear(blue(color)); }
+    private static float linear(int c) { double v = c / 255.0; return (float) (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }
+
     public static int HSVToColor(float[] hsv) {
         float h = (hsv[0] % 360 + 360) % 360 / 60, v = hsv[2], c = v * hsv[1], x = c * (1 - Math.abs(h % 2 - 1)), m = v - c;
         float r = h < 1 || h >= 5 ? c : h < 2 || h >= 4 ? x : 0;

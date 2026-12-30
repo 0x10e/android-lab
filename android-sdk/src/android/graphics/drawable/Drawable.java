@@ -123,6 +123,38 @@ public abstract class Drawable {
 
     public void setBounds(Rect bounds) { setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom); }
     public final Rect getBounds() { return bounds; }
+    /** What several copies of a drawable share. */
+    public abstract static class ConstantState {
+        public abstract Drawable newDrawable();
+        public Drawable newDrawable(Resources res) { return newDrawable(); }
+        public Drawable newDrawable(Resources res, Resources.Theme theme) { return newDrawable(res); }
+        public abstract int getChangingConfigurations();
+        public boolean canApplyTheme() { return false; }
+    }
+
+    public ConstantState getConstantState() {
+        String xml = labTint == null && getAlpha() == 255 ? labXml() : null;
+        if (xml == null || !xml.startsWith("@drawable/") && !xml.startsWith("@mipmap/")) return null;
+        return new ConstantState() {
+            @Override public Drawable newDrawable() { return labParse(xml); }
+            @Override public int getChangingConfigurations() { return 0; }
+        };
+    }
+
+    public int getChangingConfigurations() { return 0; }
+    public void setChangingConfigurations(int configs) { }
+    public void setDither(boolean dither) { }
+    public void setFilterBitmap(boolean filter) { }
+    public boolean isFilterBitmap() { return true; }
+    public void setAutoMirrored(boolean mirrored) { }
+    public boolean isAutoMirrored() { return false; }
+    public void setHotspot(float x, float y) { }
+    public void setHotspotBounds(int left, int top, int right, int bottom) { }
+    public void jumpToCurrentState() { }
+    public Rect getDirtyBounds() { return getBounds(); }
+    public void getOutline(android.graphics.Outline outline) { outline.setRect(getBounds()); }
+    public static int resolveOpacity(int op1, int op2) { return op1 == op2 ? op1 : PixelFormat.TRANSLUCENT; }
+    public final void copyBounds(Rect bounds) { bounds.set(this.bounds); }
     public final Rect copyBounds() { return new Rect(bounds); }
     protected void onBoundsChange(Rect bounds) { }
 

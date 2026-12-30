@@ -56,6 +56,18 @@ function detectGradleAppId(rootDir) {
     return '';
 }
 
+/** Libraries written in a Gradle file as "group:artifact:version". */
+function gradleLibraries(rootDir) {
+    const out = { dependencies: [], annotationProcessors: [] };
+    for (const name of ['app/build.gradle', 'app/build.gradle.kts']) {
+        const full = path.join(rootDir, name);
+        if (!fs.existsSync(full)) continue;
+        const text = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+        for (const m of text.matchAll(/\b(implementation|api|annotationProcessor)\b\s*\(?\s*["']([\w.-]+:[\w.-]+:[\w.+-]+)(?:@\w+)?["']/g)) out[m[1] === 'annotationProcessor' ? 'annotationProcessors' : 'dependencies'].push(m[2]);
+    }
+    return out;
+}
+
 function detectAndroidProject(startDir) {
     if (!startDir || !fs.existsSync(startDir)) return null;
     let cur = fs.statSync(startDir).isFile() ? path.dirname(startDir) : startDir;
@@ -116,6 +128,7 @@ function buildProjectInfo(rootDir, kind, manifestPath, resDir, srcDir, buildDir)
         : path.join(buildDir, 'app-debug.apk');
 
     const sdk = sdkLevels(manifestText);
+    const gradle = kind === 'gradle' ? gradleLibraries(rootDir) : null;
     const names = (v) => (Array.isArray(v) ? v.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim()) : []);
 
     return {
@@ -129,8 +142,8 @@ function buildProjectInfo(rootDir, kind, manifestPath, resDir, srcDir, buildDir)
         appName: appName || path.basename(rootDir),
         minSdk: sdk.min || Number(meta.minSdk) || 24,
         targetSdk: sdk.target || Number(meta.targetSdk) || 35,
-        dependencies: names(meta.dependencies),
-        annotationProcessors: names(meta.annotationProcessors),
+        dependencies: gradle ? gradle.dependencies : names(meta.dependencies),
+        annotationProcessors: gradle ? gradle.annotationProcessors : names(meta.annotationProcessors),
         launcherActivity: meta.launcherActivity || parsed.launcherActivity || `${packageName}.MainActivity`,
         activities: parsed.activities,
         layouts,
