@@ -10,6 +10,8 @@ public final class LabBar {
     public boolean hidden;
     public boolean up;
     public boolean hideTitle;
+    /** Icon instead of the back arrow, for example the menu icon of a drawer. */
+    public String homeIcon;
     /** The Toolbar given to setSupportActionBar(), if any. */
     public Toolbar toolbar;
 

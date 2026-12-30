@@ -36,6 +36,7 @@ public final class LabMenu implements SubMenu, ContextMenu {
         private boolean enabled = true;
         private boolean checkable;
         private boolean checked;
+        private boolean exclusive;
         private Intent intent;
         private OnMenuItemClickListener listener;
         private View actionView;
@@ -80,7 +81,11 @@ public final class LabMenu implements SubMenu, ContextMenu {
         @Override public Intent getIntent() { return intent; }
         @Override public MenuItem setCheckable(boolean on) { checkable = on; return this; }
         @Override public boolean isCheckable() { return checkable; }
-        @Override public MenuItem setChecked(boolean on) { checked = on; return this; }
+        @Override public MenuItem setChecked(boolean on) {
+            if (on && exclusive) for (Item i : items) if (i.group == group) i.checked = false;
+            checked = on;
+            return this;
+        }
         @Override public boolean isChecked() { return checked; }
         @Override public MenuItem setVisible(boolean on) { visible = on; return this; }
         @Override public boolean isVisible() { return visible; }
@@ -108,7 +113,7 @@ public final class LabMenu implements SubMenu, ContextMenu {
     private void fill(List<Object> list) {
         for (Object o : list) {
             Map<String, Object> m = LabJson.map(o);
-            Item it = item(0, LabJson.integer(m.get("id"), 0), 0, LabRuntime.res.resolve(LabJson.str(m.get("title"))));
+            Item it = item(LabJson.integer(m.get("group"), 0), LabJson.integer(m.get("id"), 0), LabJson.integer(m.get("order"), 0), LabRuntime.res.resolve(LabJson.str(m.get("title"))));
             String icon = LabJson.str(m.get("icon"));
             it.icon = icon.isEmpty() ? null : icon;
             if (!LabJson.str(m.get("showAsAction")).isEmpty()) it.showAsAction = LabJson.str(m.get("showAsAction"));
@@ -116,6 +121,7 @@ public final class LabMenu implements SubMenu, ContextMenu {
             it.visible = !"false".equals(LabJson.str(m.get("visible")));
             it.checkable = "true".equals(LabJson.str(m.get("checkable")));
             it.checked = "true".equals(LabJson.str(m.get("checked")));
+            it.exclusive = "true".equals(LabJson.str(m.get("exclusive")));
             if (m.get("items") instanceof List) {
                 it.sub = new LabMenu(context);
                 it.sub.owner = it;
@@ -130,6 +136,27 @@ public final class LabMenu implements SubMenu, ContextMenu {
         while (at > 0 && items.get(at - 1).order > order) at--;
         items.add(at, it);
         return it;
+    }
+
+    /** The visible items as the screen shows them. */
+    public List<Object> labJson() {
+        List<Object> out = new ArrayList<>();
+        for (Item it : items) {
+            if (!it.visible) continue;
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", it.screenId());
+            m.put("idName", LabRuntime.res.idName(it.id));
+            m.put("title", it.toString());
+            m.put("icon", it.icon);
+            m.put("showAsAction", it.showAsAction);
+            m.put("enabled", it.enabled);
+            m.put("checkable", it.checkable);
+            m.put("checked", it.checked);
+            m.put("group", it.group);
+            m.put("items", it.sub == null ? new ArrayList<>() : it.sub.labJson());
+            out.add(m);
+        }
+        return out;
     }
 
     /** Finds a visible item by its screen id, also in submenus. */
@@ -182,7 +209,7 @@ public final class LabMenu implements SubMenu, ContextMenu {
     @Override public void clear() { items.clear(); }
     @Override public void setGroupVisible(int g, boolean on) { for (Item i : items) if (i.group == g) i.visible = on; }
     @Override public void setGroupEnabled(int g, boolean on) { for (Item i : items) if (i.group == g) i.enabled = on; }
-    @Override public void setGroupCheckable(int g, boolean on, boolean exclusive) { for (Item i : items) if (i.group == g) i.checkable = on; }
+    @Override public void setGroupCheckable(int g, boolean on, boolean exclusive) { for (Item i : items) if (i.group == g) { i.checkable = on; i.exclusive = on && exclusive; } }
     @Override public boolean hasVisibleItems() { for (Item i : items) if (i.visible) return true; return false; }
     @Override public MenuItem findItem(int id) {
         for (Item i : items) {

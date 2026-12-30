@@ -52,14 +52,25 @@
     P(CL, 'layouts', 'constraintLayout', M, '200dp', {}, { container: 1 }),
     P(CARD, 'containers', 'cardView', M, W, { 'app:cardCornerRadius': '12dp', 'app:cardElevation': '4dp' }, { container: 1 }),
     P(RV, 'containers', 'recyclerView', M, '200dp', {}, {}),
+    P('androidx.fragment.app.FragmentContainerView', 'containers', 'fragmentContainer', M, '200dp', {}),
+    P('androidx.viewpager2.widget.ViewPager2', 'containers', 'viewPager', M, '200dp', {}),
+    P('com.google.android.material.bottomnavigation.BottomNavigationView', 'navigation', 'bottomNavigation', M, W, {}),
+    P('com.google.android.material.tabs.TabLayout', 'navigation', 'tabLayout', M, W, {}),
+    P('com.google.android.material.appbar.MaterialToolbar', 'navigation', 'toolbar', M, W, { 'app:title': 'Başlık' }),
+    P('com.google.android.material.navigation.NavigationView', 'navigation', 'navigationView', W, M, { 'android:layout_gravity': 'start' }),
+    P('androidx.drawerlayout.widget.DrawerLayout', 'navigation', 'drawerLayout', M, M, {}, { container: 1 }),
+    P('androidx.coordinatorlayout.widget.CoordinatorLayout', 'layouts', 'coordinatorLayout', M, M, {}, { container: 1 }),
+    P('androidx.swiperefreshlayout.widget.SwipeRefreshLayout', 'containers', 'swipeRefresh', M, '200dp', {}, { container: 1 }),
+    P('com.google.android.material.chip.ChipGroup', 'buttons', 'chipGroup', M, W, {}, { container: 1, children: ['com.google.android.material.chip.Chip', 'com.google.android.material.chip.Chip'] }),
+    P('com.google.android.material.chip.Chip', 'buttons', 'chip', W, W, { 'android:text': 'Chip', 'android:checkable': 'true' }),
     P('com.google.android.material.button.MaterialButton', 'buttons', 'materialButton', W, W, { 'android:text': 'Button' }, {}),
     P('com.google.android.material.floatingactionbutton.FloatingActionButton', 'buttons', 'fab', W, W, { 'android:contentDescription': 'Ekle', 'app:srcCompat': '@android:drawable/ic_input_add' }, {})
   ];
   const CATS = [
     ['common', 'Sık Kullanılan', 'Common'], ['text', 'Metin', 'Text'], ['buttons', 'Düğmeler', 'Buttons'],
-    ['widgets', 'Araçlar', 'Widgets'], ['layouts', 'Yerleşimler', 'Layouts'], ['containers', 'Kapsayıcılar', 'Containers']
+    ['widgets', 'Araçlar', 'Widgets'], ['layouts', 'Yerleşimler', 'Layouts'], ['containers', 'Kapsayıcılar', 'Containers'], ['navigation', 'Gezinme', 'Navigation']
   ];
-  const CONTAINERS = new Set(['LinearLayout', 'FrameLayout', 'RelativeLayout', 'TableLayout', 'TableRow', 'GridLayout', 'ScrollView', 'HorizontalScrollView', 'NestedScrollView', 'RadioGroup', 'ConstraintLayout', 'CardView', 'MaterialCardView', 'CoordinatorLayout', 'AppBarLayout', 'TextInputLayout', 'SwipeRefreshLayout', 'ViewFlipper', 'ViewSwitcher', 'merge']);
+  const CONTAINERS = new Set(['LinearLayout', 'FrameLayout', 'RelativeLayout', 'TableLayout', 'TableRow', 'GridLayout', 'ScrollView', 'HorizontalScrollView', 'NestedScrollView', 'RadioGroup', 'ConstraintLayout', 'CardView', 'MaterialCardView', 'CoordinatorLayout', 'AppBarLayout', 'TextInputLayout', 'SwipeRefreshLayout', 'DrawerLayout', 'NavigationView', 'CollapsingToolbarLayout', 'Toolbar', 'MaterialToolbar', 'ChipGroup', 'TabLayout', 'ViewFlipper', 'ViewSwitcher', 'merge']);
   const SINGLE_CHILD = new Set(['ScrollView', 'HorizontalScrollView', 'NestedScrollView']);
   const TEXTY = ['TextView', 'EditText', 'Button', 'CheckBox', 'RadioButton', 'Switch', 'ToggleButton', 'AutoCompleteTextView', 'Chronometer', 'MaterialButton', 'TextInputEditText', 'SwitchCompat', 'CheckedTextView'];
   const CHECKY = ['CheckBox', 'RadioButton', 'Switch', 'ToggleButton', 'SwitchCompat'];
@@ -74,7 +85,7 @@
   def('layout_width layout_height', 'size', { values: [M, W, '0dp'] });
   def('layout_margin layout_marginTop layout_marginBottom layout_marginStart layout_marginEnd layout_marginLeft layout_marginRight layout_marginHorizontal layout_marginVertical', 'dim', { layout: 1 });
   def('padding paddingTop paddingBottom paddingStart paddingEnd paddingLeft paddingRight paddingHorizontal paddingVertical minWidth minHeight', 'dim');
-  def('layout_gravity', 'flags', { values: G, parents: ['LinearLayout', 'FrameLayout', 'ScrollView', 'CardView', 'TableRow', 'RadioGroup', 'GridLayout'] });
+  def('layout_gravity', 'flags', { values: G, parents: ['LinearLayout', 'FrameLayout', 'ScrollView', 'CardView', 'TableRow', 'RadioGroup', 'GridLayout', 'CoordinatorLayout', 'DrawerLayout', 'AppBarLayout'] });
   def('layout_weight', 'float', { parents: ['LinearLayout', 'TableRow', 'RadioGroup'] });
   def('gravity', 'flags', { values: G, for: [...TEXTY, 'LinearLayout', 'RelativeLayout', 'RadioGroup', 'TableLayout', 'TableRow'] });
   def('orientation', 'enum', { values: ['vertical', 'horizontal'], for: ['LinearLayout', 'RadioGroup', 'GridLayout'] });
@@ -150,6 +161,27 @@
   def('app:cardCornerRadius app:cardElevation app:contentPadding', 'dim', { for: ['CardView'] });
   def('app:cardBackgroundColor', 'color', { for: ['CardView'] });
   def('app:srcCompat', 'drawable', { for: ['ImageView', 'ImageButton', 'FloatingActionButton'] });
+  const NAV = ['BottomNavigationView', 'NavigationRailView', 'NavigationView'];
+  def('name', 'text', { for: ['FragmentContainerView', 'fragment'] });
+  def('app:menu', 'menu', { for: [...NAV, 'Toolbar', 'MaterialToolbar'] });
+  def('app:headerLayout', 'layout', { for: ['NavigationView'] });
+  def('app:labelVisibilityMode', 'enum', { values: ['auto', 'selected', 'labeled', 'unlabeled'], for: NAV });
+  def('app:itemIconTint app:itemTextColor', 'color', { for: NAV });
+  def('app:title app:subtitle', 'string', { for: ['Toolbar', 'MaterialToolbar', 'CollapsingToolbarLayout'] });
+  def('app:titleTextColor app:subtitleTextColor app:navigationIconTint', 'color', { for: ['Toolbar', 'MaterialToolbar'] });
+  def('app:navigationIcon', 'drawable', { for: ['Toolbar', 'MaterialToolbar'] });
+  def('app:titleCentered', 'bool', { for: ['MaterialToolbar'] });
+  def('app:tabMode', 'enum', { values: ['fixed', 'scrollable', 'auto'], for: ['TabLayout'] });
+  def('app:tabTextColor app:tabSelectedTextColor app:tabIndicatorColor', 'color', { for: ['TabLayout'] });
+  def('app:layout_behavior', 'behavior', { parents: ['CoordinatorLayout'], values: ['@string/appbar_scrolling_view_behavior', '@string/bottom_sheet_behavior'] });
+  def('app:layout_scrollFlags', 'flags', { parents: ['AppBarLayout'], values: ['noScroll', 'scroll', 'enterAlways', 'enterAlwaysCollapsed', 'exitUntilCollapsed', 'snap'] });
+  def('app:layout_anchor', 'idref', { parents: ['CoordinatorLayout'] });
+  def('app:layout_anchorGravity', 'flags', { values: G, parents: ['CoordinatorLayout'] });
+  def('app:behavior_peekHeight', 'dim', { parents: ['CoordinatorLayout'] });
+  def('app:behavior_hideable', 'bool', { parents: ['CoordinatorLayout'] });
+  def('checkable', 'bool', { for: ['Chip'] });
+  def('app:closeIconEnabled app:singleSelection app:selectionRequired', 'bool', { for: ['Chip', 'ChipGroup'] });
+  def('app:chipIcon', 'drawable', { for: ['Chip'] });
   def('style', 'style');
   def('theme', 'style');
   def('tools:text', 'string');
@@ -174,7 +206,8 @@
     menu: ['item', 'group'], group: ['item'], item: ['menu'], shape: ['solid', 'corners', 'stroke', 'gradient', 'padding', 'size'], selector: ['item'], 'layer-list': ['item'], vector: ['path', 'group'], ripple: ['item']
   };
   const OTHER_ATTRS = {
-    item: { 'android:id': 'id', 'android:title': 'string', 'android:icon': 'drawable', 'app:showAsAction': ['never', 'ifRoom', 'always', 'withText', 'collapseActionView'], 'android:orderInCategory': 'int', 'android:checkable': 'bool', 'android:enabled': 'bool', 'android:visible': 'bool', 'android:drawable': 'drawable', 'android:state_pressed': 'bool', 'android:state_checked': 'bool', 'android:state_enabled': 'bool', 'android:state_focused': 'bool', 'android:color': 'color', name: 'text' },
+    item: { 'android:id': 'id', 'android:title': 'string', 'android:icon': 'drawable', 'app:showAsAction': ['never', 'ifRoom', 'always', 'withText', 'collapseActionView'], 'android:orderInCategory': 'int', 'android:checkable': 'bool', 'android:checked': 'bool', 'android:enabled': 'bool', 'android:visible': 'bool', 'android:drawable': 'drawable', 'android:state_pressed': 'bool', 'android:state_checked': 'bool', 'android:state_enabled': 'bool', 'android:state_focused': 'bool', 'android:color': 'color', name: 'text' },
+    group: { 'android:id': 'id', 'android:checkableBehavior': ['none', 'single', 'all'], 'android:visible': 'bool', 'android:enabled': 'bool' },
     solid: { 'android:color': 'color' }, corners: { 'android:radius': 'dim', 'android:topLeftRadius': 'dim', 'android:topRightRadius': 'dim', 'android:bottomLeftRadius': 'dim', 'android:bottomRightRadius': 'dim' },
     stroke: { 'android:width': 'dim', 'android:color': 'color', 'android:dashWidth': 'dim', 'android:dashGap': 'dim' }, gradient: { 'android:startColor': 'color', 'android:centerColor': 'color', 'android:endColor': 'color', 'android:angle': ['0', '45', '90', '135', '180', '225', '270', '315'], 'android:type': ['linear', 'radial', 'sweep'], 'android:gradientRadius': 'dim' },
     shape: { 'android:shape': ['rectangle', 'oval', 'line', 'ring'] }, padding: { 'android:left': 'dim', 'android:top': 'dim', 'android:right': 'dim', 'android:bottom': 'dim' }, size: { 'android:width': 'dim', 'android:height': 'dim' },
@@ -192,7 +225,7 @@
   }
 
   function resourceValues(type, res) {
-    const map = { string: ['string'], color: ['color'], dim: ['dimen'], size: ['dimen'], drawable: ['drawable', 'mipmap', 'color'], style: ['style'], array: ['array'], int: ['integer'], bool: ['bool'], layout: ['layout'], idref: ['id'], constraint: ['id'] };
+    const map = { string: ['string'], color: ['color'], dim: ['dimen'], size: ['dimen'], drawable: ['drawable', 'mipmap', 'color'], style: ['style'], array: ['array'], int: ['integer'], bool: ['bool'], layout: ['layout'], menu: ['menu'], idref: ['id'], constraint: ['id'] };
     return (map[type] || []).flatMap(t => (res[t] || []).map(n => `@${t}/${n}`));
   }
 
@@ -313,6 +346,8 @@
   };
   const FRAMEWORK_REF = /^[@?](android:|\*android:|null$|empty$)|^\?/;
   const REF = /^@(\+?)([a-z]+)\/([\w.]+)$/;
+  /** Names that come from the Material and AndroidX libraries. */
+  const LIBRARY_REF = /^@string\/(appbar_scrolling_view_behavior|bottom_sheet_behavior|hide_bottom_view_on_scroll_behavior|side_sheet_behavior)$|^@style\/(Theme|ThemeOverlay|Widget|TextAppearance|ShapeAppearance)\./;
   const DIM = /^-?\d*\.?\d+(dp|dip|sp|px|pt|in|mm)$/;
   const COLOR = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
@@ -334,7 +369,7 @@
         if (ns && ns !== 'xmlns' && ns !== 'xml' && !usesNs.has(ns)) usesNs.set(ns, a);
         if (a.broken || a.name.startsWith('xmlns') || ns === 'tools') continue;
         const m = REF.exec(a.value);
-        if (m && !m[1] && res[m[2]] && !FRAMEWORK_REF.test(a.value)) {
+        if (m && !m[1] && res[m[2]] && !FRAMEWORK_REF.test(a.value) && !LIBRARY_REF.test(a.value)) {
           const known = res[m[2]].includes(m[3]) || res[m[2]].some(x => x.replace(/[.\-]/g, '_') === m[3].replace(/\./g, '_'));
           if (!known) add('error', 'res.missing', val(a), `Kaynak bulunamadı: ${a.value}`, `Resource not found: ${a.value}`, { type: m[2], name: m[3] });
         }

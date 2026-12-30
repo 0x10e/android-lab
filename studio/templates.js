@@ -25,6 +25,7 @@ function shimSources(dir = path.join(asciiPath(__dirname), 'shim')) {
 const list = () => [
     { id: 'empty', tr: ['Boş Activity', 'Bir metin kutusu, bir düğme ve çalışan ilk kodun'], en: ['Empty Activity', 'A text field, a button and your first working code'] },
     { id: 'material', tr: ['Material Ekran', 'AppCompat, ConstraintLayout ve RecyclerView: Android Studio’nun başlangıç düzeni'], en: ['Material Activity', 'AppCompat, ConstraintLayout and RecyclerView, the way Android Studio starts'] },
+    { id: 'sections', tr: ['Alt Menülü Uygulama', 'Fragment, alt menü, ViewModel ve LiveData ile iki bölüm'], en: ['Bottom Menu App', 'Two sections with fragments, a bottom menu, ViewModel and LiveData'] },
     { id: 'login', tr: ['Giriş Ekranı', 'Kullanıcı adı ve şifre kontrolü, ikinci ekrana geçiş'], en: ['Login Screen', 'Username and password check, opens a second screen'] },
     { id: 'calculator', tr: ['Hesap Makinesi', 'İç içe LinearLayout ve ağırlıklı düğme ızgarası'], en: ['Calculator', 'Nested LinearLayouts with a weighted button grid'] },
     { id: 'timer', tr: ['Kronometre', 'Handler ile saniyede bir güncellenen ekran'], en: ['Stopwatch', 'A screen updated every second with a Handler'] },
@@ -851,6 +852,259 @@ public class NotAdapter extends RecyclerView.Adapter<NotAdapter.Holder> {
 }
 `;
 
+const sectionsTheme = materialTheme.replace('.NoActionBar', '');
+const APP_NS = 'xmlns:app="http://schemas.android.com/apk/res-auto"';
+const sectionsLayout = `${HEAD}<LinearLayout ${NS}
+    ${APP_NS}
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/fragment_Alan"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:menu="@menu/menu_alt" />
+
+</LinearLayout>
+`;
+const sectionsMenu = `${HEAD}<menu ${NS}>
+
+    <item
+        android:id="@+id/menu_gorevler"
+        android:icon="@drawable/ic_liste"
+        android:title="Görevler" />
+
+    <item
+        android:id="@+id/menu_ozet"
+        android:icon="@drawable/ic_ozet"
+        android:title="Özet" />
+
+</menu>
+`;
+const sectionsIcon = (d) => `${HEAD}<vector ${NS}
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="${d}" />
+
+</vector>
+`;
+const sectionsTasks = `${HEAD}<LinearLayout ${NS}
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <EditText
+        android:id="@+id/editText_Gorev"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Yeni görev"
+        android:inputType="textCapSentences" />
+
+    <Button
+        android:id="@+id/button_Ekle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Ekle" />
+
+    <ListView
+        android:id="@+id/listView_Gorevler"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:choiceMode="multipleChoice" />
+
+</LinearLayout>
+`;
+const sectionsSummary = `${HEAD}<LinearLayout ${NS}
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/textView_Ozet"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:textSize="24sp" />
+
+    <ProgressBar
+        android:id="@+id/progressBar_Biten"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+</LinearLayout>
+`;
+const sectionsJava = (pkg) => `package ${pkg};
+
+import android.os.Bundle;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+
+public class MainActivity extends AppCompatActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        BottomNavigationView bottomNavigation = findViewById(R.id.bottomNavigation);
+        bottomNavigation.setOnItemSelectedListener(item -> {
+            boolean ozet = item.getItemId() == R.id.menu_ozet;
+            goster(ozet ? new OzetFragment() : new GorevlerFragment());
+            setTitle(item.getTitle());
+            return true;
+        });
+        // Telefon döndürülünce son bölüm kendiliğinden geri gelir
+        if (savedInstanceState == null) bottomNavigation.setSelectedItemId(R.id.menu_gorevler);
+    }
+
+    private void goster(Fragment fragment) {
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.fragment_Alan, fragment)
+                .commit();
+    }
+}
+`;
+const sectionsModel = (pkg) => `package ${pkg};
+
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import java.util.ArrayList;
+import java.util.List;
+
+/** İki bölümün ortak verisi. Telefon döndürülünce kaybolmaz. */
+public class GorevModel extends ViewModel {
+    public static class Gorev {
+        public final String ad;
+        public boolean bitti;
+
+        Gorev(String ad) {
+            this.ad = ad;
+        }
+
+        @Override
+        public String toString() {
+            return ad;
+        }
+    }
+
+    private final MutableLiveData<List<Gorev>> gorevler = new MutableLiveData<>(new ArrayList<>());
+
+    public LiveData<List<Gorev>> getGorevler() {
+        return gorevler;
+    }
+
+    public void ekle(String ad) {
+        List<Gorev> liste = new ArrayList<>(gorevler.getValue());
+        liste.add(new Gorev(ad));
+        gorevler.setValue(liste);
+    }
+
+    public void degistir(int sira) {
+        List<Gorev> liste = gorevler.getValue();
+        liste.get(sira).bitti = !liste.get(sira).bitti;
+        gorevler.setValue(liste);
+    }
+}
+`;
+const sectionsTasksJava = (pkg) => `package ${pkg};
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.ListView;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
+public class GorevlerFragment extends Fragment {
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_gorevler, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        GorevModel model = new ViewModelProvider(requireActivity()).get(GorevModel.class);
+        EditText editText_Gorev = view.findViewById(R.id.editText_Gorev);
+        ListView listView_Gorevler = view.findViewById(R.id.listView_Gorevler);
+
+        view.findViewById(R.id.button_Ekle).setOnClickListener(v -> {
+            String ad = editText_Gorev.getText().toString().trim();
+            if (ad.isEmpty()) {
+                editText_Gorev.setError("Bir görev yaz");
+                return;
+            }
+            model.ekle(ad);
+            editText_Gorev.setText("");
+        });
+        listView_Gorevler.setOnItemClickListener((parent, v, sira, id) -> model.degistir(sira));
+
+        // Liste her değiştiğinde çalışır
+        model.getGorevler().observe(getViewLifecycleOwner(), gorevler -> {
+            listView_Gorevler.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_multiple_choice, gorevler));
+            for (int i = 0; i < gorevler.size(); i++) listView_Gorevler.setItemChecked(i, gorevler.get(i).bitti);
+        });
+    }
+}
+`;
+const sectionsSummaryJava = (pkg) => `package ${pkg};
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
+public class OzetFragment extends Fragment {
+    public OzetFragment() {
+        super(R.layout.fragment_ozet);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        TextView textView_Ozet = view.findViewById(R.id.textView_Ozet);
+        ProgressBar progressBar_Biten = view.findViewById(R.id.progressBar_Biten);
+
+        GorevModel model = new ViewModelProvider(requireActivity()).get(GorevModel.class);
+        model.getGorevler().observe(getViewLifecycleOwner(), gorevler -> {
+            int biten = 0;
+            for (GorevModel.Gorev gorev : gorevler) if (gorev.bitti) biten++;
+            textView_Ozet.setText(gorevler.isEmpty() ? "Henüz görev yok" : "Biten: " + biten + " / " + gorevler.size());
+            progressBar_Biten.setMax(Math.max(1, gorevler.size()));
+            progressBar_Biten.setProgress(biten);
+        });
+    }
+}
+`;
+
 function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
     const base = { multiscreen: 'native-multiscreen', notes: 'native-notes' }[template] || 'native-empty';
     pm.scaffoldProject(dir, { ...opts, template: base });
@@ -887,12 +1141,27 @@ function create(dir, template, opts, { pm, generateLayoutXml, example, lang }) {
         put(layout('satir_not'), materialRow);
         put(path.join(src, 'MainActivity.java'), materialJava(opts.packageName));
         put(path.join(src, 'NotAdapter.java'), materialAdapter(opts.packageName));
+    } else if (template === 'sections') {
+        const res = (folder, n) => { fs.mkdirSync(path.join(dir, 'res', folder), { recursive: true }); return path.join(dir, 'res', folder, n + '.xml'); };
+        put(res('values', 'styles'), sectionsTheme);
+        put(res('values-night', 'styles'), materialThemeNight.replace('.NoActionBar', ''));
+        put(res('menu', 'menu_alt'), sectionsMenu);
+        put(res('drawable', 'ic_liste'), sectionsIcon('M3,13h2v-2L3,11v2zM3,17h2v-2L3,15v2zM3,9h2L5,7L3,7v2zM7,13h14v-2L7,11v2zM7,17h14v-2L7,15v2zM7,7v2h14L21,7L7,7z'));
+        put(res('drawable', 'ic_ozet'), sectionsIcon('M5,9.2h3L8,19L5,19zM10.6,5h2.8v14h-2.8zM16.2,13L19,13v6h-2.8z'));
+        put(layout('activity_main'), sectionsLayout);
+        put(layout('fragment_gorevler'), sectionsTasks);
+        put(layout('fragment_ozet'), sectionsSummary);
+        put(path.join(src, 'MainActivity.java'), sectionsJava(opts.packageName));
+        put(path.join(src, 'GorevModel.java'), sectionsModel(opts.packageName));
+        put(path.join(src, 'GorevlerFragment.java'), sectionsTasksJava(opts.packageName));
+        put(path.join(src, 'OzetFragment.java'), sectionsSummaryJava(opts.packageName));
     } else if (template === 'example' && example) {
         importExample({ dir, src, layout, put, opts, example, generateLayoutXml });
         return;
     }
     if (lang !== 'en') return;
-    for (const f of [...fs.readdirSync(src).map(n => path.join(src, n)), ...fs.readdirSync(path.join(dir, 'res', 'layout')).map(n => path.join(dir, 'res', 'layout', n)), path.join(dir, 'res', 'values', 'strings.xml')]) {
+    const inRes = (folder) => (fs.existsSync(path.join(dir, 'res', folder)) ? fs.readdirSync(path.join(dir, 'res', folder)).filter(n => n.endsWith('.xml')).map(n => path.join(dir, 'res', folder, n)) : []);
+    for (const f of [...fs.readdirSync(src).map(n => path.join(src, n)), ...inRes('layout'), ...inRes('menu'), ...inRes('drawable'), path.join(dir, 'res', 'values', 'strings.xml')]) {
         const name = path.basename(f, path.extname(f));
         put(f, toEnglish(fs.readFileSync(f, 'utf8'), [`>${esc(opts.appName)}<`]));
         const renamed = toEnglish(name);
@@ -962,7 +1231,30 @@ const RES = {
     selector: ['drawable', () => `${HEAD}<selector ${NS}>\n\n    <item\n        android:drawable="@color/colorPrimaryDark"\n        android:state_pressed="true" />\n\n    <item android:drawable="@color/colorPrimary" />\n\n</selector>\n`],
     vector: ['drawable', () => `${HEAD}<vector ${NS}\n    android:width="24dp"\n    android:height="24dp"\n    android:viewportWidth="24"\n    android:viewportHeight="24">\n\n    <path\n        android:fillColor="#FF0E6042"\n        android:pathData="M12,2L2,7l10,5l10,-5zM2,17l10,5l10,-5M2,12l10,5l10,-5" />\n\n</vector>\n`]
 };
+const fragmentLayout = (n) => 'fragment_' + n.replace(/Fragment$/, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const JAVA = {
+    fragment: (pkg, n) => `package ${pkg};
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+public class ${n} extends Fragment {
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.${fragmentLayout(n)}, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+    }
+}
+`,
     class: (pkg, n) => `package ${pkg};\n\npublic class ${n} {\n\n    public ${n}() {\n    }\n}\n`,
     interface: (pkg, n) => `package ${pkg};\n\npublic interface ${n} {\n}\n`,
     enum: (pkg, n) => `package ${pkg};\n\npublic enum ${n} {\n}\n`,
@@ -1071,7 +1363,7 @@ function addItem(project, kind, rawName, { pm, folder = '' }) {
     const name = rawName.trim().replace(/\.(java|xml)$/i, '');
     if (kind === 'activity' || JAVA[kind]) {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || JAVA_KEYWORDS.has(name)) return { error: 'bad-class-name' };
-        const cls = name[0].toUpperCase() + name.slice(1);
+        const cls = name[0].toUpperCase() + name.slice(1) + (kind === 'fragment' && !/Fragment$/.test(name) ? 'Fragment' : '');
         const srcRel = path.relative(project.rootDir, project.srcDir).split(path.sep).join('/');
         let pkg = project.packageName;
         if (folder && folder.startsWith(srcRel + '/')) {
@@ -1088,7 +1380,12 @@ function addItem(project, kind, rawName, { pm, folder = '' }) {
         if (fs.existsSync(file)) return { error: 'exists', path: cls + '.java' };
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JAVA[kind](pkg, cls), 'utf8');
-        return { files: [file] };
+        if (kind !== 'fragment') return { files: [file] };
+        if (pkg !== project.packageName) fs.writeFileSync(file, JAVA[kind](pkg, cls).replace('\nimport android.os', `\nimport ${project.packageName}.R;\nimport android.os`), 'utf8');
+        const xml = path.join(project.resDir, 'layout', fragmentLayout(cls) + '.xml');
+        fs.mkdirSync(path.dirname(xml), { recursive: true });
+        if (!fs.existsSync(xml)) fs.writeFileSync(xml, RES.layout[1](cls, {}), 'utf8');
+        return { files: [xml, file] };
     }
     const [resKind, root] = kind.split(':');
     if (!RES[resKind]) return { error: 'bad-kind' };

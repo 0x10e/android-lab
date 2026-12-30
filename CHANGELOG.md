@@ -2,6 +2,13 @@
 
 ## 2026-12-30
 
+- The virtual phone runs apps with several sections (site and VS Code):
+  - Fragments with the real life cycle, back stack, arguments, results and rotation; `DialogFragment`, `FragmentContainerView`.
+  - `BottomNavigationView`, `NavigationRailView`, `TabLayout`, `ViewPager2`, `DrawerLayout` with `NavigationView`, `Toolbar` with menus, `CoordinatorLayout`, app bars, bottom sheets, chips and pull to refresh. Pages and side menus follow the finger.
+  - `ViewModel`, `LiveData` and the other life cycle classes.
+  - The title bar shows the back arrow, the subtitle and the colour set in code. Lists with `simple_list_item_multiple_choice` show their check boxes.
+  - New template "Bottom Menu App", a "Fragment" entry in the New menu, and the new widgets in the designer.
+
 - Apps now work on a real phone the way they do with Android Studio. Extension **v3.4.0**, same builder on the site:
   - Fixed the first rows of the screen being hidden behind the title bar, and the last ones behind the gesture bar, on Android 15 and later.
   - Real libraries without Gradle: AndroidX, Material, Room (with its code generator), Gson, Glide, Retrofit and others are found from the code and layouts, downloaded once, checked and added to the APK with their resources, manifest entries and native code. Before, such projects could not be built here.

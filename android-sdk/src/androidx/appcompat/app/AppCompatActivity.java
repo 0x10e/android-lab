@@ -1,12 +1,19 @@
 package androidx.appcompat.app;
 
 import android.view.MenuItem;
-import androidx.activity.ComponentActivity;
+import androidx.fragment.app.FragmentActivity;
 import androidx.appcompat.widget.Toolbar;
 import com.lab.LabRuntime;
 
-public class AppCompatActivity extends ComponentActivity {
+public class AppCompatActivity extends FragmentActivity {
     private ActionBar supportActionBar;
+
+    public AppCompatActivity() {
+    }
+
+    public AppCompatActivity(int contentLayoutId) {
+        super(contentLayoutId);
+    }
 
     public ActionBar getSupportActionBar() {
         if (supportActionBar == null) supportActionBar = ActionBar.labCreate(this);

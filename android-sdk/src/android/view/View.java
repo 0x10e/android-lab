@@ -58,6 +58,8 @@ public class View {
     private final Context context;
     private final Map<String, String> labAttrs = Collections.synchronizedMap(new LinkedHashMap<>());
     private String labTag;
+    /** False for the view of a fragment, which keeps its own state. */
+    public boolean labSaveFromParent = true;
     private int labQuiet;
     private int labChanges;
     private int id = NO_ID;
@@ -223,6 +225,11 @@ public class View {
         labPut(key, value);
     }
 
+    /** For helper classes that are not views themselves. */
+    public final void labMark(String key, String value) {
+        labAttr(key, value);
+    }
+
     /** Same, for the few setters Android allows from any thread. */
     protected final void labPut(String key, String value) {
         if (labQuiet > 0) return;
@@ -319,6 +326,15 @@ public class View {
 
     public final void labSetParent(ViewParent p) {
         parent = p;
+    }
+
+    /** More fields for the screen: tabs, menu entries, pages ... */
+    public void labExtra(Map<String, Object> out) {
+    }
+
+    /** An event only this kind of view understands; false when it does not. */
+    public boolean labEvent(String type, Map<String, Object> e) {
+        return false;
     }
 
     /** One layout pass; true when a callback ran that may have changed the tree. */

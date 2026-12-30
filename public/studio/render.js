@@ -88,6 +88,7 @@
       }
       // Material libraries paint buttons, fields and switches with the main colour.
       if (chain.some(c => /Material3|MaterialComponents/.test(c.parent)) && chain.some(c => c.items.colorPrimary)) t.accent = t.primary;
+      t.material3 = chain.some(c => /Material3/.test(c.parent));
       this.theme = t;
     }
     nameLists() { return Object.fromEntries(Object.entries(this.names).map(([k, v]) => [k, [...v]])); }
@@ -97,19 +98,30 @@
       if (/^@android:string\//.test(v || '')) return { ok: 'Tamam', cancel: 'İptal', yes: 'Tamam', no: 'İptal' }[v.slice(16)] || v.slice(16);
       return String(v == null ? '' : v).replace(/\\n/g, '\n').replace(/\\(['"@?])/g, '$1');
     }
-    /** Returns a CSS colour or ''. */
-    color(v, depth = 0) {
+    /** Returns a CSS colour or ''. state picks the entry of a colour list in res/color. */
+    color(v, depth = 0, state = {}) {
       if (!v || depth > 6) return '';
       const s = String(v).trim();
       if (s[0] === '#') return toCss(s);
       let m = /^@color\/([\w.]+)$/.exec(s);
+      if (m && this.values.color[m[1]] === undefined) return this.stateColor(m[1], depth, state);
       if (m) return this.color(this.values.color[m[1]], depth + 1);
       m = /^@android:color\/(\w+)$/.exec(s);
       if (m) return toCss(ANDROID_COLORS[m[1]] || '');
       if (/^\?.*colorPrimaryDark$/.test(s)) return this.theme.primaryDark;
       if (/^\?.*colorPrimary$/.test(s)) return this.theme.primary;
       if (/^\?.*(colorAccent|colorSecondary)$/.test(s)) return this.theme.accent;
+      if (/^\?.*colorOn(Primary|Secondary)$/.test(s)) return '#ffffff';
+      if (/^\?.*colorOn(Surface|Background)$/.test(s)) return 'var(--an-text)';
+      if (/^\?.*(colorSurface|colorBackground)$/.test(s)) return 'var(--an-surface)';
       return '';
+    }
+    stateColor(name, depth, state) {
+      const w = this.where.get('color/' + name);
+      const f = w && this.files.get(w.path);
+      const { root } = f && f.text ? X.parse(f.text) : { root: null };
+      const pick = root && root.children.find(it => it.attrs.filter(a => a.name.startsWith('android:state_')).every(a => String(Boolean(state[a.name.slice(14)])) === a.value));
+      return pick ? this.color(X.getAttr(pick, 'android:color'), depth + 1) : '';
     }
     dim(v, fontScale = 1) {
       if (v == null || v === '') return null;
@@ -209,10 +221,15 @@
     return `<svg viewBox="0 0 24 24" width="24" height="24"><path d="${P[key]}" fill="currentColor"/></svg>`;
   }
 
-  const TEXT_TAGS = new Set(['TextView', 'Button', 'MaterialButton', 'CheckBox', 'RadioButton', 'Switch', 'SwitchCompat', 'SwitchMaterial', 'ToggleButton', 'Chronometer', 'CheckedTextView', 'AppCompatButton', 'AppCompatTextView', 'TextClock', 'MaterialTextView']);
+  const TEXT_TAGS = new Set(['TextView', 'Button', 'MaterialButton', 'CheckBox', 'RadioButton', 'Switch', 'SwitchCompat', 'SwitchMaterial', 'ToggleButton', 'Chronometer', 'CheckedTextView', 'AppCompatButton', 'AppCompatTextView', 'TextClock', 'MaterialTextView', 'ExtendedFloatingActionButton']);
   const EDIT_TAGS = new Set(['EditText', 'AutoCompleteTextView', 'TextInputEditText', 'AppCompatEditText', 'MultiAutoCompleteTextView']);
   const CHECK_TAGS = { CheckBox: 'check', RadioButton: 'radio', Switch: 'switch', SwitchCompat: 'switch', SwitchMaterial: 'switch', ToggleButton: 'toggle', MaterialCheckBox: 'check', MaterialSwitch: 'switch' };
-  const FLEX = new Set(['LinearLayout', 'RadioGroup', 'AppBarLayout', 'TextInputLayout', 'ChipGroup', 'BottomNavigationView']);
+  const FLEX = new Set(['LinearLayout', 'RadioGroup', 'AppBarLayout', 'TextInputLayout', 'Toolbar', 'MaterialToolbar']);
+  /** Library classes that look like a plain widget. */
+  const SAME = {
+    AppCompatTextView: 'TextView', MaterialTextView: 'TextView', AppCompatButton: 'Button', AppCompatEditText: 'EditText', AppCompatImageView: 'ImageView', ShapeableImageView: 'ImageView', AppCompatImageButton: 'ImageButton',
+    AppCompatCheckBox: 'CheckBox', MaterialCheckBox: 'CheckBox', AppCompatRadioButton: 'RadioButton', MaterialRadioButton: 'RadioButton', AppCompatSpinner: 'Spinner', LinearLayoutCompat: 'LinearLayout', FragmentContainerView: 'FrameLayout', fragment: 'FrameLayout'
+  };
   const REL = new Set(['RelativeLayout', 'ConstraintLayout']);
   /** Width in whole pixels, rounded up as Android does: offsetWidth can round down, and then the text wraps. */
   const wide = (el) => { const w = parseFloat(getComputedStyle(el).width); return el.offsetWidth && w ? Math.max(el.offsetWidth, Math.ceil(w - 0.01)) : el.offsetWidth; };
@@ -234,9 +251,11 @@
     }
 
     a(node, k) { return node.attrs['android:' + k]; }
+    /** The Android class that says how a view looks: for a class of the app, the one it extends. */
+    tagOf(node) { const t = node.base || short(node.tag); return SAME[t] || t; }
 
     view(node, parent, parentTag) {
-      const tag = short(node.tag);
+      const tag = this.tagOf(node);
       const el = document.createElement('div');
       el.className = 'av av-' + tag.replace(/[^\w]/g, '');
       el.dataset.key = node.key;
@@ -258,7 +277,7 @@
       if (bg) this.background(el, bg, node);
       const tint = this.res.color(get('backgroundTint'));
       // The stock button keeps its inset shape when it is tinted (see android.css).
-      if (tint && !bg && /^(Button|MaterialButton|AppCompatButton|ToggleButton)$/.test(tag)) s.setProperty('--btn', tint);
+      if (tint && !bg && /^(Button|MaterialButton|ExtendedFloatingActionButton|ToggleButton)$/.test(tag)) s.setProperty('--btn', tint);
       else if (tint) s.background = tint;
       const pad = this.padding(node);
       if (pad) for (const [side, v] of Object.entries(pad)) s['padding' + side] = v + 'px';
@@ -377,8 +396,9 @@
     }
 
     vertical(node) {
-      const t = short(node.tag);
+      const t = this.tagOf(node);
       const o = this.a(node, 'orientation');
+      if (/Toolbar$/.test(t)) return false;
       if (t === 'LinearLayout') return o === 'vertical';
       return o !== 'horizontal';
     }
@@ -421,6 +441,14 @@
       const kids = () => { for (const c of node.children) el.appendChild(this.view(c, node, tag)); };
       const send = (ev) => { if (!this.design && this.onEvent) this.onEvent({ ...ev, key: node.key }); };
 
+      if (Renderer.widgets[tag]) {
+        s.display = FLEX.has(tag) ? 'flex' : 'grid';
+        if (tag === 'AppBarLayout') s.flexDirection = 'column';
+        else if (s.display === 'grid') { s.gridTemplate = 'minmax(0,1fr) / minmax(0,1fr)'; if (node._h === 'wrap') s.gridTemplateRows = 'auto'; }
+        if (/^(TabLayout|NavigationRailView|BottomNavigationView|Chip|ChipGroup)$/.test(tag)) s.display = 'flex';
+        Renderer.widgets[tag].call(this, el, node, { get, dim, kids, send });
+        return;
+      }
       if (CHECK_TAGS[tag]) { this.checkable(el, node, tag, get); return; }
       if (EDIT_TAGS.has(tag)) {
         this.textStyle(el, node, get);
@@ -491,7 +519,7 @@
       if (REL.has(tag)) { el.classList.add('av-rel'); s.display = 'block'; kids(); return; }
       if (tag === 'TableLayout') {
         s.display = 'grid';
-        const cols = Math.max(1, ...node.children.map(r => (short(r.tag) === 'TableRow' ? r.children.reduce((n, c) => n + num(c.attrs['android:layout_span'], 1), 0) : 1)));
+        const cols = Math.max(1, ...node.children.map(r => (this.tagOf(r) === 'TableRow' ? r.children.reduce((n, c) => n + num(c.attrs['android:layout_span'], 1), 0) : 1)));
         const st = get('stretchColumns') || '';
         const stretch = (i) => st === '*' || st.split(',').map(x => x.trim()).includes(String(i));
         s.gridTemplateColumns = Array.from({ length: cols }, (_, i) => (stretch(i) ? 'auto' : 'max-content')).join(' ');
@@ -590,7 +618,11 @@
         const row = (inner, i) => {
           const r = document.createElement('div');
           r.className = 'av-row' + (node.checkedItems && node.checkedItems.includes(i) ? ' av-row-on' : '');
-          if (typeof inner === 'string') { r.textContent = inner; r.classList.add('av-row-text'); } else r.appendChild(inner);
+          if (typeof inner === 'string') {
+            r.textContent = inner;
+            r.classList.add('av-row-text');
+            if (node.mark) { const on = r.classList.contains('av-row-on'); r.classList.remove('av-row-on'); r.insertAdjacentHTML('beforeend', node.mark === 'tick' ? `<b class="av-tick">${on ? '✓' : ''}</b>` : `<i class="av-${node.mark}${on ? ' av-on' : ''}"></i>`); }
+          } else r.appendChild(inner);
           if (tag !== 'RecyclerView') { r.dataset.pos = i; r.dataset.list = node.key; }
           el.appendChild(r);
         };
@@ -659,7 +691,7 @@
       const entry = this.nodes.get(el.dataset.key);
       if (!entry) return;
       const { node } = entry;
-      const constraint = short(node.tag) === 'ConstraintLayout';
+      const constraint = this.tagOf(node) === 'ConstraintLayout';
       const cs = getComputedStyle(el);
       const pl = parseFloat(cs.paddingLeft);
       const pt = parseFloat(cs.paddingTop);
@@ -802,5 +834,6 @@
   }
   const pct = (v, max, min) => { const a = num(min); const m = num(max, 100); return Math.max(0, Math.min(100, ((num(v) - a) / ((m - a) || 1)) * 100)); };
 
+  Renderer.widgets = {}; // filled by widgets.js
   window.StudioRender = { Resources, Renderer, CHECK_TAGS, EDIT_TAGS, androidString };
 })();

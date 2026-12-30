@@ -1,5 +1,6 @@
 package androidx.appcompat.widget;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -11,11 +12,14 @@ import com.lab.LabFormat;
 import com.lab.LabMenu;
 import com.lab.LabRuntime;
 
+import java.util.Map;
+
 public class Toolbar extends ViewGroup {
     private CharSequence title;
     private CharSequence subtitle;
     private LabMenu menu;
     private OnMenuItemClickListener menuListener;
+    private OnClickListener navigationListener;
 
     public interface OnMenuItemClickListener {
         boolean onMenuItemClick(MenuItem item);
@@ -49,10 +53,32 @@ public class Toolbar extends ViewGroup {
     public void setNavigationIcon(int resId) { labAttr("app:navigationIcon", resId == 0 ? null : LabRuntime.res.ref(resId)); }
     public void setNavigationIcon(Drawable icon) { labAttr("app:navigationIcon", icon == null ? null : icon.labXml()); }
 
-    /** The renderer sends a click on the toolbar itself for the navigation icon. */
-    public void setNavigationOnClickListener(OnClickListener listener) {
-        setOnClickListener(listener);
+    public final void labNavigationIcon(String icon) { labAttr("app:navigationIcon", icon); }
+    public void setNavigationOnClickListener(OnClickListener listener) { navigationListener = listener; }
+    public void setTitleCentered(boolean titleCentered) { }
+
+    @Override
+    public void labExtra(Map<String, Object> out) {
+        Activity a = LabRuntime.activityOf(getContext());
+        boolean support = a != null && a.labBar.toolbar == this;
+        String icon = labSnapshot().get("app:navigationIcon");
+        if (icon == null && support && a.labBar.up) icon = a.labBar.homeIcon != null ? a.labBar.homeIcon : "@lab/back";
+        out.put("nav", icon == null ? "" : icon);
+        out.put("hideTitle", support && a.labBar.hideTitle);
+        LabMenu m = support ? a.labMenu() : menu;
+        out.put("menu", m == null ? new java.util.ArrayList<>() : m.labJson());
     }
+
+    @Override
+    public boolean labEvent(String type, Map<String, Object> e) {
+        if (!type.equals("nav")) return super.labEvent(type, e);
+        Activity a = LabRuntime.activityOf(getContext());
+        if (navigationListener != null) navigationListener.onClick(this);
+        else if (a != null && a.labBar.toolbar == this) a.labMenuClick(new LabMenu(a).add(0, android.R.id.home, 0, a.getTitle()));
+        return true;
+    }
+
+    @Override protected int labWrap(boolean horizontal) { return horizontal ? super.labWrap(true) : Math.max(super.labWrap(false), Math.round(56 * LabFormat.DENSITY)); }
 
     public Menu getMenu() {
         if (menu == null) menu = new LabMenu(getContext());

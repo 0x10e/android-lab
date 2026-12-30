@@ -89,7 +89,7 @@
       body.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { d.close(); const x = list.find(q => q.id === b.dataset.v); Welcome.wizard(app, { exampleId: x.id, name: x.title.replace(/^[\d.\-–\s]+/, '').slice(0, 40) }); } });
     }
   };
-  const card = (t, on) => { const [name, text] = prefs.lang === 'en' ? t.en : t.tr; const ic = { empty: 'file', login: 'pin', calculator: 'resources', timer: 'history', multiscreen: 'split', notes: 'todo', database: 'database', material: 'design' }[t.id] || 'file'; return `<button type="button" class="tpl${on ? ' st-on' : ''}" data-tpl="${t.id}" role="radio" aria-checked="${Boolean(on)}">${icon(ic, 22)}<b>${esc(name)}</b><small>${esc(text)}</small></button>`; };
+  const card = (t, on) => { const [name, text] = prefs.lang === 'en' ? t.en : t.tr; const ic = { empty: 'file', login: 'pin', calculator: 'resources', timer: 'history', multiscreen: 'split', notes: 'todo', database: 'database', material: 'design', sections: 'split' }[t.id] || 'file'; return `<button type="button" class="tpl${on ? ' st-on' : ''}" data-tpl="${t.id}" role="radio" aria-checked="${Boolean(on)}">${icon(ic, 22)}<b>${esc(name)}</b><small>${esc(text)}</small></button>`; };
   const slug = (s) => s.toLocaleLowerCase('tr').replace(/[ığüşöç]/g, c => ({ ı: 'i', ğ: 'g', ü: 'u', ş: 's', ö: 'o', ç: 'c' }[c])).replace(/[^a-z0-9]/g, '').replace(/^\d+/, '');
   function ago(t) {
     const m = Math.round((Date.now() - t) / 60000);

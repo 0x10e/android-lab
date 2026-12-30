@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -58,6 +59,8 @@ final class LabScreen {
         LabJson.key(sb, "visible").append(!bar.hidden);
         LabJson.quote(LabJson.key(sb, "subtitle"), bar.subtitle);
         LabJson.key(sb, "homeAsUp").append(bar.up);
+        LabJson.quote(LabJson.key(sb, "homeIcon"), bar.homeIcon);
+        LabJson.key(sb, "hideTitle").append(bar.hideTitle);
         LabJson.quote(LabJson.key(sb, "background"), bar.background);
         LabJson.key(sb, "toolbar").append(bar.toolbar == null ? "null" : bar.toolbar.labKey());
         sb.append('}');
@@ -66,38 +69,16 @@ final class LabScreen {
         if (root == null) sb.append("null");
         else if (a.labContent().getChildCount() > 1) node(sb, a.labContent());
         else node(sb, root);
-        LabJson.key(sb, "menu").append('[');
+        List<Object> menu = new ArrayList<>();
         if (a != null) {
-            boolean[] first = {true};
-            menu(sb, a.labMenu(), first);
+            if (a.labMenu() != null) menu.addAll(a.labMenu().labJson());
             for (View v : new ArrayList<>(keys.values()))
-                if (v instanceof Toolbar && v != bar.toolbar) menu(sb, ((Toolbar) v).labMenu(), first);
+                if (v instanceof Toolbar && v != bar.toolbar && ((Toolbar) v).labMenu() != null) menu.addAll(((Toolbar) v).labMenu().labJson());
         }
-        sb.append(']');
+        LabJson.write(LabJson.key(sb, "menu"), menu);
         LabJson.key(sb, "dialog");
         dialog(sb, LabRuntime.topDialog());
         return sb.append('}').toString();
-    }
-
-    private static void menu(StringBuilder sb, LabMenu m, boolean[] first) {
-        if (m == null) return;
-        for (LabMenu.Item it : m.items) {
-            if (!it.isVisible()) continue;
-            if (!first[0]) sb.append(',');
-            first[0] = false;
-            sb.append('{');
-            LabJson.key(sb, "id").append(it.screenId());
-            LabJson.quote(LabJson.key(sb, "idName"), LabRuntime.res.idName(it.getItemId()));
-            LabJson.quote(LabJson.key(sb, "title"), it.getTitle());
-            LabJson.quote(LabJson.key(sb, "icon"), it.icon);
-            LabJson.quote(LabJson.key(sb, "showAsAction"), it.showAsAction);
-            LabJson.key(sb, "enabled").append(it.isEnabled());
-            LabJson.key(sb, "checkable").append(it.isCheckable());
-            LabJson.key(sb, "checked").append(it.isChecked());
-            LabJson.key(sb, "items").append('[');
-            menu(sb, it.sub, new boolean[]{true});
-            sb.append("]}");
-        }
     }
 
     private static void dialog(StringBuilder sb, Dialog d) {
@@ -115,6 +96,7 @@ final class LabScreen {
         LabJson.quote(LabJson.key(sb, "negative"), al == null ? "" : al.text(-2));
         LabJson.quote(LabJson.key(sb, "neutral"), al == null ? "" : al.text(-3));
         LabJson.write(LabJson.key(sb, "items"), al == null ? new ArrayList<>() : al.items);
+        LabJson.key(sb, "sheet").append(d.labIsSheet());
         LabJson.key(sb, "cancelable").append(d.labCancelable());
         LabJson.quote(LabJson.key(sb, "choice"), al == null ? "none" : al.choice);
         LabJson.write(LabJson.key(sb, "checked"), al == null ? new ArrayList<>() : al.checked);
@@ -141,6 +123,9 @@ final class LabScreen {
         LabJson.key(sb, "hasClick").append(v.hasOnClickListeners() || v.labTouchable());
         LabJson.key(sb, "hasLongClick").append(v.labLongClickable());
         if (v.isFocused()) LabJson.key(sb, "focused").append(true);
+        Map<String, Object> extra = new LinkedHashMap<>();
+        v.labExtra(extra);
+        for (Map.Entry<String, Object> e : extra.entrySet()) LabJson.write(LabJson.key(sb, e.getKey()), e.getValue());
         List<View> rows = null;
         if (v instanceof AdapterView) {
             AdapterView<?> av = (AdapterView<?>) v;
@@ -148,6 +133,8 @@ final class LabScreen {
             if (v instanceof Spinner) LabJson.key(sb, "selected").append(av.getSelectedItemPosition());
             if (v instanceof AbsListView && ((AbsListView) v).getChoiceMode() != 0)
                 LabJson.write(LabJson.key(sb, "checkedItems"), ((AbsListView) v).labChecked());
+            if (v instanceof AbsListView && av.getAdapter() instanceof android.widget.ArrayAdapter && !((android.widget.ArrayAdapter<?>) av.getAdapter()).labMark().isEmpty())
+                LabJson.quote(LabJson.key(sb, "mark"), ((android.widget.ArrayAdapter<?>) av.getAdapter()).labMark());
             rows = av.labCustomRows();
         } else if (v instanceof RecyclerView) {
             rows = ((RecyclerView) v).labRows();
@@ -157,7 +144,7 @@ final class LabScreen {
             nodes(sb, rows);
         }
         LabJson.key(sb, "children");
-        nodes(sb, v instanceof ViewGroup ? ((ViewGroup) v).labChildren() : new ArrayList<>());
+        nodes(sb, v instanceof ViewGroup ? ((ViewGroup) v).labShownChildren() : new ArrayList<>());
         sb.append('}');
     }
 

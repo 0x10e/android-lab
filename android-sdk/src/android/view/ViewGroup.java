@@ -144,6 +144,11 @@ public abstract class ViewGroup extends View implements ViewParent {
         return children;
     }
 
+    /** Children on screen; pagers keep more than they show. */
+    public List<View> labShownChildren() {
+        return children;
+    }
+
     public void addView(View child) {
         addView(child, -1);
     }

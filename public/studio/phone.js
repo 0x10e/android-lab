@@ -36,7 +36,7 @@
         host.addEventListener('pointerdown', (e) => this.press(e));
       }
       // The view under a finger must not be replaced: the browser would drop the click. The new screen is drawn after the click.
-      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { clearTimeout(this.longTimer); if (this.holding) setTimeout(() => this.release()); });
+      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (e) => { clearTimeout(this.longTimer); this.drop(e); if (this.holding) setTimeout(() => this.release()); });
       this.$('.ph-paused').addEventListener('click', (e) => {
         const a = e.target.closest('[data-a]');
         if (!a || !this.paused) return;
@@ -44,10 +44,10 @@
         else { const w = this.where(this.pausedAt()); this.goTo(w.path, w.line); }
       });
       this.bar.addEventListener('click', (e) => {
-        const m = e.target.closest('[data-m]');
-        if (m) this.send({ type: 'menu', id: Number(m.dataset.m) });
-        else if (e.target.closest('[data-o]')) this.overflow(e.target.closest('[data-o]'));
+        const x = e.target.closest('[data-ev],[data-more]');
+        if (x) this.part(x);
       });
+      window.addEventListener('pointermove', (e) => this.drag(e));
       new ResizeObserver(() => this.fit()).observe(this.$('.ph-stage'));
       setInterval(() => this.clock(), 20000);
       this.clock();
@@ -252,7 +252,9 @@
     press(e) {
       // An open drop-down list swallows the pointerup event.
       this.holding = !e.target.closest('select');
+      this.gesture = null;
       if (e.target.matches('input[type=range]')) return;
+      this.gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, from: e.target };
       const t = this.target(e.target);
       clearTimeout(this.longTimer);
       this.suppress = false;
@@ -261,15 +263,79 @@
       setTimeout(() => t.el.classList.remove('av-down'), 180);
       if (t.ev.type === 'click' || t.ev.type === 'itemClick') this.longTimer = setTimeout(() => { this.suppress = true; this.release(); this.send({ ...t.ev, type: t.ev.type === 'click' ? 'longClick' : 'itemLongClick' }); }, 550);
     }
+    /** A button of a toolbar, a tab, an entry of a menu ... */
+    part(x) {
+      if (x.dataset.more) this.overflow(x, JSON.parse(x.dataset.more));
+      else this.send({ ...JSON.parse(x.dataset.ev), key: x.closest('.av') ? Number(x.closest('.av').dataset.key) : undefined });
+    }
+
+    /* ---------- swiping: pagers, side menus, sheets, pull to refresh ---------- */
+    drag(e) {
+      const g = this.gesture;
+      if (!g || e.pointerId !== g.id || !this.running || this.paused) return;
+      const k = this.dev.getBoundingClientRect().width / this.dev.offsetWidth || 1;
+      const dx = (e.clientX - g.x) / k;
+      const dy = (e.clientY - g.y) / k;
+      if (!g.act) {
+        if (g.done || Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+        g.act = this.swipe(g.from, Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', dx, dy);
+        if (!g.act) { g.done = true; return; }
+        clearTimeout(this.longTimer);
+        this.suppress = true;
+      }
+      g.move = g.act.axis === 'x' ? dx : dy;
+      g.act.show(g.move);
+    }
+    drop(e) {
+      const g = this.gesture;
+      this.gesture = null;
+      if (!g || !g.act) return;
+      if (e.type === 'pointerup') g.act.end(g.move);
+      else g.act.show(0);
+    }
+    /** The nearest view around the finger that moves in this direction. */
+    swipe(from, axis, dx, dy) {
+      for (let x = from; x && x !== this.content && x !== this.layer; x = x.parentElement) {
+        if (!x.classList || !x.classList.contains('av')) continue;
+        const entry = this.find(x.dataset.key);
+        if (!entry) continue;
+        const { node } = entry;
+        const key = node.key;
+        if (x.scrollWidth > x.clientWidth + 1 && axis === 'x' && x.classList.contains('av-scroll')) return null;
+        if (x.dataset.swipe === axis) {
+          const next = (d) => node.page + (d < 0 ? 1 : -1);
+          const ok = (d) => next(d) >= 0 && next(d) < node.pages;
+          const slide = (px) => { for (const c of x.children) c.style.transform = px ? `translate${axis.toUpperCase()}(${px}px)` : ''; };
+          if (!ok(axis === 'x' ? dx : dy)) continue;
+          return { axis, show: (d) => slide(ok(d) ? d : 0), end: (d) => { if (Math.abs(d) > 50 && ok(d)) this.send({ type: 'page', key, position: next(d) }); else slide(0); } };
+        }
+        if (x.dataset.sides && axis === 'x' && !x.dataset.locked) {
+          const left = this.gesture.x - x.getBoundingClientRect().left;
+          const edge = 32 * (x.getBoundingClientRect().width / x.offsetWidth);
+          const right = x.getBoundingClientRect().width - left;
+          const to = node.open === 'start' ? (dx < 0 ? '' : null) : node.open === 'end' ? (dx > 0 ? '' : null) : dx > 0 && left < edge && x.dataset.sides.includes('start') ? 'start' : dx < 0 && right < edge && x.dataset.sides.includes('end') ? 'end' : null;
+          if (to !== null) return { axis, show() {}, end: (d) => { if (Math.abs(d) > 40) this.send({ type: 'drawer', key, open: to }); } };
+        }
+        if (x.dataset.sheet && axis === 'y') return { axis, show() {}, end: (d) => { if (Math.abs(d) > 40) this.send({ type: 'sheet', key, state: d < 0 ? 'expanded' : 'collapsed' }); } };
+        if (x.dataset.refresh && axis === 'y' && dy > 0 && !node.refreshing) {
+          let top = true;
+          for (let s = from; s && s !== x; s = s.parentElement) if (s.scrollTop > 0) top = false;
+          if (top) return { axis, show: (d) => { if (x.firstElementChild) x.firstElementChild.style.transform = d ? `translateY(${Math.min(60, d / 2)}px)` : ''; }, end: (d) => { if (x.firstElementChild) x.firstElementChild.style.transform = ''; if (d > 60) this.send({ type: 'refresh', key }); } };
+        }
+      }
+      return null;
+    }
+
     /** Android gives a touch to the deepest clickable view, then to the list row around it. */
     target(from) {
       for (let x = from; x && x !== this.content && x !== this.layer; x = x.parentElement) {
+        if (x.dataset.ev || x.dataset.more) return { el: x, part: x, ev: {} };
         if (x.dataset.list !== undefined) { const n = this.find(x.dataset.list); return n && { el: x, ev: { type: 'itemClick', key: n.node.key, position: Number(x.dataset.pos) } }; }
         if (!x.classList.contains('av')) continue;
         if (x.classList.contains('av-disabled')) return null;
         const n = this.find(x.dataset.key);
         if (!n) continue;
-        if (x.classList.contains('av-checkable')) { const on = n.node.attrs['android:checked'] === 'true'; return { el: x, ev: { type: 'toggle', key: n.node.key, checked: /Radio/.test(n.node.tag) ? true : !on } }; }
+        if (x.classList.contains('av-checkable')) { const on = n.node.attrs['android:checked'] === 'true'; return { el: x, ev: { type: 'toggle', key: n.node.key, checked: /Radio/.test(n.node.base || n.node.tag) ? true : !on } }; }
         if (x.classList.contains('av-click')) return { el: x, ev: { type: 'click', key: n.node.key } };
       }
       return null;
@@ -279,7 +345,8 @@
       if (this.suppress) { this.suppress = false; return; }
       if (e.target.closest('input,select,textarea') && !e.target.closest('.av-checkable')) return;
       const t = this.target(e.target);
-      if (t) this.send(t.ev);
+      if (t && t.part) this.part(t.part);
+      else if (t) this.send(t.ev);
     }
 
     /* ---------- screens from the app ---------- */
@@ -330,8 +397,8 @@
       const make = () => new Renderer({ res, dark: p.dark, fontScale: p.fontScale, pending: this.pending, L, onEvent: (ev) => this.send(ev) });
       this.dev.style.setProperty('--accent-a', res.theme.accent);
       this.$('.dev-status').style.background = res.theme.primaryDark;
-      this.drawBar(screen, res);
       this.renderer = make();
+      this.drawBar(screen, res);
       if (screen.tree) {
         const root = this.renderer.render(screen.tree);
         this.content.replaceChildren(root);
@@ -339,6 +406,7 @@
         if (!same) { root.classList.add('ph-enter'); }
       } else { this.content.replaceChildren(); }
       this.drawDialog(screen.dialog, make);
+      this.slide(same);
 
       for (const [k, [t, l]] of scrolls) { const x = this.el.querySelector(`.av-scroll[data-key="${k}"]`); if (x && same) { x.scrollTop = t; x.scrollLeft = l; } }
       if (field) {
@@ -346,21 +414,39 @@
         if (x) { x.focus({ preventScroll: true }); if (field.s != null && x.setSelectionRange && /text|password|TEXTAREA/i.test(x.type || x.tagName)) x.setSelectionRange(Math.min(field.s, x.value.length), Math.min(field.e, x.value.length)); }
       }
     }
-    drawBar(screen, res) {
-      this.bar.hidden = !res.theme.actionBar || screen.actionBar === false;
-      this.bar.style.background = res.theme.primary;
-      const items = screen.menu || [];
-      const shown = items.filter(i => /always|ifRoom/.test(i.showAsAction || '')).slice(0, 3);
-      this.more = items.filter(i => !shown.includes(i));
-      this.bar.innerHTML = `<span class="ph-title">${esc(screen.title || '')}</span>${shown.map(i => { const d = i.icon && res.drawable(i.icon); return `<button type="button" data-m="${i.id}" title="${esc(i.title)}">${d && d.svg ? d.svg : d && d.url ? `<img src="${esc(d.url)}" alt="">` : esc(i.title)}</button>`; }).join('')}${this.more.length ? '<button type="button" data-o aria-label="Menu">⋮</button>' : ''}`;
+    /** Pages and side menus that changed since the last screen move in or out. */
+    slide(same) {
+      const before = same && this.places || new Map();
+      this.places = new Map();
+      for (const r of [this.renderer, this.dialogRenderer]) for (const [key, { node, el: x }] of (r ? r.nodes : [])) {
+        if (node.pages !== undefined) {
+          const old = before.get(key);
+          this.places.set(key, node.page);
+          if (old !== undefined && old !== node.page) x.classList.add(node.swipe === 'y' ? (node.page > old ? 'ph-up' : 'ph-dn') : node.page > old ? 'ph-next' : 'ph-prev');
+        }
+        if (node.open !== undefined && x.dataset.sides !== undefined) {
+          const old = before.get(key);
+          this.places.set(key, node.open);
+          if (old === undefined || old === node.open) continue;
+          const d = x.querySelector(`:scope > .nv-${node.open || old}`);
+          if (d) d.classList.add(node.open ? 'ph-open' : 'ph-close', 'ph-' + (node.open || old));
+        }
+      }
     }
-    overflow(anchor) {
-      const conv = (i) => ({ label: i.title, disabled: i.enabled === false, items: i.items && i.items.length ? i.items.map(conv) : undefined, run: () => this.send({ type: 'menu', id: i.id }) });
-      menu(0, 0, this.more.map(conv), { anchor });
+    drawBar(screen, res) {
+      const b = screen.actionBar || {};
+      this.bar.hidden = !res.theme.actionBar || b.visible === false || b.toolbar != null;
+      this.bar.style.background = res.color(b.background) || res.theme.primary;
+      const items = b.toolbar != null ? [] : screen.menu || [];
+      this.bar.innerHTML = `${b.homeAsUp ? `<button type="button" class="nv-nav" data-ev="${esc(JSON.stringify({ type: 'menu', id: 16908332 }))}" aria-label="${L('Yukarı git', 'Navigate up')}">${this.renderer.glyph(b.homeIcon || '@lab/back', true)}</button>` : ''}<span class="ph-title">${b.hideTitle ? '' : esc(screen.title || '')}${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span>${this.renderer.actionButtons(items)}`;
+    }
+    overflow(anchor, items) {
+      const conv = (i) => ({ label: i.title, disabled: i.enabled === false, checked: i.checkable ? Boolean(i.checked) : undefined, items: i.items && i.items.length ? i.items.map(conv) : undefined, run: () => this.send({ type: 'menu', id: i.id }) });
+      menu(0, 0, items.map(conv), { anchor });
     }
     drawDialog(d, make) {
       this.layer.replaceChildren();
-      this.layer.className = 'ph-layer' + (d ? ' ph-dim' : '');
+      this.layer.className = 'ph-layer' + (d ? ' ph-dim' : '') + (d && d.sheet ? ' ph-bottom' : '');
       this.dialogRenderer = null;
       if (!d) return;
       const box = el(`<div class="ph-dlg" role="dialog">${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.message ? `<p>${esc(d.message)}</p>` : ''}<div class="ph-dview"></div>${(d.items || []).length ? `<div class="ph-ditems">${d.items.map((t, i) => { const on = (d.checked || []).includes(i); return `<button type="button" data-i="${i}">${d.choice === 'single' ? `<i class="av-radio${on ? ' av-on' : ''}"></i>` : d.choice === 'multi' ? `<i class="av-check${on ? ' av-on' : ''}"></i>` : ''}${esc(t)}</button>`; }).join('')}</div>` : ''}<footer>${d.neutral ? `<button type="button" data-b="neutral">${esc(d.neutral)}</button><span></span>` : ''}${d.negative ? `<button type="button" data-b="negative">${esc(d.negative)}</button>` : ''}${d.positive ? `<button type="button" data-b="positive">${esc(d.positive)}</button>` : ''}</footer></div>`);

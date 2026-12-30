@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.drawable.Drawable;
 import com.lab.LabBar;
 import com.lab.LabFormat;
+import com.lab.LabRuntime;
 
 public abstract class ActionBar {
     public abstract void setTitle(CharSequence title);
@@ -20,8 +21,8 @@ public abstract class ActionBar {
     public abstract void setDisplayShowHomeEnabled(boolean showHome);
     public abstract void setBackgroundDrawable(Drawable d);
     public void setHomeButtonEnabled(boolean enabled) { }
-    public void setHomeAsUpIndicator(int resId) { }
-    public void setHomeAsUpIndicator(Drawable indicator) { }
+    public abstract void setHomeAsUpIndicator(int resId);
+    public abstract void setHomeAsUpIndicator(Drawable indicator);
     public void setIcon(int resId) { }
     public void setLogo(int resId) { }
     public void setDisplayUseLogoEnabled(boolean useLogo) { }
@@ -41,6 +42,8 @@ public abstract class ActionBar {
             @Override public void hide() { bar.hidden = true; }
             @Override public boolean isShowing() { return !bar.hidden; }
             @Override public void setDisplayHomeAsUpEnabled(boolean on) { bar.up = on; }
+            @Override public void setHomeAsUpIndicator(int resId) { bar.homeIcon = resId == 0 ? null : LabRuntime.res.ref(resId); }
+            @Override public void setHomeAsUpIndicator(Drawable d) { bar.homeIcon = d == null ? null : d.labXml(); }
             @Override public void setDisplayShowTitleEnabled(boolean on) { bar.hideTitle = !on; }
             @Override public void setDisplayShowHomeEnabled(boolean on) { }
             @Override public void setBackgroundDrawable(Drawable d) { bar.background = d == null ? null : d.labXml(); }

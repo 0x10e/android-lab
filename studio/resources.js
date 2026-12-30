@@ -101,8 +101,15 @@ function buildResources(files, resPrefix, packageName, javaFiles = []) {
         };
     }
 
-    const menuItems = (node) => node.children.flatMap(c => {
-        if (c.tag === 'group') return menuItems(c);
+    const menuItems = (node, group = {}) => node.children.flatMap(c => {
+        if (c.tag === 'group') {
+            const idName = (Xml.getAttr(c, 'android:id') || '').replace(/^@\+?id\//, '');
+            const behavior = Xml.getAttr(c, 'android:checkableBehavior') || 'none';
+            return menuItems(c, {
+                group: table.id.has(idName) ? table.id.get(idName).id : 0, checkable: behavior !== 'none', exclusive: behavior === 'single',
+                visible: Xml.getAttr(c, 'android:visible') !== 'false', enabled: Xml.getAttr(c, 'android:enabled') !== 'false'
+            });
+        }
         if (c.tag !== 'item') return [];
         const idName = (Xml.getAttr(c, 'android:id') || '').replace(/^@\+?id\//, '');
         const sub = c.children.find(x => x.tag === 'menu');
@@ -112,6 +119,12 @@ function buildResources(files, resPrefix, packageName, javaFiles = []) {
             title: str(Xml.getAttr(c, 'android:title')),
             icon: Xml.getAttr(c, 'android:icon') || '',
             showAsAction: Xml.getAttr(c, 'app:showAsAction') || Xml.getAttr(c, 'android:showAsAction') || 'never',
+            ...group,
+            order: Number(Xml.getAttr(c, 'android:orderInCategory')) || 0,
+            checkable: Xml.getAttr(c, 'android:checkable') === 'true' || Boolean(group.checkable),
+            checked: Xml.getAttr(c, 'android:checked') === 'true',
+            visible: Xml.getAttr(c, 'android:visible') !== 'false' && group.visible !== false,
+            enabled: Xml.getAttr(c, 'android:enabled') !== 'false' && group.enabled !== false,
             ...(sub ? { items: menuItems(sub) } : {})
         }];
     });

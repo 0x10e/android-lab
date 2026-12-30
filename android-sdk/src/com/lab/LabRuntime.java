@@ -42,6 +42,10 @@ public final class LabRuntime {
         ActivityRecord caller;
         int requestCode = -1;
         final List<Object[]> results = new ArrayList<>();
+        /** True while recreate() replaces the activity. */
+        public boolean changing;
+        /** View models and other objects that outlive recreate(). */
+        public final Map<String, Object> retained = new LinkedHashMap<>();
 
         ActivityRecord(String className, Intent intent) {
             this.className = className;
@@ -443,9 +447,9 @@ public final class LabRuntime {
         if (r.state == ActivityRecord.DESTROYED) return;
         pause(r);
         stop(r);
-        dismissOwned(r.activity);
         r.state = ActivityRecord.DESTROYED;
         r.activity.labCall("onDestroy", null);
+        dismissOwned(r.activity);
     }
 
     private static void deliver(ActivityRecord to, int requestCode, int resultCode, Intent data) {
@@ -506,12 +510,14 @@ public final class LabRuntime {
         op(() -> {
             if (r.finishing || r.isDestroyed()) return;
             boolean front = r == top() && !background;
+            r.changing = true;
             pause(r);
             if (r.state != ActivityRecord.STOPPED) stop(r);
             Bundle saved = r.activity.labSaved();
-            dismissOwned(r.activity);
             r.state = ActivityRecord.DESTROYED;
             r.activity.labCall("onDestroy", null);
+            dismissOwned(r.activity);
+            r.changing = false;
             create(r, saved);
             if (r.finishing) return;
             start(r);
@@ -525,6 +531,17 @@ public final class LabRuntime {
         if (landscape == on) return;
         landscape = on;
         if (top() != null) recreate(top());
+    }
+
+    private static final Set<String> asked = new HashSet<>();
+
+    /** Every permission is granted; the request itself is remembered for warnings. */
+    public static void permissionsAsked(String... names) {
+        asked.addAll(java.util.Arrays.asList(names));
+    }
+
+    static boolean wasAsked(String permission) {
+        return asked.contains(permission);
     }
 
     /* ---------- dialogs ---------- */

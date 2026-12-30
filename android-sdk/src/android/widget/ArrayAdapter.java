@@ -16,6 +16,12 @@ import java.util.List;
 public class ArrayAdapter<T> extends BaseAdapter {
     private final Context context;
     private final int resource;
+
+    /** The mark at the end of a stock row layout. */
+    public final String labMark() {
+        return resource == android.R.layout.simple_list_item_multiple_choice ? "check" : resource == android.R.layout.simple_list_item_single_choice ? "radio" : resource == android.R.layout.simple_list_item_checked ? "tick" : "";
+    }
+
     private final int textViewId;
     private final List<T> items;
     private int dropDownResource;

@@ -68,6 +68,11 @@ public abstract class CompoundButton extends Button {
         return this.checkedChangeListener;
     }
 
+    /** For groups in other packages. */
+    public final void labGroup(OnCheckedChangeListener l) {
+        groupListener = l;
+    }
+
     final void labGroupListener(OnCheckedChangeListener l) {
         groupListener = l;
     }

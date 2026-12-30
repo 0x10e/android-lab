@@ -42,6 +42,7 @@ import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 import androidx.cardview.widget.CardView;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.fragment.app.FragmentContainerView;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -61,7 +62,7 @@ import java.util.Map;
 /** Turns a parsed layout tree into live views. */
 public final class LabInflater {
     private static final Map<String, Class<? extends View>> TAGS = new HashMap<>();
-    /** Containers without an own class here; drawn and measured like the class they map to. */
+    /** Tags without an own class here; the view is of the class they map to. */
     private static final Map<String, Class<? extends View>> SIMILAR = new HashMap<>();
     static {
         List<Class<? extends View>> all = Arrays.asList(View.class, TextView.class, EditText.class, Button.class, ImageButton.class,
@@ -78,28 +79,16 @@ public final class LabInflater {
         }
         SIMILAR.put("android.widget.Toolbar", Toolbar.class);
         SIMILAR.put("Toolbar", Toolbar.class);
-        SIMILAR.put("com.google.android.material.appbar.MaterialToolbar", Toolbar.class);
-        SIMILAR.put("com.google.android.material.appbar.AppBarLayout", LinearLayout.class);
-        SIMILAR.put("androidx.appcompat.widget.LinearLayoutCompat", LinearLayout.class);
-        SIMILAR.put("androidx.coordinatorlayout.widget.CoordinatorLayout", FrameLayout.class);
-        SIMILAR.put("androidx.core.widget.NestedScrollView", ScrollView.class);
-        SIMILAR.put("androidx.gridlayout.widget.GridLayout", GridLayout.class);
-        SIMILAR.put("com.google.android.material.switchmaterial.SwitchMaterial", SwitchCompat.class);
-        SIMILAR.put("com.google.android.material.materialswitch.MaterialSwitch", SwitchCompat.class);
-        SIMILAR.put("com.google.android.material.textview.MaterialTextView", TextView.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatTextView", TextView.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatEditText", EditText.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatImageView", ImageView.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatImageButton", ImageButton.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatCheckBox", CheckBox.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatRadioButton", RadioButton.class);
-        SIMILAR.put("androidx.appcompat.widget.AppCompatSpinner", Spinner.class);
+        SIMILAR.put("fragment", FragmentContainerView.class);
     }
+
+    /** The FragmentManager for the layout that is being read, or null for the one of the activity. */
+    public static Object fragmentHost;
 
     private LabInflater() {}
 
     static boolean isFramework(Class<?> c) {
-        return TAGS.containsKey(c.getName()) || c.getName().startsWith("android.");
+        return c.getName().startsWith("android.") || c.getName().startsWith("androidx.") || c.getName().startsWith("com.google.android.material.");
     }
 
     public static View inflate(Context ctx, int layoutId, ViewGroup root, boolean attach) {

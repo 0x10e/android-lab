@@ -113,6 +113,7 @@ public final class LabResources {
             else {
                 Entry e = byName.get(ref);
                 if (e != null) next = e.value;
+                else if (ref.endsWith("_behavior")) next = "com.google.android.material." + ref.substring(ref.indexOf('/') + 1);
             }
             if (next == null) {
                 if (active()) LabRuntime.warn("Kaynak bulunamadı: " + v);

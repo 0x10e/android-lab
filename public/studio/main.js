@@ -688,15 +688,15 @@
       const j = (kind, tr, en) => ({ label: L(tr, en), icon: 'java', group: 'java', run: make(kind) });
       const r = (kind, tr, en, ic = 'xml') => ({ label: L(tr, en), icon: ic, group: 'res', run: make(kind) });
       return [
-        { ...j('activity', 'Activity (ekran)…', 'Activity (screen)…'), icon: 'phone' }, j('class', 'Java sınıfı…', 'Java class…'), j('interface', 'Interface…', 'Interface…'), j('enum', 'Enum…', 'Enum…'), j('adapter', 'Liste adaptörü…', 'List adapter…'), { ...j('sqlite', 'SQLite veritabanı sınıfı…', 'SQLite database class…'), icon: 'database' }, '-',
+        { ...j('activity', 'Activity (ekran)…', 'Activity (screen)…'), icon: 'phone' }, { ...j('fragment', 'Fragment (ekran bölümü)…', 'Fragment (part of a screen)…'), icon: 'split' }, j('class', 'Java sınıfı…', 'Java class…'), j('interface', 'Interface…', 'Interface…'), j('enum', 'Enum…', 'Enum…'), j('adapter', 'Liste adaptörü…', 'List adapter…'), { ...j('sqlite', 'SQLite veritabanı sınıfı…', 'SQLite database class…'), icon: 'database' }, '-',
         r('layout', 'Layout…', 'Layout…', 'design'), r('menu', 'Menü…', 'Menu…'), r('shape', 'Şekil (shape)…', 'Shape drawable…', 'image'), r('selector', 'Durum listesi (selector)…', 'State list (selector)…', 'image'), r('vector', 'Vektör simge…', 'Vector drawable…', 'image'), r('values', 'Values dosyası…', 'Values file…'), '-',
         { label: L('Klasör…', 'Folder…'), icon: 'folder', run: () => this.newFolder(folder) }, { label: L('Dosya…', 'File…'), icon: 'file', run: () => this.newFile(folder) }
       ];
     }
     newMenu(anchor, folder) { menu(0, 0, this.newItems(folder), { anchor }); }
     async createItem(kind, name, folder = '') {
-      const java = ['activity', 'class', 'interface', 'enum', 'adapter', 'sqlite'].includes(kind);
-      const sample = { activity: 'IkinciActivity', class: 'Ogrenci', interface: 'Dinleyici', enum: 'Durum', adapter: 'OgrenciAdapter', sqlite: 'Veritabani', layout: 'satir_ogrenci', menu: 'ana_menu', shape: 'arka_plan', selector: 'dugme', vector: 'ic_simge', values: 'dimens' }[kind] || 'yeni';
+      const java = ['activity', 'fragment', 'class', 'interface', 'enum', 'adapter', 'sqlite'].includes(kind);
+      const sample = { activity: 'IkinciActivity', fragment: 'ListeFragment', class: 'Ogrenci', interface: 'Dinleyici', enum: 'Durum', adapter: 'OgrenciAdapter', sqlite: 'Veritabani', layout: 'satir_ogrenci', menu: 'ana_menu', shape: 'arka_plan', selector: 'dugme', vector: 'ic_simge', values: 'dimens' }[kind] || 'yeni';
       const submit = async (v, k = kind) => {
         await this.ws.saveAll();
         const r = await api('newItem', { id: this.ws.project.id, kind: k, name: v, folder, lang: prefs.lang });

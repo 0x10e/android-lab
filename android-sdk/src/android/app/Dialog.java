@@ -23,6 +23,8 @@ public class Dialog implements DialogInterface {
     private OnShowListener showListener;
     /** Message, list and buttons of alert-style dialogs; null for a plain dialog. */
     public LabAlert labAlert;
+    /** Drawn at the bottom of the screen. */
+    protected boolean labSheet;
 
     public Dialog(Context context) {
         this.context = context;
@@ -34,6 +36,7 @@ public class Dialog implements DialogInterface {
 
     public final View labView() { return content; }
     public final String labTitle() { return title == null ? "" : title.toString(); }
+    public final boolean labIsSheet() { return labSheet; }
     public final boolean labCancelable() { return cancelable; }
 
     protected void onCreate(Bundle savedInstanceState) { }
@@ -41,7 +44,10 @@ public class Dialog implements DialogInterface {
     protected void onStop() { }
 
     public void show() {
-        if (showing) return;
+        if (showing) {
+            if (LabRuntime.active) LabRuntime.dialogShown(this);
+            return;
+        }
         showing = true;
         if (!LabRuntime.active) {
             LabAlert a = labAlert == null ? new LabAlert() : labAlert;

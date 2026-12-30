@@ -17,6 +17,10 @@ const PHRASES = Object.entries({
     '%d öğrenci, ortalama %.1f. Düzenlemek için dokun, silmek için basılı tut.': '%d students, average %.1f. Tap to edit, hold to delete.', Güncelle: 'Update', Vazgeç: 'Cancel',
     // material
     'Durum çubuğu ve klavye ekranın üstünü örtmesin': 'Keep the content clear of the status bar and the keyboard', 'Telefon döndürülünce ekran yeniden kurulur, notlar burada saklanır': 'Turning the phone builds the screen again, the notes are kept here', 'Yeni not': 'New note', NotAdapter: 'NoteAdapter', satir_not: 'row_note',
+    // bottom menu
+    'İki bölümün ortak verisi. Telefon döndürülünce kaybolmaz.': 'The data both sections share. It survives turning the phone.', 'Telefon döndürülünce son bölüm kendiliğinden geri gelir': 'After turning the phone the last section comes back by itself',
+    'Liste her değiştiğinde çalışır': 'Runs every time the list changes', 'Yeni görev': 'New task', 'Bir görev yaz': 'Type a task', 'Henüz görev yok': 'No tasks yet', '"Biten: "': '"Done: "', Görevler: 'Tasks', Özet: 'Summary',
+    GorevlerFragment: 'TasksFragment', OzetFragment: 'SummaryFragment', GorevModel: 'TaskModel', getGorevler: 'getTasks',
     // two screens, notes, empty, new activity
     'Adini yaz': 'Your name', '"Ali"': '"Alex"', 'Detay Ekranina Git': 'Open Details', 'Gelen veri burada gorunur': 'The received data appears here', 'Geri Dön': 'Back', 'Lutfen bir ad gir!': 'Please enter a name!',
     'Detay Ekrani': 'Details', 'Hos geldin': 'Welcome', 'Veri alindi': 'Received', 'Yeni gorev veya not yaz': 'New task or note', 'Android Studio olmadan ilk APK': 'My first note', 'Listeye Ekle': 'Add to List',
@@ -35,6 +39,7 @@ const WORDS = new Map(Object.entries({
     Ekle: 'Add', ekle: 'add', guncelle: 'update', Sil: 'Delete', sil: 'delete', hepsi: 'all', liste: 'list', ortalama: 'average', degerler: 'values', secili: 'selected', secilen: 'selected', satir: 'row', Satir: 'Row', kutu: 'box', sira: 'position',
     sec: 'select', silmeyiSor: 'confirmDelete', listele: 'showList', metin: 'text',
     Ileri: 'Next', detayaGit: 'openDetails', Detay: 'Details', Geri: 'Back', geriDon: 'goBack', Kapat: 'Close', Misafir: 'Guest', Not: 'Note', not: 'note', Notlar: 'Notes', notlar: 'notes', notEkle: 'addNote', defteri: 'list',
+    Alan: 'Area', alt: 'bottom', goster: 'show', bitti: 'done', degistir: 'toggle', Gorev: 'Task', gorev: 'task', Gorevler: 'Tasks', gorevler: 'tasks', Ozet: 'Summary', ozet: 'summary', Biten: 'Done', biten: 'done',
     son: 'last', kayitli: 'saved', guncelleDurum: 'updateStatus', Mesaj: 'Message', mesajGoster: 'showMessage', Goster: 'Show', cikti: 'output'
 }));
 

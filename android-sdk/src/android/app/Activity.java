@@ -67,25 +67,25 @@ public class Activity extends ContextWrapper {
 
     protected void onSaveInstanceState(Bundle outState) {
         Bundle views = new Bundle();
-        saveViews(labContent(), views);
+        labSaveViews(labContent(), views);
         outState.putBundle("android:viewHierarchyState", views);
     }
 
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
         Bundle views = savedInstanceState == null ? null : savedInstanceState.getBundle("android:viewHierarchyState");
-        if (views != null) restoreViews(labContent(), views);
+        if (views != null) labRestoreViews(labContent(), views);
     }
 
-    private static void saveViews(View v, Bundle out) {
+    public static void labSaveViews(View v, Bundle out) {
         Object state = v.getId() == View.NO_ID ? null : v.labSaveState();
         if (state != null) out.labMap().put(String.valueOf(v.getId()), state);
-        if (v instanceof ViewGroup) for (View c : ((ViewGroup) v).labChildren()) saveViews(c, out);
+        if (v instanceof ViewGroup) for (View c : ((ViewGroup) v).labChildren()) if (c.labSaveFromParent) labSaveViews(c, out);
     }
 
-    private static void restoreViews(View v, Bundle in) {
+    public static void labRestoreViews(View v, Bundle in) {
         Object state = in.get(String.valueOf(v.getId()));
         if (state != null) v.labRestoreState(state);
-        if (v instanceof ViewGroup) for (View c : new ArrayList<>(((ViewGroup) v).labChildren())) restoreViews(c, in);
+        if (v instanceof ViewGroup) for (View c : new ArrayList<>(((ViewGroup) v).labChildren())) if (c.labSaveFromParent) labRestoreViews(c, in);
     }
 
     /* ---------- LabSession side ---------- */
@@ -99,6 +99,7 @@ public class Activity extends ContextWrapper {
 
     public final void labCall(String stage, Bundle saved) {
         called = false;
+        if (stage.equals("onPause") || stage.equals("onStop") || stage.equals("onDestroy")) labStage(stage);
         switch (stage) {
             case "onCreate": onCreate(saved); break;
             case "onStart": onStart(); break;
@@ -111,7 +112,17 @@ public class Activity extends ContextWrapper {
         if (!called) throw new SuperNotCalledException("Activity {" + LabRuntime.packageName + "/" + getClass().getName() + "} did not call through to super." + stage + "()");
         if (stage.equals("onCreate")) onPostCreate(saved);
         if (stage.equals("onResume")) onPostResume();
+        if (stage.equals("onCreate") || stage.equals("onStart") || stage.equals("onResume")) labStage(stage);
+        if (stage.equals("onDestroy")) labStage("gone");
     }
+
+    /** Moves the androidx lifecycle: after the callback on the way up, before it on the way down. */
+    protected void labStage(String stage) {
+    }
+
+    /** Menu entries of fragments and menu providers. */
+    protected boolean labExtraMenu(LabMenu menu, MenuInflater inflater) { return false; }
+    protected boolean labExtraMenuClick(MenuItem item) { return false; }
 
     private static final class SuperNotCalledException extends RuntimeException {
         SuperNotCalledException(String message) {
@@ -144,11 +155,13 @@ public class Activity extends ContextWrapper {
         if (labMenu != null) return;
         labContent().labSetAttached();
         labMenu = new LabMenu(this);
-        labMenuShown = onCreateOptionsMenu(labMenu) && onPrepareOptionsMenu(labMenu);
+        boolean own = onCreateOptionsMenu(labMenu);
+        boolean extra = labExtraMenu(labMenu, getMenuInflater());
+        labMenuShown = (own | extra) && onPrepareOptionsMenu(labMenu);
     }
 
     public final void labMenuClick(MenuItem item) {
-        if (onOptionsItemSelected(item) || item.getItemId() != android.R.id.home) return;
+        if (onOptionsItemSelected(item) || labExtraMenuClick(item) || item.getItemId() != android.R.id.home) return;
         // Android opens the parent activity here; without a manifest parent the closest thing is closing this one.
         if (labBar.up && !isTaskRoot()) finish();
     }
@@ -291,7 +304,7 @@ public class Activity extends ContextWrapper {
     public boolean isFinishing() { return labRecord != null && labRecord.finishing; }
     public boolean isDestroyed() { return labRecord != null && labRecord.isDestroyed(); }
     public boolean isTaskRoot() { return LabRuntime.isRoot(labRecord); }
-    public boolean isChangingConfigurations() { return false; }
+    public boolean isChangingConfigurations() { return labRecord != null && labRecord.changing; }
     public boolean moveTaskToBack(boolean nonRoot) { LabRuntime.moveToBack(); return true; }
     public void recreate() { if (labRecord != null) LabRuntime.recreate(labRecord); }
     public void onBackPressed() { finish(); }
@@ -313,6 +326,7 @@ public class Activity extends ContextWrapper {
     }
 
     public final void requestPermissions(String[] permissions, int requestCode) {
+        LabRuntime.permissionsAsked(permissions);
         runLater(() -> onRequestPermissionsResult(requestCode, permissions, new int[permissions.length]));
     }
 

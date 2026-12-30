@@ -18,6 +18,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.TimePicker;
 import androidx.appcompat.widget.Toolbar;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -99,11 +100,14 @@ final class LabEvents {
                 if (v instanceof DatePicker) ((DatePicker) v).labPick(LabJson.integer(e.get("year"), 2000), LabJson.integer(e.get("month"), 0), LabJson.integer(e.get("day"), 1));
                 else if (v instanceof CalendarView) ((CalendarView) v).labPick(LabJson.integer(e.get("year"), 2000), LabJson.integer(e.get("month"), 0), LabJson.integer(e.get("day"), 1));
                 break;
+            case "sheet":
+                com.google.android.material.bottomsheet.BottomSheetBehavior.labDrag(v, "expanded".equals(e.get("state")));
+                break;
             case "time":
                 if (v instanceof TimePicker) ((TimePicker) v).labPick(LabJson.integer(e.get("hour"), 0), LabJson.integer(e.get("minute"), 0));
                 break;
             default:
-                LabRuntime.warn("Bilinmeyen olay: " + type);
+                if (!v.labEvent(type, e)) LabRuntime.warn("Bilinmeyen olay: " + type);
         }
     }
 
@@ -151,6 +155,7 @@ final class LabEvents {
             d.onBackPressed();
             return;
         }
+        for (View v : new ArrayList<>(LabScreen.keys.values())) if (v instanceof DrawerLayout && ((DrawerLayout) v).labBack()) return;
         KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK);
         if (a.onKeyDown(KeyEvent.KEYCODE_BACK, down)) return;
         if (!a.onKeyUp(KeyEvent.KEYCODE_BACK, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))) a.onBackPressed();

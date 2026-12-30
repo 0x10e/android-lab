@@ -58,6 +58,11 @@ public class RecyclerView extends ViewGroup {
 
         public abstract VH onCreateViewHolder(ViewGroup parent, int viewType);
         public abstract void onBindViewHolder(VH holder, int position);
+        public void onBindViewHolder(VH holder, int position, List<Object> payloads) { onBindViewHolder(holder, position); }
+        public void onViewAttachedToWindow(VH holder) { }
+        public void onViewDetachedFromWindow(VH holder) { }
+        public final VH createViewHolder(ViewGroup parent, int viewType) { return onCreateViewHolder(parent, viewType); }
+        public final void bindViewHolder(VH holder, int position) { onBindViewHolder(holder, position); }
         public abstract int getItemCount();
         public int getItemViewType(int position) { return 0; }
         public long getItemId(int position) { return NO_ID; }
@@ -222,7 +227,22 @@ public class RecyclerView extends ViewGroup {
             holders.set(i, h);
         }
         h.position = i;
-        if (fresh || stale.contains(h)) adapter.onBindViewHolder(h, i);
+        if (fresh || stale.contains(h)) adapter.onBindViewHolder(h, i, new ArrayList<>());
+    }
+
+    /** For ViewPager2: the holder for a position, the old one when its type still fits. */
+    public static ViewHolder labHolder(Adapter<ViewHolder> adapter, ViewGroup parent, ViewHolder old, int position) {
+        int type = adapter.getItemViewType(position);
+        if (old != null && old.viewType == type) return old;
+        ViewHolder h = adapter.onCreateViewHolder(parent, type);
+        if (h == null) throw new NullPointerException("onCreateViewHolder() returned null");
+        h.viewType = type;
+        return h;
+    }
+
+    public static void labBind(Adapter<ViewHolder> adapter, ViewHolder h, int position) {
+        h.position = position;
+        adapter.onBindViewHolder(h, position, new ArrayList<>());
     }
 
     public final List<View> labRows() {
