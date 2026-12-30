@@ -1,0 +1,24 @@
+name: Refresh GitHub profile
+
+on:
+  push:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Start the profile update
+        env:
+          GH_TOKEN: ${{ secrets.PROFILE_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::error::Add the PROFILE_REFRESH_TOKEN repository secret (Actions write access to the profile repository).'
+            exit 1
+          fi
+          gh api --method POST repos/0x10e/0x10e/actions/workflows/profile-stats.yml/dispatches -f ref=main

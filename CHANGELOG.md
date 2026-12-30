@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- A push or a published release now refreshes the GitHub profile (`.github/workflows/profile-refresh.yml`).
 - Apps now work on a real phone the way they do with Android Studio. Extension **v3.4.0**, same builder on the site:
   - Fixed the first rows of the screen being hidden behind the title bar, and the last ones behind the gesture bar, on Android 15 and later.
   - Real libraries without Gradle: AndroidX, Material, Room (with its code generator), Gson, Glide, Retrofit and others are found from the code and layouts, downloaded once, checked and added to the APK with their resources, manifest entries and native code. Before, such projects could not be built here.
