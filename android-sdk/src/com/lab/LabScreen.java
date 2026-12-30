@@ -30,9 +30,12 @@ final class LabScreen {
             boolean changed = false;
             if (r != null && r.activity != null && !r.isDestroyed()) {
                 changed = r.activity.labContent().labLayout();
-                if (r.isResumed()) r.activity.labEnsureMenu();
+                if (r.isResumed()) {
+                    r.activity.labEnsureMenu();
+                    changed |= r.activity.labContent().labWindow(true, !LabRuntime.background);
+                }
             }
-            for (Dialog d : new ArrayList<>(LabRuntime.dialogs)) if (d.labView() != null) changed |= d.labView().labLayout();
+            for (Dialog d : new ArrayList<>(LabRuntime.dialogs)) if (d.labView() != null) changed |= d.labView().labLayout() | d.labView().labWindow(true, true);
             LabRuntime.runOps();
             if (LabRuntime.top() != r) {
                 r = LabRuntime.top();
@@ -64,6 +67,8 @@ final class LabScreen {
         LabJson.quote(LabJson.key(sb, "background"), bar.background);
         LabJson.key(sb, "toolbar").append(bar.toolbar == null ? "null" : bar.toolbar.labKey());
         sb.append('}');
+        if (a != null && (LabRuntime.overrides(a.getClass(), "onTouchEvent") || LabRuntime.overrides(a.getClass(), "dispatchTouchEvent"))) LabJson.key(sb, "touch").append(true);
+        if (LabTouch.keeps()) LabJson.key(sb, "keep").append(true);
         View root = a == null ? null : a.labContent().getChildAt(0);
         LabJson.key(sb, "tree");
         if (root == null) sb.append("null");
@@ -114,6 +119,8 @@ final class LabScreen {
 
     private static void node(StringBuilder sb, View v) {
         keys.put(v.labKey(), v);
+        v.labMeasure();
+        String[] draw = LabRuntime.background || !v.isShown() ? new String[2] : v.labDraw();
         sb.append('{');
         LabJson.key(sb, "key").append(v.labKey());
         LabJson.quote(LabJson.key(sb, "tag"), v.labTag());
@@ -122,6 +129,10 @@ final class LabScreen {
         LabJson.write(LabJson.key(sb, "attrs"), v.labSnapshot());
         LabJson.key(sb, "hasClick").append(v.hasOnClickListeners() || v.labTouchable());
         LabJson.key(sb, "hasLongClick").append(v.labLongClickable());
+        if (v.labWantsTouch() && v.isEnabled()) LabJson.key(sb, "touch").append(true);
+        if (draw[0] != null) LabJson.key(sb, "draw").append(draw[0]);
+        if (draw[1] != null) LabJson.key(sb, "back").append(draw[1]);
+        if (v.labAnimating() != null) LabJson.write(LabJson.key(sb, "anim"), v.labAnimating());
         if (v.isFocused()) LabJson.key(sb, "focused").append(true);
         Map<String, Object> extra = new LinkedHashMap<>();
         v.labExtra(extra);

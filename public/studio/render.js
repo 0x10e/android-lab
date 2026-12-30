@@ -22,7 +22,7 @@
       this.prefix = resPrefix;
       this.rawUrl = rawUrl;
       this.values = { string: {}, color: {}, dimen: {}, integer: {}, bool: {}, array: {} };
-      this.names = { id: new Set(), layout: new Set(), string: new Set(), color: new Set(), drawable: new Set(), mipmap: new Set(), dimen: new Set(), menu: new Set(), array: new Set(), integer: new Set(), bool: new Set(), style: new Set(), raw: new Set(), font: new Set(), anim: new Set() };
+      this.names = { id: new Set(), layout: new Set(), string: new Set(), color: new Set(), drawable: new Set(), mipmap: new Set(), dimen: new Set(), menu: new Set(), array: new Set(), integer: new Set(), bool: new Set(), style: new Set(), raw: new Set(), font: new Set(), anim: new Set(), animator: new Set() };
       this.where = new Map();       // 'type/name' -> { path, start, end }
       this.drawables = new Map();
       this.theme = { primary: '#212121', primaryDark: '#000000', accent: '#009688', actionBar: true };
@@ -142,7 +142,9 @@
     drawable(ref, state = {}, depth = 0) {
       if (!ref || ref === '@null' || depth > 5) return null;
       const c = this.color(ref);
-      if (c) return { css: { background: c } };
+      if (c) return { css: { background: c }, shape: { color: c } };
+      if (ref.startsWith('@bitmap/')) return { url: (this.bitmap && this.bitmap(ref)) || '', ref };
+      if (ref.startsWith('@lab/draw?')) return this.made(JSON.parse(ref.slice(10)), state, depth);
       if (/^@android:drawable\//.test(ref)) return { svg: builtinIcon(ref.slice(18)) };
       const m = /^@(?:drawable|mipmap)\/([\w.]+)$/.exec(ref);
       if (!m) return null;
@@ -167,27 +169,52 @@
         const it = root.children[0];
         return it ? (at(it, 'drawable') ? this.drawable(at(it, 'drawable'), state, depth + 1) : it.children[0] && this.drawableNode(it.children[0], state, depth + 1)) : null;
       }
+      if (root.tag === 'animation-list') { const d = root.children[0] && at(root.children[0], 'drawable'); return d ? this.drawable(d, state, depth + 1) : null; }
       if (root.tag === 'shape') {
         const css = {};
         const oval = at(root, 'shape') === 'oval';
+        const shape = { oval };
         for (const n of root.children) {
-          if (n.tag === 'solid') css.background = this.color(at(n, 'color')) || 'transparent';
+          if (n.tag === 'solid') { css.background = this.color(at(n, 'color')) || 'transparent'; shape.color = css.background; }
           if (n.tag === 'corners') {
             const r = this.dim(at(n, 'radius')) || 0;
             const k = (x) => (this.dim(at(n, x)) == null ? r : this.dim(at(n, x))) + 'px';
-            css.borderRadius = [k('topLeftRadius'), k('topRightRadius'), k('bottomRightRadius'), k('bottomLeftRadius')].join(' ');
+            const all = [k('topLeftRadius'), k('topRightRadius'), k('bottomRightRadius'), k('bottomLeftRadius')];
+            css.borderRadius = all.join(' ');
+            shape.radii = all.map(parseFloat);
           }
+          if (n.tag === 'stroke') Object.assign(shape, { stroke: this.dim(at(n, 'width')) || 1, strokeColor: this.color(at(n, 'color')) || '#000' });
           if (n.tag === 'stroke') css.boxShadow = `inset 0 0 0 ${this.dim(at(n, 'width')) || 1}px ${this.color(at(n, 'color')) || '#000'}`;
           if (n.tag === 'gradient') {
             const cs = ['startColor', 'centerColor', 'endColor'].map(k => this.color(at(n, k))).filter(Boolean);
+            Object.assign(shape, { colors: cs, type: at(n, 'type') || 'linear', angle: 90 - (parseFloat(at(n, 'angle')) || 0) });
             css.background = at(n, 'type') === 'radial' ? `radial-gradient(circle, ${cs.join(',')})` : `linear-gradient(${90 - (parseFloat(at(n, 'angle')) || 0)}deg, ${cs.join(',')})`;
           }
           if (n.tag === 'padding') css.padding = ['top', 'right', 'bottom', 'left'].map(k => (this.dim(at(n, k)) || 0) + 'px').join(' ');
         }
         if (oval) css.borderRadius = '50%';
-        return { css };
+        return { css, shape };
       }
       return null;
+    }
+    /** A drawable made or changed by the code of the app (see GradientDrawable.labXml). */
+    made(m, state, depth) {
+      if (m.ref) {
+        const d = this.drawable(m.ref, state, depth + 1);
+        if (!d) return null;
+        const tint = this.color(m.tint);
+        const out = { ...d, ...(tint ? { tint } : {}), ...(m.alpha != null ? { alpha: m.alpha } : {}) };
+        if (tint && d.svg) out.svg = d.svg.replace(/(fill|stroke)="(?!none)[^"]*"/g, `$1="${tint}"`);
+        if (tint && d.css) { out.css = { ...d.css, background: tint }; out.shape = { ...d.shape, color: tint, colors: null }; }
+        return out;
+      }
+      const shape = { oval: m.oval, color: this.color(m.color), colors: m.colors && m.colors.map(c => this.color(c)), angle: m.angle, type: m.type, radii: m.radii && [m.radii[0], m.radii[2], m.radii[4], m.radii[6]], stroke: m.stroke, strokeColor: this.color(m.strokeColor), dash: m.dash };
+      const css = { background: shape.color };
+      if (shape.colors) css.background = m.type === 'radial' ? `radial-gradient(circle closest-side, ${shape.colors.join(',')})` : m.type === 'sweep' ? `conic-gradient(from 90deg, ${shape.colors.join(',')})` : `linear-gradient(${m.angle}deg, ${shape.colors.join(',')})`;
+      if (shape.radii) css.borderRadius = m.oval ? '50%' : shape.radii.map(x => x + 'px').join(' ');
+      if (m.stroke && !m.dash) css.boxShadow = `inset 0 0 0 ${m.stroke}px ${shape.strokeColor || '#000'}`;
+      if (m.stroke && m.dash) { css.outline = `${m.stroke}px dashed ${shape.strokeColor || '#000'}`; css.outlineOffset = -m.stroke + 'px'; }
+      return { css, shape, ...(m.alpha != null ? { alpha: m.alpha } : {}) };
     }
     vector(root) {
       const at = (n, k) => X.getAttr(n, 'android:' + k);
@@ -231,6 +258,9 @@
     AppCompatCheckBox: 'CheckBox', MaterialCheckBox: 'CheckBox', AppCompatRadioButton: 'RadioButton', MaterialRadioButton: 'RadioButton', AppCompatSpinner: 'Spinner', LinearLayoutCompat: 'LinearLayout', FragmentContainerView: 'FrameLayout', fragment: 'FrameLayout'
   };
   const REL = new Set(['RelativeLayout', 'ConstraintLayout']);
+  const IMAGES = new Set(['ImageView', 'ImageButton', 'FloatingActionButton']);
+  /** Changes that never move another view. */
+  const FAST = new Set(['android:alpha', 'android:rotation', 'android:rotationX', 'android:rotationY', 'android:scaleX', 'android:scaleY', 'android:translationX', 'android:translationY', 'android:translationZ', 'android:transformPivotX', 'android:transformPivotY', 'lab:shift']);
   /** Width in whole pixels, rounded up as Android does: offsetWidth can round down, and then the text wraps. */
   const wide = (el) => { const w = parseFloat(getComputedStyle(el).width); return el.offsetWidth && w ? Math.max(el.offsetWidth, Math.ceil(w - 0.01)) : el.offsetWidth; };
   const has = (g, k) => (g || '').split('|').some(x => x.trim() === k);
@@ -241,7 +271,7 @@
     /**
      * opts: { res, design, dark, fontScale, onEvent(ev), pending: Map(key -> text), L(tr,en) }
      */
-    constructor(opts) { Object.assign(this, { fontScale: 1, pending: new Map() }, opts); this.nodes = new Map(); }
+    constructor(opts) { Object.assign(this, { fontScale: 1, pending: new Map() }, opts); this.nodes = new Map(); this.canvases = []; }
 
     render(tree) {
       this.nodes.clear();
@@ -281,15 +311,7 @@
       else if (tint) s.background = tint;
       const pad = this.padding(node);
       if (pad) for (const [side, v] of Object.entries(pad)) s['padding' + side] = v + 'px';
-      const alpha = get('alpha');
-      if (alpha != null) s.opacity = num(alpha, 1);
-      const tf = [];
-      if (get('translationX') || get('translationY')) tf.push(`translate(${dim('translationX') || 0}px,${dim('translationY') || 0}px)`);
-      if (get('rotation')) tf.push(`rotate(${num(get('rotation'))}deg)`);
-      if (get('rotationX')) tf.push(`rotateX(${num(get('rotationX'))}deg)`);
-      if (get('rotationY')) tf.push(`rotateY(${num(get('rotationY'))}deg)`);
-      if (get('scaleX') || get('scaleY')) tf.push(`scale(${num(get('scaleX'), 1)},${num(get('scaleY'), 1)})`);
-      if (tf.length) s.transform = tf.join(' ');
+      this.move(el, node, get);
       const elev = dim('elevation');
       if (elev) s.boxShadow = `${s.boxShadow ? s.boxShadow + ',' : ''}0 ${elev / 2}px ${elev * 1.4}px rgba(0,0,0,.28)`;
       const vis = get('visibility');
@@ -297,7 +319,112 @@
       if (vis === 'invisible') el.classList.add('av-invisible');
       if (get('enabled') === 'false') el.classList.add('av-disabled');
       if (node.hasClick || get('onClick') || get('clickable') === 'true') el.classList.add('av-click');
+      if (node.touch) el.classList.add('av-touch');
+      if (node.draw || node.back) this.canvas(el, node);
       return el;
+    }
+
+    /** Position, turn, size and transparency: everything an animation changes. */
+    move(el, node, get = (k) => this.a(node, k)) {
+      const s = el.style;
+      const dim = (k) => this.res.dim(get(k), this.fontScale);
+      const { m, a } = node.anim || {};
+      const alpha = get('alpha');
+      s.opacity = alpha != null || a != null ? num(alpha, 1) * (a == null ? 1 : a) : '';
+      const tf = [];
+      const px = dim('transformPivotX');
+      const py = dim('transformPivotY');
+      const ox = px == null ? '50%' : px + 'px';
+      const oy = py == null ? '50%' : py + 'px';
+      if (m) tf.push(`translate(calc(-1 * ${ox}),calc(-1 * ${oy}))`, `matrix(${m[0]},${m[1]},${m[2]},${m[3]},${m[4] / 2.625},${m[5] / 2.625})`, `translate(${ox},${oy})`);
+      const shift = node.attrs['lab:shift'];
+      if (shift) tf.push(`translate(${shift.split(',').map(x => (this.res.dim(x) || 0) + 'px').join(',')})`);
+      if (get('translationX') || get('translationY')) tf.push(`translate(${dim('translationX') || 0}px,${dim('translationY') || 0}px)`);
+      if (num(get('rotationX')) || num(get('rotationY'))) tf.push('perspective(1280px)');
+      if (get('rotation')) tf.push(`rotate(${num(get('rotation'))}deg)`);
+      if (get('rotationX')) tf.push(`rotateX(${num(get('rotationX'))}deg)`);
+      if (get('rotationY')) tf.push(`rotateY(${num(get('rotationY'))}deg)`);
+      if (get('scaleX') || get('scaleY')) tf.push(`scale(${num(get('scaleX'), 1)},${num(get('scaleY'), 1)})`);
+      s.transform = tf.join(' ');
+      s.transformOrigin = px == null && py == null ? '' : `${ox} ${oy}`;
+    }
+
+    /** What the view draws itself (onDraw), under and over its own content. */
+    canvas(el, node) {
+      const want = [];
+      if (node.back) want.push(['back', node.back, 'all']);
+      if (node.draw) {
+        const at = node.draw.ops.findIndex(o => o[0] === '=');
+        if (at < 0) want.push(['over', node.draw, 'all']);
+        else {
+          if (at > 0) want.push(['under', node.draw, 'under']);
+          if (at < node.draw.ops.length - 1) want.push(['over', node.draw, 'over']);
+        }
+        el.classList.toggle('av-own', at < 0);
+      } else el.classList.remove('av-own');
+      el.classList.toggle('av-drawn', want.length > 0);
+      for (const c of [...el.children]) if (c.classList.contains('av-canvas') && !want.some(w => w[0] === c.dataset.layer)) c.remove();
+      for (const [layer, drawing, part] of want) {
+        let c = [...el.children].find(x => x.classList.contains('av-canvas') && x.dataset.layer === layer);
+        if (!c) {
+          c = document.createElement('canvas');
+          c.className = 'av-canvas';
+          c.dataset.layer = layer;
+          if (layer === 'over') el.append(c); else if (layer === 'back') el.prepend(c); else { const b = el.querySelector(':scope > [data-layer=back]'); if (b) b.after(c); else el.prepend(c); }
+        }
+        if (this.painter) this.painter.paint(c, drawing, part, this.res);
+      }
+    }
+
+    /**
+     * Shows a newer version of the tree by changing only what differs: 2 = positions may have changed too,
+     * 1 = only drawings, movements or nothing, 0 = not possible, the tree has to be drawn again.
+     */
+    patch(old, next) {
+      const jobs = [];
+      let level = 1;
+      const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+      const walk = (a, b) => {
+        const list = (n) => [...n.children, ...(n.itemViews || [])];
+        const ca = list(a);
+        const cb = list(b);
+        if (a.key !== b.key || ca.length !== cb.length) return false;
+        const entry = this.nodes.get(String(a.key));
+        if (!entry) return false;
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k[0] !== '_' && !['children', 'itemViews', 'attrs', 'draw', 'back', 'anim', 'src'].includes(k) && !same(a[k], b[k])) return false;
+        const { el } = entry;
+        const tag = this.tagOf(b);
+        let moved = !same(a.anim, b.anim);
+        for (const k of new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)])) {
+          const v = b.attrs[k];
+          if (a.attrs[k] === v) continue;
+          if (FAST.has(k)) moved = true;
+          else if (k === 'android:text' && v && a.attrs[k] && TEXT_TAGS.has(tag) && !CHECK_TAGS[tag]) { jobs.push(() => { el.querySelector(':scope > .av-text').textContent = this.res.string(v); }); level = 2; }
+          else if (k === 'android:text' && EDIT_TAGS.has(tag)) jobs.push(() => { const f = el.querySelector('.av-field'); const t = this.pending.has(b.key) ? this.pending.get(b.key) : this.res.string(v); if (f && f.value !== t) f.value = t; });
+          else if (k === 'android:progress' && tag === 'SeekBar') jobs.push(() => { const f = el.querySelector('input'); if (f && document.activeElement !== f) f.value = num(v); });
+          else if (k === 'android:progress' && tag === 'ProgressBar' && el.classList.contains('av-hprog')) jobs.push(() => { el.querySelector('.av-track b').style.width = pct(v, this.a(b, 'max'), this.a(b, 'min')) + '%'; });
+          else if (k === 'android:src' && /^@bitmap\//.test(v || '') && /^@bitmap\//.test(a.attrs[k] || '') && same(a.natural, b.natural)) { /* the picture itself is in src */ }
+          else return false;
+        }
+        if (!same(a.src, b.src)) {
+          const img = el.querySelector('.av-pic');
+          if (!img || img.tagName !== 'IMG' || !/^@bitmap\//.test(b.src || '')) return false;
+          jobs.push(() => this.bitmapInto(img, b.src));
+        }
+        if (moved) jobs.push(() => this.move(el, b));
+        if (!same(a.draw, b.draw) || !same(a.back, b.back)) jobs.push(() => this.canvas(el, b));
+        for (const k of Object.keys(a)) if (k[0] === '_') b[k] = a[k];
+        jobs.push(() => { entry.node = b; });
+        return ca.every((c, i) => walk(c, cb[i]));
+      };
+      if (!walk(old, next)) return 0;
+      for (const job of jobs) job();
+      return level;
+    }
+    bitmapInto(img, ref) {
+      const url = this.res.bitmap && this.res.bitmap(ref);
+      img.dataset.ref = ref;
+      Promise.resolve(url).then((u) => { if (u && img.dataset.ref === ref) img.src = u; });
     }
 
     padding(node) {
@@ -319,10 +446,14 @@
     }
 
     size(node, axis, parentTag) {
+      const own = (node.attrs['lab:measured'] || '').split(',')[axis === 'w' ? 0 : 1];
+      if (own) return this.res.dim(own);
       const v = this.a(node, axis === 'w' ? 'layout_width' : 'layout_height');
       if (v === 'match_parent' || v === 'fill_parent') return 'match';
       const d = this.res.dim(v, this.fontScale);
       if (d != null) return d;
+      // A view without content of its own takes all the room it is given.
+      if (v === 'wrap_content' && ['View', 'SurfaceView'].includes(this.tagOf(node))) return 'match';
       if (v == null && (parentTag === 'TableLayout' || parentTag === 'TableRow')) return axis === 'w' && parentTag === 'TableLayout' ? 'match' : 'wrap';
       return 'wrap';
     }
@@ -408,6 +539,8 @@
       if (!d) { if (ref === '@null') { el.style.background = 'none'; el.style.boxShadow = 'none'; } return; }
       el.classList.add('av-bg');
       if (d.css) Object.assign(el.style, d.css);
+      if (d.css && d.alpha != null) el.style.background = `color-mix(in srgb, ${d.shape.color} ${d.alpha * 100}%, transparent)`;
+      if (d.ref) { Promise.resolve(d.url).then((u) => { if (u) el.style.background = `url("${u}") center / 100% 100% no-repeat`; }); return; }
       const url = d.url || (d.svg ? 'data:image/svg+xml,' + encodeURIComponent(d.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" ')) : '');
       if (url) { el.style.background = `url("${url}") center / 100% 100% no-repeat`; }
     }
@@ -546,17 +679,17 @@
         kids();
         return;
       }
-      if (tag === 'ImageView' || tag === 'ImageButton' || tag === 'FloatingActionButton' || tag === 'ShapeableImageView' || tag === 'AppCompatImageView') {
-        const ref = get('src') || node.attrs['app:srcCompat'];
+      if (IMAGES.has(tag)) {
+        const ref = node.src || get('src') || node.attrs['app:srcCompat'];
         const d = this.res.drawable(ref);
-        const c = this.res.color(get('tint') || node.attrs['app:tint']);
+        const c = this.res.color(get('tint') || node.attrs['app:tint']) || (d && d.url && d.tint) || '';
         if (c) s.color = c;
         const st = get('scaleType') || (tag === 'ImageView' ? 'fitCenter' : 'center');
         el.dataset.scale = st;
         if (d && d.svg) el.innerHTML = c ? d.svg.replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"') : d.svg;
-        else if (d && d.url) el.innerHTML = `<img src="${esc(d.url)}" alt="">`;
+        else if (d && (d.url || d.ref)) this.photo(el, node, d, c, st, get);
         else if (d && d.css) { const b = document.createElement('i'); b.className = 'av-fill'; Object.assign(b.style, d.css); el.appendChild(b); }
-        else if (this.design || !ref) el.innerHTML = `<span class="av-noimg">${builtinIcon('image')}</span>`;
+        else if (this.design || !ref && !node.draw) el.innerHTML = `<span class="av-noimg">${builtinIcon('image')}</span>`;
         return;
       }
       if (tag === 'ProgressBar') {
@@ -660,6 +793,41 @@
       kids();
     }
 
+    /** A photo the way ImageView shows it; its size in dp comes from the app (node.natural). */
+    photo(el, node, d, tint, scale, get) {
+      if (d.alpha != null) el.style.setProperty('--pic', d.alpha);
+      if (!node.natural) { el.innerHTML = `<img src="${esc(d.url)}" alt="">`; return; }
+      const [w, h] = node.natural;
+      const area = document.createElement('div');
+      area.className = 'av-area';
+      const room = document.createElement('i');
+      room.className = 'av-room';
+      const adjust = get('adjustViewBounds') === 'true';
+      Object.assign(room.style, adjust ? { width: node._w === 'wrap' ? w + 'px' : '100%', maxWidth: '100%', aspectRatio: `${w} / ${h}` } : { width: w + 'px', height: h + 'px' });
+      const img = document.createElement(tint ? 'i' : 'img');
+      img.className = 'av-pic';
+      const s = img.style;
+      const fixed = scale === 'center' || scale === 'matrix';
+      if (fixed) Object.assign(s, { width: w + 'px', height: h + 'px' });
+      if (scale === 'center') Object.assign(s, { left: '50%', top: '50%', transform: 'translate(-50%,-50%)' });
+      if (scale === 'matrix') Object.assign(s, { transformOrigin: '0 0', transform: node.matrix ? `matrix(${node.matrix.join(',')})` : '' });
+      if (scale === 'centerInside') Object.assign(s, { width: `min(100%, ${w}px)`, height: `min(100%, ${h}px)`, inset: '0', margin: 'auto' });
+      const fit = { fitXY: ['fill', '100% 100%'], centerCrop: ['cover', 'cover'], matrix: ['fill', '100% 100%'], center: ['fill', '100% 100%'] }[scale] || ['contain', 'contain'];
+      const at = scale === 'fitStart' ? '0 0' : scale === 'fitEnd' ? '100% 100%' : '50% 50%';
+      if (tint) {
+        Object.assign(s, { background: tint, maskSize: fit[1], maskPosition: at, maskRepeat: 'no-repeat' });
+        Promise.resolve(d.url).then((u) => { if (u) s.maskImage = `url("${u}")`; });
+      } else {
+        img.alt = '';
+        img.draggable = false;
+        Object.assign(s, { objectFit: fit[0], objectPosition: at });
+        if (d.ref) this.bitmapInto(img, d.ref); else img.src = d.url;
+        if (node.colors) s.filter = matrixFilter(node.colors);
+      }
+      area.append(room, img);
+      el.appendChild(area);
+    }
+
     items(node, get) {
       if (node.items) return node.items;
       const m = /^@array\/(\w+)$/.exec(get('entries') || '');
@@ -686,6 +854,14 @@
       const list = [root, ...root.querySelectorAll('.av-rel')].filter(e => e.classList.contains('av-rel'));
       for (let pass = 0; pass < 2; pass++) for (const el of (pass ? [...list].reverse() : list)) this.solveOne(el);
       for (const el of list) this.solveOne(el);
+    }
+    /** After a text has changed in a tree that is already on the screen. */
+    settle(root) {
+      for (const el of [root, ...root.querySelectorAll('.av-rel')]) {
+        const entry = el.classList.contains('av-rel') && this.nodes.get(el.dataset.key);
+        if (entry && entry.node._h === 'wrap') el.style.minHeight = (this.res.dim(this.a(entry.node, 'minHeight')) || 0) + 'px';
+      }
+      this.solve(root);
     }
     solveOne(el) {
       const entry = this.nodes.get(el.dataset.key);
@@ -831,6 +1007,11 @@
         }
       }
     }
+  }
+  /** A ColorMatrix as a CSS filter. */
+  function matrixFilter(m) {
+    const v = m.map((x, i) => (i % 5 === 4 ? x / 255 : x)).join(' ');
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><filter id="f" color-interpolation-filters="sRGB"><feColorMatrix values="${v}"/></filter></svg>`)}#f")`;
   }
   const pct = (v, max, min) => { const a = num(min); const m = num(max, 100); return Math.max(0, Math.min(100, ((num(v) - a) / ((m - a) || 1)) * 100)); };
 

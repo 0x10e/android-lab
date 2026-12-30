@@ -73,6 +73,10 @@ public abstract class Context {
     public boolean deleteDatabase(String name) { return SQLiteDatabase.deleteDatabase(getDatabasePath(name)); }
     public String[] databaseList() { return folder("databases").list((dir, name) -> !name.endsWith("-journal")); }
 
+    public android.content.res.AssetManager getAssets() {
+        return getResources().getAssets();
+    }
+
     public Resources getResources() {
         return Resources.getSystem();
     }

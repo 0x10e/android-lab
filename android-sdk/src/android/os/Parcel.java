@@ -25,6 +25,8 @@ public final class Parcel {
     public void writeSerializable(Serializable v) { values.add(v); }
     public void writeParcelable(Parcelable v, int flags) { values.add(v); }
     public void writeBundle(Bundle v) { values.add(v); }
+    public void writeIntArray(int[] v) { values.add(v == null ? null : v.clone()); }
+    public int[] createIntArray() { return (int[]) next(); }
     public void writeStringList(List<String> v) { values.add(v == null ? null : new ArrayList<>(v)); }
     public void writeList(List<?> v) { values.add(v == null ? null : new ArrayList<>(v)); }
 

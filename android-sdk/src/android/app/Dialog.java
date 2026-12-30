@@ -71,6 +71,7 @@ public class Dialog implements DialogInterface {
         showing = false;
         if (!LabRuntime.active) return;
         LabRuntime.dialogClosed(this);
+        if (content != null) content.labWindow(false, false);
         onStop();
         if (dismissListener != null) LabRuntime.handler().post(() -> dismissListener.onDismiss(this));
     }

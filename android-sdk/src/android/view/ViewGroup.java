@@ -5,6 +5,7 @@ import android.content.Context;
 import android.util.AttributeSet;
 import com.lab.LabAttrs;
 import com.lab.LabFormat;
+import com.lab.LabTouch;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -198,6 +199,7 @@ public abstract class ViewGroup extends View implements ViewParent {
         View v = children.remove(index);
         v.labSetParent(null);
         labChildRemoved(v);
+        v.labWindow(false, false);
         if (hierarchyListener != null) hierarchyListener.onChildViewRemoved(this, v);
     }
 
@@ -227,6 +229,38 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     public void setOnHierarchyChangeListener(OnHierarchyChangeListener listener) {
         hierarchyListener = listener;
+    }
+
+    public boolean onInterceptTouchEvent(MotionEvent ev) { return false; }
+    @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) { LabTouch.keepChildren(disallowIntercept); }
+
+    protected void measureChildren(int widthMeasureSpec, int heightMeasureSpec) {
+        for (View c : children) if (c.getVisibility() != GONE) measureChild(c, widthMeasureSpec, heightMeasureSpec);
+    }
+
+    protected void measureChild(View child, int parentWidthMeasureSpec, int parentHeightMeasureSpec) {
+        LayoutParams p = child.getLayoutParams();
+        child.measure(getChildMeasureSpec(parentWidthMeasureSpec, labPadding(true), p.width), getChildMeasureSpec(parentHeightMeasureSpec, labPadding(false), p.height));
+    }
+
+    protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed, int parentHeightMeasureSpec, int heightUsed) {
+        MarginLayoutParams p = (MarginLayoutParams) child.getLayoutParams();
+        child.measure(getChildMeasureSpec(parentWidthMeasureSpec, labPadding(true) + p.leftMargin + p.rightMargin + widthUsed, p.width),
+            getChildMeasureSpec(parentHeightMeasureSpec, labPadding(false) + p.topMargin + p.bottomMargin + heightUsed, p.height));
+    }
+
+    public static int getChildMeasureSpec(int spec, int padding, int childDimension) {
+        int mode = MeasureSpec.getMode(spec), size = Math.max(0, MeasureSpec.getSize(spec) - padding);
+        if (childDimension >= 0) return MeasureSpec.makeMeasureSpec(childDimension, MeasureSpec.EXACTLY);
+        if (mode == MeasureSpec.UNSPECIFIED) return MeasureSpec.makeMeasureSpec(size, MeasureSpec.UNSPECIFIED);
+        return MeasureSpec.makeMeasureSpec(size, childDimension == LayoutParams.MATCH_PARENT ? mode : MeasureSpec.AT_MOST);
+    }
+
+    @Override
+    public boolean labWindow(boolean on, boolean visible) {
+        boolean ran = super.labWindow(on, visible);
+        for (View c : new ArrayList<>(children)) ran |= c.labWindow(on, visible && getVisibility() == VISIBLE);
+        return ran;
     }
 
     public void setClipChildren(boolean clipChildren) { }

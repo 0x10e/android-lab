@@ -8,8 +8,9 @@ import java.util.Locale;
 public final class LabFormat {
     /** 1080 x 2400 px at 420 dpi, like the default Android Studio emulator. */
     public static final float DENSITY = 2.625f;
-    public static final int SCREEN_W = 1080;
-    public static final int SCREEN_H = 2400;
+    /** Of the device chosen for the virtual phone, held upright. */
+    public static int SCREEN_W = 1080;
+    public static int SCREEN_H = 2400;
 
     private static final Object[][] GRAVITY = {
         {"fill", Gravity.FILL}, {"center", Gravity.CENTER},
@@ -54,6 +55,12 @@ public final class LabFormat {
 
     public static String number(float v) {
         String s = String.format(Locale.ROOT, "%.2f", v);
+        return s.replaceAll("0+$", "").replaceAll("\\.$", "");
+    }
+
+    /** Four decimals, for scales and alpha values that are animated. */
+    public static String fine(float v) {
+        String s = String.format(Locale.ROOT, "%.4f", v);
         return s.replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 

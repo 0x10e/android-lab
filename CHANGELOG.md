@@ -2,6 +2,12 @@
 
 ## 2026-12-30
 
+- The virtual phone draws, animates and follows the finger (site and VS Code):
+  - Custom views with `onDraw`, `Canvas`, `Paint`, `Path`, shaders and blend modes; `onMeasure`, `onSizeChanged` and real sizes in `getWidth()`.
+  - `Bitmap`: create, draw into, read pixels, scale, save and load, also from resources and `assets/`.
+  - `onTouchEvent`, `setOnTouchListener`, `GestureDetector`, and `SurfaceView` games at about 60 pictures a second.
+  - `ObjectAnimator`, `ValueAnimator`, `AnimatorSet`, `view.animate()`, and animations from `res/anim` and `res/animator`.
+
 - The virtual phone runs apps with several sections (site and VS Code):
   - Fragments with the real life cycle, back stack, arguments, results and rotation; `DialogFragment`, `FragmentContainerView`.
   - `BottomNavigationView`, `NavigationRailView`, `TabLayout`, `ViewPager2`, `DrawerLayout` with `NavigationView`, `Toolbar` with menus, `CoordinatorLayout`, app bars, bottom sheets, chips and pull to refresh. Pages and side menus follow the finger.

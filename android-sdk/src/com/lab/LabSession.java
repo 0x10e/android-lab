@@ -36,6 +36,8 @@ public final class LabSession {
     private static String lastCore = "";
     private static LabRuntime.ActivityRecord lastTop;
     private static long lastPush;
+    /** How long the last screen took to write: moving pictures come as fast as this allows. */
+    private static long lastCost;
     private static boolean dead;
 
     /** Start of the callback now running on the UI thread, 0 when idle. */
@@ -103,7 +105,7 @@ public final class LabSession {
                     checkAt = 0;
                 } else {
                     guarded(m::labRun);
-                    if (checkAt == 0) checkAt = Math.max(SystemClock.uptimeMillis(), lastPush + PUSH_EVERY_MS);
+                    if (checkAt == 0) checkAt = Math.max(SystemClock.uptimeMillis(), lastPush + (LabFrames.moving() || LabRuntime.isRedrawing() ? Math.max(16, Math.min(PUSH_EVERY_MS * 2, lastCost * 3)) : PUSH_EVERY_MS));
                 }
             }
             if (checkAt != 0 && SystemClock.uptimeMillis() >= checkAt) {
@@ -137,23 +139,36 @@ public final class LabSession {
     }
 
     private static void push() {
-        guarded(LabScreen::layout);
-        String core = LabScreen.core();
-        if (core.equals(lastCore) && !LabRuntime.hasOutput()) return;
-        send(null);
+        String core = screen();
+        if (core.equals(lastCore) && !LabRuntime.hasOutput()) {
+            lastPush = SystemClock.uptimeMillis();
+            return;
+        }
+        send(null, core);
     }
 
-    private static void send(final Object id) {
+    private static String screen() {
+        long from = SystemClock.uptimeMillis();
+        LabRuntime.drawn();
         guarded(LabScreen::layout);
         final String[] core = new String[1];
         guarded(() -> core[0] = LabScreen.core());
-        lastCore = core[0];
+        lastCost = SystemClock.uptimeMillis() - from;
+        return core[0];
+    }
+
+    private static void send(final Object id) {
+        send(id, screen());
+    }
+
+    private static void send(final Object id, String core) {
+        lastCore = core;
         lastPush = SystemClock.uptimeMillis();
         boolean navigated = lastTop != null && lastTop != LabRuntime.top();
         lastTop = LabRuntime.top();
         StringBuilder sb = envelope(id);
         LabJson.key(sb, "navigated").append(navigated);
-        LabJson.key(sb, "core").append(core[0]);
+        LabJson.key(sb, "core").append(core);
         currentId = null;
         write(sb.append('}'));
         // Every activity is finished: the app has closed.

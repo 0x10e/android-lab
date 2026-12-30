@@ -21,6 +21,15 @@ public class Typeface {
 
     public static Typeface create(Typeface family, int style) { return new Typeface(family == null ? "normal" : family.family, style); }
     public static Typeface create(String familyName, int style) { return new Typeface(familyName == null ? "normal" : familyName, style); }
+    /** The app keeps running, but the phone shows the normal font. */
+    private static Typeface file(String name) {
+        com.lab.LabRuntime.warn("Fonts from files are shown only on a real device / Dosyadan yüklenen yazı tipi yalnızca gerçek cihazda görünür: " + name);
+        return DEFAULT;
+    }
+
+    public static Typeface createFromAsset(android.content.res.AssetManager mgr, String path) { return file(path); }
+    public static Typeface createFromFile(String path) { return file(path); }
+    public static Typeface createFromFile(java.io.File path) { return file(path.getName()); }
     public static Typeface defaultFromStyle(int style) { return new Typeface("normal", style); }
     public String labFamily() { return family; }
     public int getStyle() { return style; }

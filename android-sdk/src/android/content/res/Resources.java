@@ -118,6 +118,20 @@ public class Resources {
         return e == null ? 0 : e.id;
     }
 
+    public final AssetManager getAssets() { return AssetManager.get(); }
+
+    /** Files in res/raw, and pictures. */
+    public java.io.InputStream openRawResource(int id) {
+        LabResources.Entry e = LabRuntime.res.byId(id);
+        Object file = e == null ? null : e.type.equals("raw") ? e.value : e.type.equals("drawable") ? LabJson.map(e.value).get("file") : null;
+        if (file == null) throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id));
+        try {
+            return new java.io.FileInputStream(LabJson.str(file));
+        } catch (java.io.FileNotFoundException x) {
+            throw new NotFoundException("File " + file + " from resource ID #0x" + Integer.toHexString(id));
+        }
+    }
+
     private static LabResources.Entry entry(int id) {
         LabResources.Entry e = LabRuntime.res.byId(id);
         if (e == null) throw new NotFoundException("Unable to find resource ID #0x" + Integer.toHexString(id));

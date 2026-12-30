@@ -1,10 +1,11 @@
 'use strict';
+const path = require('path');
 const Xml = require('../public/studio/xml.js');
 
 const TYPE_BASE = {
     id: 0x7f010000, layout: 0x7f020000, string: 0x7f030000, color: 0x7f040000, drawable: 0x7f050000,
     dimen: 0x7f060000, menu: 0x7f070000, array: 0x7f080000, integer: 0x7f090000, bool: 0x7f0a0000,
-    style: 0x7f0b0000, mipmap: 0x7f0c0000, raw: 0x7f0d0000, font: 0x7f0e0000, anim: 0x7f0f0000, xml: 0x7f100000
+    style: 0x7f0b0000, mipmap: 0x7f0c0000, raw: 0x7f0d0000, font: 0x7f0e0000, anim: 0x7f0f0000, xml: 0x7f100000, animator: 0x7f110000
 };
 
 const JAVA_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -24,11 +25,28 @@ function unescapeAndroidString(s) {
     });
 }
 
+/** Of the picture folders, in dots per inch; 0 = drawable-nodpi, which is never scaled. */
+const DENSITY = { ldpi: 120, mdpi: 160, hdpi: 240, xhdpi: 320, xxhdpi: 480, xxxhdpi: 640, tvdpi: 213, nodpi: 0 };
+const PHONE_DPI = 420;
+/** Smaller is better: the next larger picture first, then the largest of the small ones. */
+const misfit = (d) => (d === 0 ? 0 : d >= PHONE_DPI ? d - PHONE_DPI : 1000 + PHONE_DPI - d);
+
+/** What the Java side has to know about a drawable file; the browser draws it from the file itself. */
+function drawableInfo(root) {
+    const at = (n, k) => Xml.getAttr(n, 'android:' + k);
+    if (!root) return {};
+    if (root.tag === 'vector') return { kind: 'vector', w: at(root, 'width'), h: at(root, 'height') };
+    if (root.tag === 'shape') return { kind: 'shape', shape: { shape: Xml.attrsObject(root), ...Object.fromEntries(root.children.map(c => [c.tag, Xml.attrsObject(c)])) } };
+    if (root.tag === 'layer-list') return { kind: 'layer-list', layers: root.children.map(c => at(c, 'drawable')).filter(Boolean) };
+    if (root.tag === 'animation-list') return { kind: 'animation-list', oneshot: at(root, 'oneshot') === 'true', frames: root.children.map(c => ({ drawable: at(c, 'drawable'), duration: at(c, 'duration') })) };
+    return ['selector', 'ripple'].includes(root.tag) ? { kind: root.tag } : {};
+}
+
 /**
  * Builds every resource table the runtime and the R class need.
- * files: [{ path, text|null }] with paths relative to the project root; resPrefix ends with '/'.
+ * files: [{ path, text|null }] with paths relative to rootDir; resPrefix ends with '/'.
  */
-function buildResources(files, resPrefix, packageName, javaFiles = []) {
+function buildResources(files, resPrefix, packageName, rootDir = '') {
     const table = {};
     for (const t of Object.keys(TYPE_BASE)) table[t] = new Map();
     const add = (type, name, extra = {}) => {
@@ -79,10 +97,19 @@ function buildResources(files, resPrefix, packageName, javaFiles = []) {
         }
         if (!TYPE_BASE[f.type] || f.type === 'id') continue;
         if (!name) continue;
-        add(f.type, name);
+        const entry = add(f.type, name);
+        const full = path.join(rootDir, ...f.path.split('/'));
+        if (f.type === 'raw') entry.file = full;
+        if (f.type === 'drawable' || f.type === 'mipmap') {
+            if (f.text == null && /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.base)) {
+                const density = Object.entries(DENSITY).reduce((d, [k, v]) => (f.folder.split('-').includes(k) ? v : d), 160);
+                if (entry.kind !== 'bitmap' || misfit(density) < misfit(entry.density)) Object.assign(entry, { kind: 'bitmap', file: full, density });
+            } else if (f.text != null && f.path.endsWith('.xml')) Object.assign(entry, drawableInfo(Xml.parse(f.text).root));
+        }
         if (f.text == null || !f.path.endsWith('.xml')) continue;
         for (const m of f.text.matchAll(/"@\+id\/([A-Za-z_][A-Za-z0-9_.]*)"/g)) add('id', m[1]);
         if (f.type === 'layout') parsedLayouts.set(name, Xml.parse(f.text).root);
+        if (f.type === 'anim' || f.type === 'animator') { const { root } = Xml.parse(f.text); if (root) entry.tree = Xml.toPlain(root); }
         if (f.type === 'menu') parsedMenus.set(name, Xml.parse(f.text).root);
     }
 
@@ -153,7 +180,8 @@ function buildResources(files, resPrefix, packageName, javaFiles = []) {
             integers: Object.fromEntries(table.integer),
             bools: Object.fromEntries(table.bool),
             arrays: Object.fromEntries([...table.array].map(([k, v]) => [k, { id: v.id, items: v.items || [] }])),
-            drawables: Object.fromEntries([...table.drawable, ...table.mipmap].map(([k, v]) => [k, { id: v.id }]))
+            drawables: Object.fromEntries([...table.drawable, ...table.mipmap].map(([k, v]) => [k, v])),
+            raws: Object.fromEntries(table.raw), anims: Object.fromEntries(table.anim), animators: Object.fromEntries(table.animator)
         }
     };
 }

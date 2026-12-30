@@ -2,11 +2,13 @@ package android.widget;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.SpannableStringBuilder;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.method.MovementMethod;
@@ -323,6 +325,34 @@ public class TextView extends View {
     public void setPaintFlags(int flags) {
         paintFlags = flags;
         labAttr("android:paintFlags", String.valueOf(flags));
+    }
+
+    private TextPaint paint;
+
+    /** For measuring; changes to it are not shown. */
+    public TextPaint getPaint() {
+        if (paint == null) paint = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(textSize);
+        paint.setTypeface(typeface);
+        paint.setColor(textColor);
+        return paint;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (canvas.labRecording()) return;
+        // Into a bitmap: simple lines without wrapping.
+        TextPaint p = getPaint();
+        String[] lines = text.toString().split("\n", -1);
+        float line = p.getFontSpacing(), all = line * lines.length, room = getHeight() - labPadding(false);
+        int v = gravity & Gravity.VERTICAL_GRAVITY_MASK, h = gravity & Gravity.HORIZONTAL_GRAVITY_MASK;
+        float y = getPaddingTop() + (v == Gravity.CENTER_VERTICAL ? (room - all) / 2 : v == Gravity.BOTTOM ? room - all : 0) - p.ascent();
+        for (String s : lines) {
+            float w = p.measureText(s), free = getWidth() - labPadding(true) - w;
+            canvas.drawText(s, getPaddingLeft() + (h == Gravity.CENTER_HORIZONTAL ? free / 2 : h == Gravity.RIGHT ? free : 0), y, p);
+            y += line;
+        }
     }
 
     public void setWidth(int pixels) { labAttr("android:width", LabFormat.dp(pixels)); }

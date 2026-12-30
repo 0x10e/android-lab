@@ -88,7 +88,7 @@ public final class LabInflater {
     private LabInflater() {}
 
     static boolean isFramework(Class<?> c) {
-        return c.getName().startsWith("android.") || c.getName().startsWith("androidx.") || c.getName().startsWith("com.google.android.material.");
+        return LabRuntime.isFramework(c);
     }
 
     public static View inflate(Context ctx, int layoutId, ViewGroup root, boolean attach) {

@@ -17,6 +17,8 @@ const IMPORTS = ['android.app.*', 'android.content.*', 'android.os.*', 'android.
 
 const size = (w, h) => `android:layout_width="${w}" android:layout_height="${h}"`;
 const FULL = size('match_parent', 'match_parent');
+/** What the browser says about its phone; without it the app falls back to estimated sizes. */
+const GLASS = { w: 411.43, h: 914.29 };
 const WRAP = size('match_parent', 'wrap_content');
 
 function search(node, test) {
@@ -68,11 +70,12 @@ class Kit {
 </manifest>`);
         return { id, project, put };
     }
+    /** glass: true = the test tells the sizes itself with place(), like the browser. */
     async start(spec) {
         const p = await this.project(spec);
         const app = new App(this.api, p.id);
         app.put = p.put;
-        await app.run();
+        await app.run(spec.glass ? { display: GLASS } : {});
         return app;
     }
 }
@@ -85,9 +88,9 @@ class App {
         this.warnings = [];
         this.toasts = [];
     }
-    async run() {
+    async run(more = {}) {
         this.leave = this.api.subscribe(this.id, (m) => { if (m.type === 'screen') this.take(m.screen); });
-        const r = await this.api.actions.run({ id: this.id });
+        const r = await this.api.actions.run({ id: this.id, ...more });
         assert.equal(r.ok, true, (r.diagnostics || []).filter(d => d.severity === 'error').map(d => `${d.path}:${d.line} ${d.message}`).join('\n'));
         this.take(r.screen);
     }
@@ -114,6 +117,13 @@ class App {
     text(idName) { return this.view(idName).attrs['android:text']; }
     tap(idName) { return this.send({ type: 'click', key: this.view(idName).key }); }
     type(idName, value) { return this.send({ type: 'text', key: this.view(idName).key, value }); }
+    /** Tells the app where its views are on the glass, like the browser does: { idName: [left, top, width, height] } in pixels. */
+    place(boxes) { return this.send({ type: 'bounds', list: Object.fromEntries(Object.entries(boxes).map(([id, box]) => [this.view(id).key, box])), origin: [0, 210], display: GLASS }); }
+    /** A finger on a view: action 0 down, 1 up, 2 move, 3 cancel; points [x, y, ms] on the screen. */
+    touch(idName, action, ...points) {
+        const n = this.view(idName);
+        return this.send({ type: 'touch', action, key: n.key, points, origins: { [n.key]: this.corner || [0, 0] } });
+    }
     back() { return this.send({ type: 'back' }); }
     /** The entries written with Log.d("K", ...) since the last call. */
     marks() { const out = this.logs.filter(l => l.tag === 'K').map(l => l.message); this.logs.length = 0; return out; }

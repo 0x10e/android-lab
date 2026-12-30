@@ -326,7 +326,7 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             else map.set(p, { path: p, text });
         }
         const all = [...map.values()];
-        const resources = buildResources(all, relPrefix(project, project.resDir), project.packageName);
+        const resources = buildResources(all, relPrefix(project, project.resDir), project.packageName, project.rootDir);
         const srcPrefix = relPrefix(project, project.srcDir);
         const java = all.filter(f => f.path.startsWith(srcPrefix) && f.path.endsWith('.java') && f.text != null).map(f => ({ path: f.path, text: f.text }));
         java.push({ path: srcPrefix + project.packageName.split('.').join('/') + '/R.java', text: resources.rSource });
@@ -479,7 +479,9 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             spec: {
                 packageName: project.packageName, appName: project.appName, launcherActivity: launcher,
                 activities: project.activities.map(a => ({ fqName: a.fqName, label: activityLabel(project, a, resources) })),
-                ...resources.spec
+                ...resources.spec,
+                ...(body.display ? { display: { w: Number(body.display.w), h: Number(body.display.h) } } : {}),
+                ...(isDir(path.join(project.resDir, '..', 'assets')) ? { assets: path.join(project.resDir, '..', 'assets') } : {})
             }
         };
         const session = new AppSession(options);
@@ -661,6 +663,8 @@ function createStudioApi({ root, sdkBuildDir, loadExamples, projectsDir = path.j
             if (!r.screen.alive && sessions.get(b.id) === s) stopSession(b.id);
             return r;
         },
+        /** A picture of the running app, for a window that has missed it. */
+        bitmap: async (b) => { const s = sessions.get(b.id); return { data: (s && s.session.bitmaps.get(String(b.ref))) || '' }; },
         debug: debugOp,
         stop: async (b) => { stopSession(b.id); return {}; },
         clearData: async (b) => {

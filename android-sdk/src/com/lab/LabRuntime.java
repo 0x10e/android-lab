@@ -65,6 +65,12 @@ public final class LabRuntime {
     public static boolean landscape;
     public static boolean background;
     static String launcher = "";
+    /** True when a phone draws the screens and reports the sizes; otherwise sizes are estimates. */
+    public static volatile boolean measured;
+    /** The assets folder of the project, or null. */
+    public static File assets;
+    /** Corner of the content on the screen, in pixels. */
+    public static int originX, originY;
 
     static final List<ActivityRecord> stack = new ArrayList<>();
     static final List<Dialog> dialogs = new ArrayList<>();
@@ -104,6 +110,78 @@ public final class LabRuntime {
         }
         res.load(spec);
         loadPrefs(savedPrefs);
+        display(spec.get("display"), true);
+        if (spec.get("assets") != null) assets = new File(LabJson.str(spec.get("assets")));
+    }
+
+    /** display: { w, h } in dp of the device, held upright. */
+    static void display(Object display, boolean first) {
+        Map<String, Object> d = LabJson.map(display);
+        int w = LabJson.integer(d.get("w"), 0), h = LabJson.integer(d.get("h"), 0);
+        if (w <= 0 || h <= 0) return;
+        measured = true;
+        LabFormat.SCREEN_W = Math.round(Math.min(w, h) * LabFormat.DENSITY);
+        LabFormat.SCREEN_H = Math.round(Math.max(w, h) * LabFormat.DENSITY);
+        if (first) landscape = w > h;
+    }
+
+    public static boolean isFramework(Class<?> c) {
+        String n = c.getName();
+        return n.startsWith("android.") || n.startsWith("androidx.") || n.startsWith("com.google.android.material.") || n.startsWith("java.");
+    }
+
+    private static final Map<Class<?>, Map<String, Boolean>> overridden = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True when a class of the app, and not of Android, has this method. */
+    public static boolean overrides(Class<?> c, String method) {
+        if (isFramework(c)) return false;
+        return overridden.computeIfAbsent(c, k -> new java.util.concurrent.ConcurrentHashMap<>()).computeIfAbsent(method, k -> {
+            for (Class<?> x = c; !isFramework(x); x = x.getSuperclass())
+                for (java.lang.reflect.Method m : x.getDeclaredMethods()) if (m.getName().equals(method) && !m.isSynthetic()) return true;
+            return false;
+        });
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean redrawing = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** The next screen is due; from any thread. */
+    public static void redraw() {
+        if (!active) return;
+        stale = true;
+        if (redrawing.compareAndSet(false, true)) handler().post(() -> redrawing.set(false));
+    }
+
+    private static volatile boolean stale;
+    static boolean isRedrawing() { return stale; }
+    static void drawn() { stale = false; }
+
+    private static final List<Runnable> unlaid = new ArrayList<>();
+
+    /** Runs right away once the activity is laid out, otherwise after its first layout. */
+    public static boolean whenLaid(Activity a, Runnable r) {
+        if (!measured || a == null || a.labLaid) return handler().post(r);
+        synchronized (unlaid) { unlaid.add(r); }
+        // Nobody may be looking at the phone.
+        return handler().postDelayed(() -> { if (take(r)) r.run(); }, 1500);
+    }
+
+    private static boolean take(Runnable r) {
+        synchronized (unlaid) { return unlaid.remove(r); }
+    }
+
+    public static void forget(Runnable r) {
+        while (take(r)) { /* also when it was posted twice */ }
+        handler().removeCallbacks(r);
+    }
+
+    static void laid(Activity a) {
+        a.labLaid = true;
+        List<Runnable> due;
+        synchronized (unlaid) {
+            due = new ArrayList<>(unlaid);
+            unlaid.clear();
+        }
+        for (Runnable r : due) handler().post(r);
     }
 
     public static Application application() {
@@ -180,13 +258,14 @@ public final class LabRuntime {
 
     static boolean hasOutput() {
         synchronized (outLock) {
-            return !toasts.isEmpty() || !logs.isEmpty() || !warnings.isEmpty() || stdout.length() > 0 || external != null;
+            return !toasts.isEmpty() || !logs.isEmpty() || !warnings.isEmpty() || stdout.length() > 0 || external != null || LabImages.waiting();
         }
     }
 
     /** Moves everything collected since the last call into one JSON-ready map. */
     static Map<String, Object> takeOutput() {
         Map<String, Object> out = new LinkedHashMap<>();
+        if (LabImages.waiting()) out.put("bitmaps", LabImages.take());
         synchronized (outLock) {
             for (Toast t : unshown) {
                 if (!t.isShown()) warnings.add("Toast.makeText(\"" + t.getText() + "\") oluşturuldu ama .show() çağrılmadı.");
@@ -438,6 +517,7 @@ public final class LabRuntime {
     private static void stop(ActivityRecord r) {
         if (r.state != ActivityRecord.PAUSED && r.state != ActivityRecord.STARTED) return;
         r.state = ActivityRecord.STOPPED;
+        r.activity.labContent().labWindow(true, false);
         r.activity.labCall("onStop", null);
         if (!r.finishing) r.activity.labSave(new Bundle());
     }
@@ -449,6 +529,7 @@ public final class LabRuntime {
         stop(r);
         r.state = ActivityRecord.DESTROYED;
         r.activity.labCall("onDestroy", null);
+        r.activity.labContent().labWindow(false, false);
         dismissOwned(r.activity);
     }
 
@@ -516,6 +597,7 @@ public final class LabRuntime {
             Bundle saved = r.activity.labSaved();
             r.state = ActivityRecord.DESTROYED;
             r.activity.labCall("onDestroy", null);
+            r.activity.labContent().labWindow(false, false);
             dismissOwned(r.activity);
             r.changing = false;
             create(r, saved);

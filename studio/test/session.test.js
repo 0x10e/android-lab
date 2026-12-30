@@ -8,6 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { AppSession } = require('../appSession');
 const { findJdk } = require('../../vscode-extension/lib/sdkLocator');
+const { compileSdkSync } = require('../../vscode-extension/lib/sdkCompiler');
 const { AndroidRunner } = require('../../vscode-extension/lib/androidRunner');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -21,9 +22,6 @@ const sdkBuildDir = path.join(tmp, 'sdk');
 const sessions = [];
 
 /* ---------- small project builder ---------- */
-
-const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.java') ? [path.join(dir, e.name)] : []);
 
 function javac(args) {
     const r = spawnSync(jdk.javac, ['-encoding', 'UTF-8', '-nowarn', '-proc:none', ...args], { encoding: 'utf8', windowsHide: true });
@@ -140,8 +138,7 @@ async function until(check, what, ms = 5000) {
 
 describe('AppSession', { skip, concurrency: false }, () => {
     before(() => {
-        fs.mkdirSync(sdkBuildDir, { recursive: true });
-        javac(['-d', sdkBuildDir, ...walk(SDK_SRC)]);
+        compileSdkSync(jdk.javac, SDK_SRC, sdkBuildDir);
     });
     after(async () => {
         await Promise.all(sessions.map((s) => s.stop()));

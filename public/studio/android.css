@@ -72,6 +72,16 @@ input.av-field { white-space: pre; }
 .av[data-scale=fitStart] > img { width: 100%; height: 100%; object-fit: contain; object-position: 0 0; }
 .av[data-scale=fitEnd] > img { width: 100%; height: 100%; object-fit: contain; object-position: 100% 100%; }
 .av-fill { display: block; width: 100%; height: 100%; min-height: 1px; }
+.av-area { position: relative; place-self: stretch; min-width: 0; min-height: 0; }
+.av-ImageView:has(> .av-area), .av-ImageButton:has(> .av-area), .av-FloatingActionButton:has(> .av-area) { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.av-room { display: block; }
+.av-pic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: var(--pic, 1); }
+.av-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.av-drawn { isolation: isolate; }
+.av-canvas[data-layer=back], .av-canvas[data-layer=under] { z-index: -1; }
+.av-canvas[data-layer=over] { z-index: 2; }
+.av-own > :not(.av-canvas) { visibility: hidden; }
+.av-touch { touch-action: none; }
 .av-noimg { opacity: .35; display: grid; place-items: center; min-width: 24px; min-height: 24px; }
 
 .av-ProgressBar { --tint: var(--accent-a); display: flex; align-items: center; justify-content: center; min-width: 24px; min-height: 16px; }

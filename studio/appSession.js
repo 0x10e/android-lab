@@ -15,7 +15,9 @@ const JAVA_FLAGS = [
     '-Djava.awt.headless=true', '-Xmx256m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Xshare:auto'
 ];
 
-const NO_OUTPUT = { toasts: [], logs: [], stdout: '', warnings: [], external: null, navigated: false };
+const NO_OUTPUT = { toasts: [], logs: [], stdout: '', warnings: [], external: null, bitmaps: {}, navigated: false };
+/** Characters of picture data kept for windows that open later. */
+const MAX_BITMAPS = 60e6;
 
 /** One running app: a JVM with com.lab.LabSession that keeps the user's activities alive between events. */
 class AppSession {
@@ -39,6 +41,8 @@ class AppSession {
         this._pending = new Map();
         this._nextId = 1;
         this._ended = false;
+        /** '@bitmap/<id>.<version>' -> data URL */
+        this.bitmaps = new Map();
         this._buffer = '';
         this._stderr = '';
         this._queue = Promise.resolve();
@@ -137,7 +141,21 @@ class AppSession {
         this._end();
     }
 
+    /** Keeps the last two versions of every picture. */
+    _keep(fresh) {
+        for (const [ref, data] of Object.entries(fresh || {})) {
+            this.bitmaps.set(ref, data);
+            const id = ref.slice(0, ref.lastIndexOf('.') + 1);
+            const versions = [...this.bitmaps.keys()].filter(k => k.startsWith(id));
+            for (const old of versions.slice(0, -2)) this.bitmaps.delete(old);
+        }
+        let size = 0;
+        for (const data of this.bitmaps.values()) size += data.length;
+        for (const [ref, data] of this.bitmaps) { if (size <= MAX_BITMAPS) break; size -= data.length; this.bitmaps.delete(ref); }
+    }
+
     _publish(screen, id) {
+        this._keep(screen.bitmaps);
         this.screen = { ...screen, seq: this.screen.seq + 1 };
         if (this._debug) this._debug.idle();
         // A crash on another thread answers whatever request is waiting.

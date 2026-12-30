@@ -23,6 +23,7 @@ import com.lab.LabBar;
 import com.lab.LabHost;
 import com.lab.LabMenu;
 import com.lab.LabRuntime;
+import com.lab.LabTouch;
 
 import java.util.ArrayList;
 
@@ -36,6 +37,8 @@ public class Activity extends ContextWrapper {
     public LabRuntime.ActivityRecord labRecord;
     public final LabBar labBar = new LabBar();
     private FrameLayout labContent;
+    /** The sizes of the views are known. */
+    public boolean labLaid;
     private LabMenu labMenu;
     private boolean labMenuShown;
     private Bundle labSaved;
@@ -311,6 +314,7 @@ public class Activity extends ContextWrapper {
     public boolean onKeyDown(int keyCode, KeyEvent event) { return false; }
     public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
     public boolean onTouchEvent(MotionEvent event) { return false; }
+    public boolean dispatchTouchEvent(MotionEvent ev) { return LabTouch.toViews(ev) || onTouchEvent(ev); }
     public boolean onNavigateUp() { finish(); return true; }
     public void overridePendingTransition(int enterAnim, int exitAnim) { }
     public ComponentName getComponentName() { return new ComponentName(LabRuntime.packageName, getClass().getName()); }

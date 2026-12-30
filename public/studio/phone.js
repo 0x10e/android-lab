@@ -5,8 +5,12 @@
 (function () {
   'use strict';
   const { Renderer } = window.StudioRender;
+  const { Painter } = window.StudioPaint;
   const { icon, el, menu, esc } = window.StudioUI;
   const { api, errorText, prefs, savePrefs, L } = window.StudioCore;
+
+  /** Pixels of a 420 dpi screen; the default phone is exactly 1080 x 2400 (see LabFormat). */
+  const pixels = (dp) => { const px = Math.round(dp * 2.625); return [1080, 2400].find(n => Math.abs(n - px) < 4) || px; };
 
   class Phone {
     /** hooks: { ws, beforeRun(): Promise<bool>, onCompileError(diags), onLogs(list), goTo(file, line), onState(running), startDebug(), onBuild(), where(frame) -> { path, line } } */
@@ -15,6 +19,10 @@
       this.pending = new Map();
       this.sent = new Map();
       this.queue = Promise.resolve();
+      this.bitmaps = new Map(); // '@bitmap/id.version' -> data URL, or a promise for it
+      this.boxes = new Map(); // places of the views the app already knows
+      this.touches = [];
+      this.painter = new Painter((ref) => this.bitmap(ref));
       this.screen = null;
       this.running = false;
       const b = (a, ic, tr, en) => `<button type="button" class="st-ib" data-a="${a}" title="${L(tr, en)}" aria-label="${L(tr, en)}">${icon(ic)}</button>`;
@@ -66,8 +74,11 @@
       this.dev.classList.toggle('dev-dark', p.dark);
       this.actions.querySelector('[data-a=dark]').classList.toggle('st-on', p.dark);
       this.fit();
-      if (this.screen) this.draw(this.screen);
+      if (this.screen) this.draw(this.screen, true);
     }
+    display() { return { w: pixels(Math.min(this.w, this.h)) / 2.625, h: pixels(Math.max(this.w, this.h)) / 2.625, ...(this.w > this.h ? { w: pixels(this.w) / 2.625, h: pixels(this.h) / 2.625 } : {}) }; }
+    /** Pixels of the app for one CSS pixel. */
+    get density() { return pixels(this.w) / this.w; }
     fit() {
       const s = this.$('.ph-stage');
       if (!s.clientWidth) return;
@@ -79,7 +90,7 @@
 
     action(a, btn) {
       const p = prefs.phone;
-      const redo = () => { savePrefs(); this.applyPrefs(); if (this.paused) this.recreate = true; else if (this.running) this.send({ type: 'recreate' }); };
+      const redo = () => { savePrefs(); this.applyPrefs(); if (this.paused) this.recreate = true; else if (this.running) this.send({ type: 'recreate', orientation: p.landscape ? 'landscape' : 'portrait', display: this.display() }); };
       if (a === 'run') this.run();
       if (a === 'debug') this.startDebug();
       if (a === 'stop') this.stop();
@@ -115,7 +126,7 @@
       this.message(`<i class="av-spinner"></i><p>${L('Derleniyor ve başlatılıyor…', 'Compiling and starting…')}</p>`);
       try {
         if (!(await this.beforeRun())) { this.idle(); return false; }
-        const r = await api('run', { id, activity, debug });
+        const r = await api('run', { id, activity, debug, display: this.display() });
         if (!this.ws.project || this.ws.project.id !== id) return false;
         if (!r.ok) {
           this.setRunning(false);
@@ -131,9 +142,7 @@
           this.onCompileError(r.diagnostics);
           return false;
         }
-        this.pending.clear();
-        this.sent.clear();
-        this.screen = null;
+        this.fresh();
         this.setRunning(true);
         this.onLogs([{ level: 'I', tag: 'Studio', message: (debug ? L('Hata ayıklama ile başlatıldı', 'Started in the debugger') : L('Başlatıldı', 'Started')) + ` (${r.ms} ms)`, time: Date.now() }], true);
         this.apply(r.screen);
@@ -143,6 +152,14 @@
         this.message(`<b class="ph-bad">${L('Başlatılamadı', 'Could not start')}</b><p>${esc(errorText(e))}</p>`);
         return false;
       }
+    }
+    /** Forgets everything about the last run. */
+    fresh() {
+      for (const m of [this.pending, this.sent, this.bitmaps, this.boxes]) m.clear();
+      this.painter.clear();
+      this.touches = [];
+      this.screen = null;
+      this.next = null;
     }
     async stop() { if (!this.running) return; this.setRunning(false); this.idle(); await api('stop', { id: this.ws.project.id }).catch(() => {}); }
     /** Follows the debugger: a paused app shows where it is paused and takes no touches. */
@@ -170,8 +187,7 @@
     /** Shows the state of a freshly opened project. */
     attach(screen, debug) {
       this.debug(debug || { state: 'ended' });
-      this.pending.clear();
-      this.screen = null;
+      this.fresh();
       this.dev.querySelector('.ph-toasts').replaceChildren();
       if (screen && screen.alive) { this.setRunning(true); this.apply(screen); } else { this.setRunning(false); this.idle(); }
     }
@@ -186,6 +202,7 @@
       this.bar.replaceChildren();
       this.bar.hidden = true;
       this.screen = null;
+      this.next = null;
       this.homeScreen(false);
     }
     homeScreen(paused) {
@@ -247,13 +264,14 @@
       this.holding = false;
       const s = this.held;
       this.held = null;
-      if (s && this.running) this.draw(s);
+      if (s && this.running && !this.next) this.draw(s);
     }
     press(e) {
       // An open drop-down list swallows the pointerup event.
       this.holding = !e.target.closest('select');
       this.gesture = null;
       if (e.target.matches('input[type=range]')) return;
+      if (this.running && !this.paused && e.button === 0 && this.finger(e)) return;
       this.gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, from: e.target };
       const t = this.target(e.target);
       clearTimeout(this.longTimer);
@@ -263,6 +281,54 @@
       setTimeout(() => t.el.classList.remove('av-down'), 180);
       if (t.ev.type === 'click' || t.ev.type === 'itemClick') this.longTimer = setTimeout(() => { this.suppress = true; this.release(); this.send({ ...t.ev, type: t.ev.type === 'click' ? 'longClick' : 'itemLongClick' }); }, 550);
     }
+    /* ---------- the finger itself, for views and activities that handle touches ---------- */
+    finger(e) {
+      let key = null;
+      let wanted = false;
+      for (let x = e.target; x && x !== this.content && x !== this.layer; x = x.parentElement) {
+        if (x.matches('input,textarea,select,button,[data-ev],[data-more],[data-list]')) return false;
+        if (!x.classList.contains('av')) continue;
+        if (key == null) key = Number(x.dataset.key);
+        const n = this.find(x.dataset.key);
+        if (n && n.node.touch) { wanted = true; break; }
+        if (x.classList.contains('av-click') || x.classList.contains('av-checkable')) return false;
+      }
+      if (key == null && this.screen && this.screen.tree && this.content.contains(e.target)) key = this.screen.tree.key;
+      if (key == null || !wanted && !(this.screen && this.screen.touch && !this.screen.dialog)) return false;
+      this.holding = false;
+      this.suppress = true;
+      clearTimeout(this.longTimer);
+      this.gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, from: e.target, finger: key };
+      try { this.dev.setPointerCapture(e.pointerId); } catch (_) { /* the pointer is gone already */ }
+      const origins = {};
+      for (let n = this.find(key); n; ) {
+        const b = n.el.getBoundingClientRect();
+        origins[n.node.key] = this.point({ clientX: b.left, clientY: b.top });
+        const up = n.el.parentElement && n.el.parentElement.closest('.av');
+        n = up && this.dev.contains(up) ? this.find(up.dataset.key) : null;
+      }
+      this.touch(0, [e], { key, origins });
+      return true;
+    }
+    /** A place on the page in pixels of the phone. */
+    point(e) {
+      const b = this.dev.getBoundingClientRect();
+      const k = this.density * this.dev.offsetWidth / b.width;
+      return [Math.round((e.clientX - b.left) * k * 10) / 10, Math.round((e.clientY - b.top) * k * 10) / 10];
+    }
+    /** Everything that happens while an answer is on its way is sent together. */
+    touch(action, events, more = {}) {
+      const points = events.map(x => [...this.point(x), Math.round(x.timeStamp)]);
+      const last = this.touches[this.touches.length - 1];
+      if (action === 2 && last && last.action === 2) last.points.push(...points);
+      else this.touches.push({ type: 'touch', action, points, ...more });
+      if (this.touching) return;
+      this.touching = true;
+      this.queue = this.queue.then(async () => {
+        try { while (this.touches.length && this.running) await this.dispatch(this.touches.shift()); } finally { this.touching = false; }
+      });
+    }
+
     /** A button of a toolbar, a tab, an entry of a menu ... */
     part(x) {
       if (x.dataset.more) this.overflow(x, JSON.parse(x.dataset.more));
@@ -276,6 +342,15 @@
       const k = this.dev.getBoundingClientRect().width / this.dev.offsetWidth || 1;
       const dx = (e.clientX - g.x) / k;
       const dy = (e.clientY - g.y) / k;
+      if (g.finger != null) {
+        if (!g.kept && Math.max(Math.abs(dx), Math.abs(dy)) >= 10) {
+          g.kept = true;
+          // A pager or a side menu around the view takes the finger over, unless the view has asked it not to.
+          const act = this.screen && this.screen.keep ? null : this.swipe(g.from, Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', dx, dy);
+          if (act) { this.touch(3, [e]); g.finger = null; g.act = act; }
+        }
+        if (g.finger != null) { const all = e.getCoalescedEvents ? e.getCoalescedEvents() : []; this.touch(2, all.length ? all : [e]); return; }
+      }
       if (!g.act) {
         if (g.done || Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
         g.act = this.swipe(g.from, Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', dx, dy);
@@ -288,7 +363,9 @@
     }
     drop(e) {
       const g = this.gesture;
+      if (g && e.pointerId !== g.id) return;
       this.gesture = null;
+      if (g && g.finger != null) { this.touch(e.type === 'pointerup' ? 1 : 3, [e]); return; }
       if (!g || !g.act) return;
       if (e.type === 'pointerup') g.act.end(g.move);
       else g.act.show(0);
@@ -351,12 +428,30 @@
 
     /* ---------- screens from the app ---------- */
     apply(screen) {
-      if (this.screen && screen.seq != null && this.screen.seq != null && screen.seq < this.screen.seq) { this.side(screen); return; }
+      for (const [ref, data] of Object.entries(screen.bitmaps || {})) this.bitmaps.set(ref, data);
+      const shown = this.next || this.screen;
       this.side(screen);
+      if (shown && screen.seq != null && shown.seq != null && screen.seq < shown.seq) return;
       if (screen.crashed) { this.crash(screen); return; }
       if (!screen.alive) { this.setRunning(false); this.idle(); return; }
       if (!this.running) return;
-      this.draw(screen);
+      // Fast animations: at most one picture for every frame of the browser.
+      this.next = screen;
+      if (this.frame) return;
+      if (document.hidden || performance.now() - (this.drawnAt || 0) > 14) { this.drawNext(); return; }
+      this.frame = requestAnimationFrame(() => { this.frame = 0; this.drawNext(); });
+    }
+    drawNext() {
+      const s = this.next;
+      this.next = null;
+      if (s && this.running) { this.draw(s); this.drawnAt = performance.now(); }
+    }
+    /** The data of a picture; asked from the server when this window has not seen it. */
+    bitmap(ref) {
+      if (!this.bitmaps.has(ref)) this.bitmaps.set(ref, api('bitmap', { id: this.ws.project.id, ref }).then(r => r.data, () => ''));
+      const id = ref.slice(0, ref.lastIndexOf('.') + 1);
+      for (const old of [...this.bitmaps.keys()].filter(k => k.startsWith(id)).slice(0, -3)) if (old !== ref) this.bitmaps.delete(old);
+      return this.bitmaps.get(ref);
     }
     /** Toasts, logs and warnings are delivered once, so they are handled even for an old screen. */
     side(screen) {
@@ -384,8 +479,53 @@
       this.layer.querySelector('[data-r]').addEventListener('click', () => { if (this.mode) this.startDebug(); else this.run(); });
     }
 
-    draw(screen) {
+    /** Tells the app where its views are: getWidth(), onSizeChanged(), onDraw() need it. */
+    measure() {
+      if (!this.running || this.paused || !this.dev.offsetWidth) return;
+      const k = this.density;
+      const list = {};
+      let any = false;
+      for (const r of [this.renderer, this.dialogRenderer]) for (const [key, { el: x }] of (r ? r.nodes : [])) {
+        if (!x.isConnected || !x.offsetParent && !x.offsetWidth) continue;
+        let l = x.offsetLeft;
+        let t = x.offsetTop;
+        for (let p = x.offsetParent; p && p !== this.content && !p.classList.contains('av') && p !== this.layer; p = p.offsetParent) { l += p.offsetLeft; t += p.offsetTop; }
+        const box = [l * k, t * k, x.offsetWidth * k, x.offsetHeight * k].map(Math.round);
+        const s = box.join();
+        if (this.boxes.get(key) === s) continue;
+        this.boxes.set(key, s);
+        list[key] = box;
+        any = true;
+      }
+      if (!any) return;
+      for (const key of [...this.boxes.keys()]) if (!this.find(key)) this.boxes.delete(key);
+      const b = this.content.getBoundingClientRect();
+      this.queue = this.queue.then(() => this.dispatch({ type: 'bounds', list, origin: this.point({ clientX: b.left, clientY: b.top }).map(Math.round), display: this.display() }));
+    }
+    /** Changes the tree on the screen where that is enough; false when it has to be drawn again. */
+    update(screen, res) {
+      const old = this.screen;
+      if (!old || !this.renderer || this.renderer.res !== res || !old.tree || !screen.tree || !old.dialog !== !screen.dialog) return false;
+      const rest = (s) => { const { tree, dialog, seq, logs, toasts, stdout, warnings, external, bitmaps, navigated, touch, keep, ...other } = s; const { view, ...box } = dialog || {}; return JSON.stringify([other, box, !view]); };
+      if (rest(old) !== rest(screen)) return false;
+      const parts = [[this.renderer, old.tree, screen.tree], ...(screen.dialog && screen.dialog.view ? [[this.dialogRenderer, old.dialog.view, screen.dialog.view]] : [])];
+      for (const [r, a, b] of parts) {
+        const level = r.patch(a, b);
+        if (!level) return false;
+        if (level === 2) { r.settle(r.nodes.get(String(b.key)).el); this.moved = true; }
+      }
+      return true;
+    }
+
+    draw(screen, all = false) {
       if (this.holding) { this.held = screen; return; }
+      this.ws.res.bitmap = (ref) => this.bitmap(ref);
+      this.moved = false;
+      if (!all && this.update(screen, this.ws.res)) {
+        this.screen = screen;
+        if (this.moved) this.measure();
+        return;
+      }
       const same = this.screen && this.screen.activity === screen.activity && this.screen.stackDepth === screen.stackDepth;
       this.screen = screen;
       const res = this.ws.res;
@@ -394,7 +534,7 @@
       const act = document.activeElement;
       const field = act && this.el.contains(act) && act.closest('.av') ? { key: act.closest('.av').dataset.key, s: act.selectionStart, e: act.selectionEnd, tag: act.tagName } : null;
 
-      const make = () => new Renderer({ res, dark: p.dark, fontScale: p.fontScale, pending: this.pending, L, onEvent: (ev) => this.send(ev) });
+      const make = () => new Renderer({ res, dark: p.dark, fontScale: p.fontScale, pending: this.pending, painter: this.painter, L, onEvent: (ev) => this.send(ev) });
       this.dev.style.setProperty('--accent-a', res.theme.accent);
       this.$('.dev-status').style.background = res.theme.primaryDark;
       this.renderer = make();
@@ -413,6 +553,7 @@
         const x = this.el.querySelector(`.av[data-key="${field.key}"] :is(input,textarea,select)`);
         if (x) { x.focus({ preventScroll: true }); if (field.s != null && x.setSelectionRange && /text|password|TEXTAREA/i.test(x.type || x.tagName)) x.setSelectionRange(Math.min(field.s, x.value.length), Math.min(field.e, x.value.length)); }
       }
+      this.measure();
     }
     /** Pages and side menus that changed since the last screen move in or out. */
     slide(same) {

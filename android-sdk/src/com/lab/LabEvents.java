@@ -37,10 +37,13 @@ final class LabEvents {
         Activity a = LabRuntime.topActivity();
         if (a == null || LabRuntime.background) return;
         switch (type) {
+            case "touch": LabTouch.event(e); return;
+            case "bounds": bounds(a, e); return;
             case "back": back(a); return;
             case "menu": menu(a, LabJson.integer(e.get("id"), 0)); return;
             case "dialog": dialog(e); return;
             case "recreate":
+                LabRuntime.display(e.get("display"), false);
                 LabRuntime.landscape = e.get("orientation") == null ? !LabRuntime.landscape : "landscape".equals(e.get("orientation"));
                 LabRuntime.recreate(a.labRecord);
                 return;
@@ -109,6 +112,29 @@ final class LabEvents {
             default:
                 if (!v.labEvent(type, e)) LabRuntime.warn("Bilinmeyen olay: " + type);
         }
+    }
+
+    /** list: { key: [left, top, width, height] } in pixels of the parent, outer views first. */
+    private static void bounds(Activity a, Map<String, Object> e) {
+        LabRuntime.display(e.get("display"), false);
+        if (e.get("origin") instanceof java.util.List) {
+            LabRuntime.originX = LabJson.integer(LabJson.list(e.get("origin")).get(0), 0);
+            LabRuntime.originY = LabJson.integer(LabJson.list(e.get("origin")).get(1), 0);
+        }
+        Map<View, int[]> old = new java.util.LinkedHashMap<>();
+        boolean mine = false;
+        for (Map.Entry<String, Object> x : LabJson.map(e.get("list")).entrySet()) {
+            View v = LabScreen.keys.get(LabJson.integer(x.getKey(), -1));
+            if (v == null) continue;
+            java.util.List<Object> l = LabJson.list(x.getValue());
+            int[] was = v.labPlace(LabJson.integer(l.get(0), 0), LabJson.integer(l.get(1), 0), LabJson.integer(l.get(2), 0), LabJson.integer(l.get(3), 0));
+            mine |= LabRuntime.activityOf(v.getContext()) == a || v.getRootView() == a.labContent();
+            if (was != null) old.put(v, was);
+        }
+        if (!mine) return;
+        for (Map.Entry<View, int[]> x : old.entrySet()) x.getKey().labPlaced(x.getValue());
+        if (!old.isEmpty()) android.view.ViewTreeObserver.labLaid(a);
+        if (!a.labLaid) LabRuntime.laid(a);
     }
 
     private static View row(RecyclerView v, int pos) {

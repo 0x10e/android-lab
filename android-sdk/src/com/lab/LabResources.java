@@ -54,6 +54,9 @@ public final class LabResources {
         table(spec, "bools", "bool", "value");
         table(spec, "arrays", "array", "items");
         table(spec, "drawables", "drawable", null);
+        table(spec, "raws", "raw", "file");
+        table(spec, "anims", "anim", "tree");
+        table(spec, "animators", "animator", "tree");
         for (Class<?> c : android.R.class.getDeclaredClasses()) {
             for (Field f : c.getFields()) {
                 try {
@@ -70,7 +73,7 @@ public final class LabResources {
     private void table(Map<String, Object> spec, String section, String type, String valueKey) {
         for (Map.Entry<String, Object> e : LabJson.map(spec.get(section)).entrySet()) {
             Map<String, Object> m = LabJson.map(e.getValue());
-            add(type, e.getKey(), m.get("id"), valueKey == null ? null : m.get(valueKey));
+            add(type, e.getKey(), m.get("id"), valueKey == null ? m : m.get(valueKey));
         }
     }
 
