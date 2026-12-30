@@ -328,11 +328,11 @@
       this.statusEl.hidden = true;
       this.root.classList.remove('st-open');
       this.welcome.hidden = false;
-      document.title = L('Android Stüdyo', 'Android Studio Web');
+      document.title = 'Android Lab';
       window.StudioWelcome.render(this, this.welcome);
     }
     newProject(o) { window.StudioWelcome.wizard(this, o); }
-    drawProject() { const p = this.ws.project; if (!p) return; this.root.querySelector('.sb-project b').textContent = p.name; document.title = `${p.name} — ${L('Android Stüdyo', 'Android Studio Web')}`; this.drawTarget(); }
+    drawProject() { const p = this.ws.project; if (!p) return; this.root.querySelector('.sb-project b').textContent = p.name; document.title = `${p.name} — Android Lab`; this.drawTarget(); }
     projectMenu(anchor) {
       const p = this.ws.project;
       menu(0, 0, [

@@ -720,7 +720,7 @@ function activate(context) {
             }
             for (const { uri, items } of byFile.values()) buildDiagnostics.set(uri, items);
             outputChannel.appendLine(`BUILD FAILED [${result.stage}]:\n${result.error}`);
-            vscode.window.showErrorMessage(L(`APK derleme hatası (${result.stage}). Detaylar "Android Studio (Build & Logcat)" panelinde.`, `The APK build failed (${result.stage}). See the "Android Lab" output for details.`));
+            vscode.window.showErrorMessage(L(`APK derleme hatası (${result.stage}). Detaylar "Android Lab" çıktı panelinde.`, `The APK build failed (${result.stage}). See the "Android Lab" output for details.`));
             return null;
         }
 

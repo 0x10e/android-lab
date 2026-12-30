@@ -1,7 +1,7 @@
 {
   "description": "Android Studio olmadan Java ile Android uygulaması geliştir: tasarım editörü, kod önerisi, sanal telefon, hata ayıklayıcı, SQLite görüntüleyici ve imzalı APK.",
   "command.newAndroidProject": "Yeni Android Projesi Oluştur",
-  "command.openStudio": "Android Stüdyo’yu Aç",
+  "command.openStudio": "Tüm Stüdyoyu Aç",
   "command.openDesign": "Tasarım Editörünü Aç",
   "command.addProjectActivity": "Projeye Yeni Activity Ekle",
   "command.addProjectLayout": "Projeye Yeni Layout XML Ekle",
