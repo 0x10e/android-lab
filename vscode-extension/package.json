@@ -2,7 +2,7 @@
   "name": "android-lab",
   "displayName": "Android Lab",
   "description": "%description%",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "publisher": "0x10e",
   "engines": {
     "vscode": "^1.80.0"

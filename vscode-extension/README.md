@@ -9,14 +9,14 @@ Write, design, run, debug and build Android (Java) apps **inside VS Code without
 - **Code help from the real `android.jar`:** completion with automatic imports, parameter hints, documentation on hover, go to definition, usages, rename (a renamed `R.id` also changes in the layout), format, organise imports, code generation, live errors with explanations, and quick fixes.
 - **XML help:** completion for components, attributes, values and `@string/…` style resources, colour squares, errors in layouts and the manifest.
 - **Layout designer (`Alt+Shift+D`):** component palette, drag and drop, resize handles, `ConstraintLayout` anchors, component tree, attributes panel, blueprint and device sizes. It edits the open XML document, so VS Code's undo and unsaved changes keep working.
-- **Virtual phone (`Ctrl+Alt+R`):** runs the app and keeps it running between taps: several screens, dialogs, menus, lists, saved preferences and Logcat.
+- **Virtual phone (`Ctrl+Alt+R`):** runs the app and keeps it running between taps: screens, fragments, bottom menus, tabs, side menus, dialogs, lists, notifications, services, alarms, custom drawing, touch, animation and Logcat. Material 3, MaterialComponents, AppCompat and your own styles look the way they do on a phone.
 - **Debugger (`F5`):** breakpoints with conditions, stepping, call stack, variables, watches, debug console and changing values in VS Code's own debug windows. The phone shows when the app is paused.
 - **Databases:** *Android Lab: Open Databases (SQLite)* shows the SQLite databases of the app while it runs. Browse, search, sort and edit rows, see the table structure, run SQL, and save a table as CSV or the whole `.db` file.
 - **Full studio panel:** the complete Project Studio in one VS Code tab.
 - **Signed APK without Gradle (`Ctrl+Alt+B`):** about 3 seconds with the local Android SDK. Projects that need Gradle are built with `gradlew assembleDebug`.
-- **Real libraries without Gradle:** AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit and more are found from your code, downloaded once and added to the APK. Others go into `"dependencies"` in `android-project.json` (`"group:name:version"`) or as `.jar` / `.aar` into `libs/`.
+- **Libraries without Gradle:** AppCompat, Material 3, Room, Gson, Volley, Glide, Retrofit and more are found from your code, downloaded once, run on the virtual phone and go into the APK. *Android Lab: Libraries* adds any other: pick it from the list, search Google Maven and Maven Central, or paste an `implementation '…'` line. `.jar` and `.aar` files go into `libs/`.
 - **Devices:** USB and Wi-Fi ADB devices, emulators, install (`Ctrl+Alt+D`), screenshots, live device Logcat.
-- **New project wizard** with eight templates, from an empty screen to a Material 3 screen and a list with a database.
+- **New project wizard** with nine templates, from an empty screen to a Material 3 app with a bottom menu and a list with a database.
 - **English and Turkish.** The language follows VS Code.
 
 ## Install
@@ -78,4 +78,4 @@ Run an app that uses `SQLiteOpenHelper`, for example the *Student Records* templ
 
 ## Limits
 
-The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Room, camera, sensors and most Google libraries do not run there; they work in the APK on a device or an emulator. Kotlin and Compose are not supported. The APK is signed with a debug key, which is not accepted by Google Play. The debugger works with apps on the virtual phone. It does not debug apps on a device or single Java files outside a project. The database tab also shows only apps on the virtual phone.
+The virtual phone runs your Java code on the computer with a compatibility library, not a real Android system. Camera, sensors, location, Bluetooth, Google Play services, Firebase, WorkManager and the Navigation component do not run there; they work in the APK on a device or an emulator. Kotlin and Compose are not supported. The APK is signed with a debug key, which is not accepted by Google Play. The debugger works with apps on the virtual phone. It does not debug apps on a device or single Java files outside a project. The database tab also shows only apps on the virtual phone.

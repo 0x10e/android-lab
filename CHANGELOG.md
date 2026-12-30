@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Extension **v3.5.0** with everything listed below up to v3.4.0. The READMEs describe the new parts.
+
 - The virtual phone and the designer show themes the way a real phone does. Compared side by side with Android 17:
   - Material 3, MaterialComponents, AppCompat and plain Android themes each have their own colours, title bar, buttons, tabs, chips, cards, bottom menu, round buttons and text sizes, in light and dark mode. `values-night` colours and styles are used in dark mode.
   - Styles of the project work: `style="@style/..."`, inherited styles, `textAppearance`, and default styles set in the theme.

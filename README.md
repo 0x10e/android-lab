@@ -75,11 +75,12 @@ More in the [extension README](vscode-extension/README.md).
 |---|---|
 | **Layout designer** | Drag views onto the screen, resize them, set `ConstraintLayout` anchors, edit attributes. The XML and the design stay in sync. |
 | **Java editor** | Completion with automatic imports, parameter hints, documentation, go to definition, rename across Java and XML, quick fixes, live errors. |
-| **Virtual phone** | Runs the app and keeps it running between taps: several screens, dialogs, menus, lists, saved preferences, Logcat. A crash links to the line that caused it. |
+| **Virtual phone** | Runs the app and keeps it running between taps: screens, fragments, bottom menus, tabs, side menus, dialogs, lists, notifications, services, alarms, custom drawing, touch and animation. A crash links to the line that caused it. |
+| **Real themes** | Material 3, MaterialComponents, AppCompat and your own styles look the way they do on a phone, in light and dark mode. |
 | **Debugger** | Breakpoints with conditions, stepping, call stack, variables, watches, changing values, pausing on the line that would crash the app. |
 | **Database window** | The app's SQLite tables, live. Search, sort, edit rows, run SQL, save as CSV or `.db`. |
 | **Signed APK** | Built in a few seconds without Gradle. Install it on a phone or emulator through ADB and read the device's Logcat. |
-| **Real libraries** | AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit and more go into the APK, without Gradle. |
+| **Libraries** | A window to search Google Maven and Maven Central and add a library with one click. Room, Gson, Volley, Retrofit, Glide, Lottie, charts and more run on the virtual phone and go into the APK, without Gradle. |
 | **Project tools** | Templates, resource manager, local history, find in files, ZIP download. |
 | **Your layout** | Movable tool windows, themes, accent and editor colours, shortcuts, English and Turkish. |
 
@@ -98,9 +99,9 @@ New projects are saved in the `projeler/` folder. You can also open an existing 
 
 ## Libraries
 
-Write the import, the APK builder does the rest. For common libraries (AndroidX, Material, Room, Gson, Glide, Retrofit …) it finds the library from your code and layouts, downloads it once from Google's Maven repository or Maven Central and adds it to the APK. That needs the internet the first time only and can take half a minute; later builds use the local copy.
+For common libraries (AndroidX, Material, Room, Gson, Glide, Retrofit …) just write the import. Android Lab finds the library from your code and layouts, downloads it once from Google's Maven repository or Maven Central, runs it on the virtual phone and adds it to the APK. That needs the internet the first time only and can take half a minute; later runs use the local copy.
 
-Any other Java library goes into `android-project.json`:
+For any other Java library open **File → Libraries…** (`Alt+Shift+L`; in VS Code *Android Lab: Libraries*). Pick one from the list, search by name, or paste a line such as `implementation 'com.squareup.moshi:moshi:1.15.1'`. You can change the version or remove it there. Gradle projects keep their libraries in `build.gradle`, simple projects in `android-project.json`:
 
 ```json
 {
@@ -114,7 +115,7 @@ You can also put `.jar` and `.aar` files into `libs/`, files into `assets/` and 
 ## Limits
 
 - The virtual phone runs your Java code on the computer with a compatibility library. It is not a real Android system, so test on a real device before you publish an app. When an app uses a library the virtual phone does not have, it says so and offers to build the APK.
-- Room, camera, sensors and most Google libraries do not run on the virtual phone. They work in the APK on a device.
+- Camera, sensors, location, Bluetooth, Google Play services, Firebase, WorkManager and the Navigation component do not run on the virtual phone. They work in the APK on a device. Libraries with native code or an unusual way of drawing may not run there either; the Libraries window says which of the listed ones do.
 - Kotlin and Compose are not supported.
 - The APK is signed with a debug key: right for your own phone and for sharing the file, not for Google Play.
 - APKs were tested on an Android 17 emulator.

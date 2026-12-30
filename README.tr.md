@@ -34,15 +34,16 @@ Android SDK yalnızca APK üretmek için gerekir.
 
 - **Tasarım:** bileşenleri sürükle bırak, özelliklerini düzenle; XML ve tasarım birlikte güncellenir.
 - **Kod:** gerçek `android.jar` ile kod önerisi, otomatik import, hızlı düzeltmeler ve canlı hata denetimi.
-- **Sanal telefon:** emülatör açmadan uygulamayı çalıştırır.
+- **Sanal telefon:** emülatör açmadan uygulamayı çalıştırır: fragment, alt menü, sekme, yan menü, bildirim, servis, alarm, `Canvas` çizimi, dokunma ve animasyon dahil.
+- **Gerçek temalar:** Material 3, MaterialComponents, AppCompat ve kendi stillerin telefondaki gibi görünür; açık ve koyu modda.
 - **Hata ayıklama:** kesme noktaları, adım adım ilerleme, değişkenler.
 - **Veritabanı:** uygulamanın SQLite tablolarını canlı gösterir ve düzenler.
 - **APK:** Gradle olmadan imzalı APK üretir.
-- **Gerçek kütüphaneler:** AppCompat, Material 3, ConstraintLayout, RecyclerView, Room, Gson, Glide, Retrofit ve benzerleri koddan anlaşılır, ilk seferde internetten indirilir ve APK'ya eklenir. Diğerlerini `android-project.json` içindeki `"dependencies"` listesine yaz ya da `.jar` / `.aar` dosyasını `libs/` klasörüne koy.
+- **Kütüphaneler:** AppCompat, Material 3, Room, Gson, Volley, Glide, Retrofit ve benzerleri koddan anlaşılır, ilk seferde internetten indirilir, sanal telefonda çalışır ve APK'ya eklenir. Diğerleri için **Dosya → Kütüphaneler…** (`Alt+Shift+L`) penceresinde ada göre ara ya da `implementation '…'` satırını yapıştır. `.jar` / `.aar` dosyaları `libs/` klasörüne konur.
 
 ## Sınırlar
 
-Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Room, kamera, sensörler ve çoğu Google kütüphanesi orada çalışmaz, ama telefona kurduğun APK'da çalışır. Kotlin ve Compose desteklenmez. APK hata ayıklama anahtarıyla imzalanır: kendi telefonun için uygundur, Google Play için değil. APK'lar Android 17 emülatöründe, program Windows'ta denendi.
+Sanal telefon gerçek bir Android sistemi değildir; kodunu bilgisayarda bir uyumluluk kütüphanesiyle çalıştırır. Kamera, sensörler, konum, Bluetooth, Google Play hizmetleri, Firebase, WorkManager ve Navigation orada çalışmaz, ama telefona kurduğun APK'da çalışır. Kotlin ve Compose desteklenmez. APK hata ayıklama anahtarıyla imzalanır: kendi telefonun için uygundur, Google Play için değil. APK'lar Android 17 emülatöründe, program Windows'ta denendi.
 
 ## Lisans
 
